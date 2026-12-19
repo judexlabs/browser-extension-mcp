@@ -1,4 +1,4 @@
-# `@judexlabs/mcp`
+# `@judexlabs/browser-extension-mcp`
 
 MCP server and DeepSeek Harness plugin bundle for **Judex** — connect coding agents to your live Chrome tabs for deterministic layout, overflow, contrast, and interaction audits, pinned Probe element inspection, and WCAG-guarded theme previews.
 
@@ -9,7 +9,7 @@ Prerequisites: **Google Chrome** with the **Judex** extension installed, and **N
 ### Universal Agent Prompt
 
 ```text
-Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/mcp) and skill for my current agent harness.
+Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.
 ```
 
 ### Harness Install Commands
@@ -30,9 +30,9 @@ Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INS
   ```
 - **DeepSeek Harness (`dsh`):**
   ```bash
-  dsh plugin --profile web add @judexlabs/mcp
+  dsh plugin --profile web add @judexlabs/browser-extension-mcp
   # For desktop profile:
-  # dsh plugin --profile desktop add @judexlabs/mcp
+  # dsh plugin --profile desktop add @judexlabs/browser-extension-mcp
   ```
 
 ### Standard MCP Client Config
@@ -42,7 +42,7 @@ Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INS
   "mcpServers": {
     "judex": {
       "command": "npx",
-      "args": ["-y", "@judexlabs/mcp"]
+      "args": ["-y", "@judexlabs/browser-extension-mcp"]
     }
   }
 }

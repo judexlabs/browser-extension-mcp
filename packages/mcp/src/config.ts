@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/protocol';
+import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/browser-extension-protocol';
 
 interface BridgeConfigFile {
   port?: unknown;

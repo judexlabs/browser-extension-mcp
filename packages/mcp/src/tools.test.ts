@@ -13,7 +13,7 @@ import {
   type PageDossier,
   type ThemePreviewRpcResult,
   type Verdict,
-} from '@judexlabs/protocol';
+} from '@judexlabs/browser-extension-protocol';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';

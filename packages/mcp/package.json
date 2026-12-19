@@ -1,5 +1,5 @@
 {
-  "name": "@judexlabs/mcp",
+  "name": "@judexlabs/browser-extension-mcp",
   "version": "0.1.0",
   "description": "MCP server and DeepSeek Harness plugin for Judex live Chrome UI auditing, Probe handoff, and WCAG theme preview.",
   "keywords": [
@@ -49,7 +49,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@judexlabs/protocol": "workspace:*",
+    "@judexlabs/browser-extension-protocol": "workspace:*",
     "@types/ws": "^8.18.2"
   },
   "icon": "./dist/icon.svg",

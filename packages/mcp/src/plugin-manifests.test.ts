@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { McpErrorCode } from '@judexlabs/protocol';
+import type { McpErrorCode } from '@judexlabs/browser-extension-protocol';
 import { describe, expect, it } from 'vite-plus/test';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -332,7 +332,7 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     expect(fs.statSync(resolvedCodexSource).isDirectory()).toBe(true);
   });
 
-  it('configures npx -y @judexlabs/mcp without an env secret block in mcp_config.json and .mcp.json', () => {
+  it('configures npx -y @judexlabs/browser-extension-mcp without an env secret block in mcp_config.json and .mcp.json', () => {
     for (const relPath of ['plugins/judex/mcp_config.json', 'plugins/judex/.mcp.json']) {
       const config = readJson(relPath);
       const mcpServers = config.mcpServers as Record<string, Record<string, unknown>>;
@@ -340,7 +340,7 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
 
       expect(judexServer).toEqual({
         command: 'npx',
-        args: ['-y', '@judexlabs/mcp'],
+        args: ['-y', '@judexlabs/browser-extension-mcp'],
       });
 
       expect(judexServer?.env).toBeUndefined();
@@ -351,13 +351,13 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     const installDoc = fs.readFileSync(path.join(REPO_ROOT, 'INSTALL.md'), 'utf8');
 
     const requiredSnippets = [
-      'Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/mcp) and skill for my current agent harness.',
+      'Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.',
       'agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex',
       '/plugin marketplace add judexlabs/browser-extension-mcp',
       '/plugin install judex@judex',
       'codex plugin marketplace add judexlabs/browser-extension-mcp',
       'codex plugin add judex@judex',
-      'dsh plugin --profile web add @judexlabs/mcp',
+      'dsh plugin --profile web add @judexlabs/browser-extension-mcp',
       'npx -y skills add https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex --skill judex',
       '--full-depth',
       'chmod 600 ~/.judex/mcp-bridge.json',
@@ -383,7 +383,7 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
   });
 });
 
-describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
+describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and README', () => {
   it('configures publishable package metadata with zero workspace runtime deps or DSH pins', () => {
     const pkg = readJson('packages/mcp/package.json');
     const deps = pkg.dependencies as Record<string, string>;
@@ -394,7 +394,7 @@ describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
     const dsh = pkg.dsh as { bundle?: { patch?: string } };
     const exportsMap = pkg.exports as Record<string, string>;
 
-    expect(pkg.name).toBe('@judexlabs/mcp');
+    expect(pkg.name).toBe('@judexlabs/browser-extension-mcp');
     expect(pkg.private).toBeUndefined();
     expect(pkg.publishConfig).toEqual({ access: 'public' });
     expect(pkg.license).toBe('MIT');
@@ -405,7 +405,7 @@ describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
     expect(Object.keys(deps).sort()).toEqual(['@modelcontextprotocol/sdk', 'ws', 'zod']);
     expect(Object.values(deps).some((version) => version.startsWith('workspace:'))).toBe(false);
     expect(devDeps['@judexlabs/core']).toBeUndefined();
-    expect(devDeps['@judexlabs/protocol']).toBe('workspace:*');
+    expect(devDeps['@judexlabs/browser-extension-protocol']).toBe('workspace:*');
     expect(engines.dsh).toBeUndefined();
     expect(Object.keys(peerDeps).some((name) => name.startsWith('@deepseek-ai/'))).toBe(false);
     expect(Object.keys(deps).some((name) => name.startsWith('@deepseek-ai/'))).toBe(false);
@@ -431,9 +431,9 @@ describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
       'transport: stdio',
       'command: npx',
       "'-y'",
-      "'@judexlabs/mcp'",
+      "'@judexlabs/browser-extension-mcp'",
       'id: skill-judex',
-      "name: '@judexlabs/mcp/dsh-skill'",
+      "name: '@judexlabs/browser-extension-mcp/dsh-skill'",
     ];
 
     for (const snippet of expectedSnippets) {
@@ -441,11 +441,11 @@ describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
     }
   });
 
-  it('documents @judexlabs/mcp, all 4 harnesses, and INSTALL.md in packages/mcp/README.md', () => {
+  it('documents @judexlabs/browser-extension-mcp, all 4 harnesses, and INSTALL.md in packages/mcp/README.md', () => {
     const readme = fs.readFileSync(path.join(REPO_ROOT, 'packages', 'mcp', 'README.md'), 'utf8');
 
     for (const term of [
-      '@judexlabs/mcp',
+      '@judexlabs/browser-extension-mcp',
       'Antigravity',
       'Claude Code',
       'Codex',
@@ -456,7 +456,7 @@ describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
     }
   });
 
-  it('prevents @judexlabs/core leakage, validates @judexlabs/protocol metadata, and eliminates stale repo URLs', () => {
+  it('prevents @judexlabs/core leakage, validates @judexlabs/browser-extension-protocol metadata, and eliminates stale repo URLs', () => {
     const mcpPkgRaw = fs.readFileSync(
       path.join(REPO_ROOT, 'packages', 'mcp', 'package.json'),
       'utf8',
@@ -474,7 +474,7 @@ describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
     const protocolDeps = (protocolPkg.dependencies ?? {}) as Record<string, string>;
     const protocolScripts = (protocolPkg.scripts ?? {}) as Record<string, string>;
 
-    expect(protocolPkg.name).toBe('@judexlabs/protocol');
+    expect(protocolPkg.name).toBe('@judexlabs/browser-extension-protocol');
     expect(protocolPkg.private).toBeUndefined();
     expect(protocolPkg.publishConfig).toEqual({ access: 'public' });
     expect(protocolPkg.license).toBe('MIT');

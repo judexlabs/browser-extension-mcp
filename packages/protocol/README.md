@@ -1,4 +1,4 @@
-# `@judexlabs/protocol`
+# `@judexlabs/browser-extension-protocol`
 
 Zero-dependency TypeScript contracts, rule catalog (`W3C` / `WCAG` / `MDN` / `WAI-ARIA` references), MCP bridge wire protocol types, and pure Markdown/CSS agent formatters for Judex.
 

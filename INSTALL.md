@@ -1,9 +1,9 @@
-# Installing Judex (`@judexlabs/mcp` + `judex` Skill)
+# Installing Judex (`@judexlabs/browser-extension-mcp` + `judex` Skill)
 
 Universal one-line prompt for any coding agent:
 
 ```text
-Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/mcp) and skill for my current agent harness.
+Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.
 ```
 
 Prerequisites: **Google Chrome** with the **Judex** extension installed, and **Node.js `>=22.18.0`**.
@@ -39,9 +39,9 @@ codex plugin add judex@judex
 ### DeepSeek Harness (`dsh`)
 
 ```bash
-dsh plugin --profile web add @judexlabs/mcp
+dsh plugin --profile web add @judexlabs/browser-extension-mcp
 # For desktop profile:
-# dsh plugin --profile desktop add @judexlabs/mcp
+# dsh plugin --profile desktop add @judexlabs/browser-extension-mcp
 ```
 
 ### Other Harnesses (Cursor, Windsurf, OpenCode, Gemini CLI, etc.)
@@ -65,7 +65,7 @@ dsh plugin --profile web add @judexlabs/mcp
      "mcpServers": {
        "judex": {
          "command": "npx",
-         "args": ["-y", "@judexlabs/mcp"]
+         "args": ["-y", "@judexlabs/browser-extension-mcp"]
        }
      }
    }
@@ -75,7 +75,7 @@ dsh plugin --profile web add @judexlabs/mcp
 
 ## 2. Zero-Secret Bridge Pairing
 
-`@judexlabs/mcp` reads pairing credentials directly from `~/.judex/mcp-bridge.json` at runtime, so no secrets belong in plugin or MCP client configuration.
+`@judexlabs/browser-extension-mcp` reads pairing credentials directly from `~/.judex/mcp-bridge.json` at runtime, so no secrets belong in plugin or MCP client configuration.
 
 1. Open the **Judex** Chrome extension **Options** page (`#mcp` section) and enable the MCP bridge.
 2. Save the generated `{ "port": ..., "token": "..." }` JSON to `~/.judex/mcp-bridge.json`.
@@ -98,13 +98,13 @@ dsh plugin --profile web add @judexlabs/mcp
 
 ## 4. Pre-Release / Local Checkout Fallback (Contributors)
 
-If `@judexlabs/mcp` is not yet published or you are testing unreleased changes from a local repository clone:
+If `@judexlabs/browser-extension-mcp` is not yet published or you are testing unreleased changes from a local repository clone:
 
 1. Build the MCP package locally:
 
    ```bash
    pnpm install
-   pnpm --filter @judexlabs/mcp build
+   pnpm --filter @judexlabs/browser-extension-mcp build
    ```
 
 2. Point your MCP client configuration at the built entrypoint `packages/mcp/dist/cli.js`:

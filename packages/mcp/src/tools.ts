@@ -10,7 +10,7 @@ import {
   type ThemePreviewRpcResult,
   type ThemePreviewState,
   type Verdict,
-} from '@judexlabs/protocol';
+} from '@judexlabs/browser-extension-protocol';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';

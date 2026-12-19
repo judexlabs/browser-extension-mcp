@@ -1,5 +1,5 @@
 {
-  "name": "@judexlabs/protocol",
+  "name": "@judexlabs/browser-extension-protocol",
   "version": "0.1.0",
   "description": "Shared TypeScript contracts, rule catalog, MCP bridge wire types, and pure Markdown/CSS agent formatters for Judex.",
   "keywords": [

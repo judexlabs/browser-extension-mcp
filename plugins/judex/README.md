@@ -2,12 +2,12 @@
 
 # Judex Plugin
 
-Connect your coding agent to live Chrome tabs via the Judex MCP bridge (`@judexlabs/mcp`) to run deterministic UI audits, inspect pinned Probe elements, and preview WCAG-guarded themes in place.
+Connect your coding agent to live Chrome tabs via the Judex MCP bridge (`@judexlabs/browser-extension-mcp`) to run deterministic UI audits, inspect pinned Probe elements, and preview WCAG-guarded themes in place.
 
 ## Prerequisites
 
 - **Google Chrome** with the **Judex** extension installed
-- **Node.js `>=22.18.0`** (for `npx -y @judexlabs/mcp`)
+- **Node.js `>=22.18.0`** (for `npx -y @judexlabs/browser-extension-mcp`)
 - Local bridge pairing configured in **`~/.judex/mcp-bridge.json`** (via Judex Extension Options `#mcp`, recommended permissions `chmod 600 ~/.judex/mcp-bridge.json`)
 
 ## Capabilities

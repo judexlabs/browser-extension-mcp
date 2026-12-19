@@ -11,7 +11,7 @@ import {
   type PageJudgeState,
   type ThemePreviewRpcResult,
   type Verdict,
-} from '@judexlabs/protocol';
+} from '@judexlabs/browser-extension-protocol';
 
 const ERROR_HINTS: Record<McpErrorCode, string> = {
   EXTENSION_NOT_CONNECTED:
@@ -19,7 +19,7 @@ const ERROR_HINTS: Record<McpErrorCode, string> = {
   AUTH_FAILED:
     'Token mismatch or missing token. Copy the updated ~/.judex/mcp-bridge.json config from Judex Options #mcp (or set JUDEX_MCP_TOKEN) and restart the MCP client.',
   PROTOCOL_MISMATCH:
-    'Protocol version mismatch between @judexlabs/mcp and the Chrome extension. Rebuild and reload both to matching versions.',
+    'Protocol version mismatch between @judexlabs/browser-extension-mcp and the Chrome extension. Rebuild and reload both to matching versions.',
   ORIGIN_NOT_ALLOWED:
     'This origin is not authorized. Localhost dev origins are auto-allowed; for other sites, turn on "Allow Agent on this site" in the Judex Popup/Side Panel or add the exact origin in Options #mcp.',
   RESTRICTED_PAGE:

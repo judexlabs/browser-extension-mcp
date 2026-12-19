@@ -7,8 +7,8 @@
         command: npx
         args:
           - '-y'
-          - '@judexlabs/mcp'
+          - '@judexlabs/browser-extension-mcp'
         env: {}
 
     - id: skill-judex
-      name: '@judexlabs/mcp/dsh-skill'
+      name: '@judexlabs/browser-extension-mcp/dsh-skill'

@@ -7,7 +7,7 @@ import {
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpRpcError,
   type McpRpcMethod,
-} from '@judexlabs/protocol';
+} from '@judexlabs/browser-extension-protocol';
 import WebSocket, { WebSocketServer } from 'ws';
 import {
   isAllowedClientOrigin,

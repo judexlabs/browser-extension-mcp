@@ -8,7 +8,7 @@ import {
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpWireFrame,
-} from '@judexlabs/protocol';
+} from '@judexlabs/browser-extension-protocol';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import WebSocket from 'ws';
 import { isAllowedClientOrigin, isAllowedExtensionOrigin, verifyTokenTimingSafe } from './auth.ts';

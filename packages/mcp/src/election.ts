@@ -4,7 +4,7 @@ import {
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpRpcMethod,
-} from '@judexlabs/protocol';
+} from '@judexlabs/browser-extension-protocol';
 import WebSocket from 'ws';
 import { parseMcpWireFrame, sendMcpWireFrame } from './auth.ts';
 import { createBridgeHub, type BridgeHub, type BridgeRpcResult } from './hub.ts';

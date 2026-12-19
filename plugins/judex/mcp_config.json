@@ -2,7 +2,7 @@
   "mcpServers": {
     "judex": {
       "command": "npx",
-      "args": ["-y", "@judexlabs/mcp"]
+      "args": ["-y", "@judexlabs/browser-extension-mcp"]
     }
   }
 }

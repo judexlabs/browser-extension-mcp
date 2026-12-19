@@ -77,7 +77,7 @@ import type {
   ToolbarState,
 } from './index.ts';
 
-describe('@judexlabs/protocol', () => {
+describe('@judexlabs/browser-extension-protocol', () => {
   it('exposes stable overlay attribute and schema version constants', () => {
     expect(JUDEX_OVERLAY_ATTR).toBe('data-judex-overlay');
     expect(VERDICT_SCHEMA_VERSION).toBe(1);

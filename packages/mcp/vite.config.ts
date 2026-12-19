@@ -51,7 +51,7 @@ export default defineConfig({
     clean: true,
     fixedExtension: false,
     deps: {
-      alwaysBundle: ['@judexlabs/protocol'],
+      alwaysBundle: ['@judexlabs/browser-extension-protocol'],
     },
     hooks: {
       'build:done'() {

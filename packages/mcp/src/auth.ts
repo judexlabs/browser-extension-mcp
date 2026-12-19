@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
-import { MCP_BRIDGE_PROTOCOL_VERSION, type McpWireFrame } from '@judexlabs/protocol';
+import {
+  MCP_BRIDGE_PROTOCOL_VERSION,
+  type McpWireFrame,
+} from '@judexlabs/browser-extension-protocol';
 import WebSocket from 'ws';
 
 interface ParsedAuthCandidate {

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter @judexlabs/protocol build && pnpm --filter @judexlabs/mcp build",
+    "build": "pnpm --filter @judexlabs/browser-extension-protocol build && pnpm --filter @judexlabs/browser-extension-mcp build",
     "format": "vp fmt",
     "lint": "vp check --deny-warnings",
     "test": "vp test"

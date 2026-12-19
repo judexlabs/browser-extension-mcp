@@ -5,7 +5,7 @@ import {
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpWireFrame,
-} from '@judexlabs/protocol';
+} from '@judexlabs/browser-extension-protocol';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import WebSocket, { WebSocketServer } from 'ws';
 import { createBridgeTransport, type BridgeTransport } from './election.ts';

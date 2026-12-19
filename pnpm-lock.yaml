@@ -36,7 +36,7 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@judexlabs/protocol':
+      '@judexlabs/browser-extension-protocol':
         specifier: workspace:*
         version: link:../protocol
       '@types/ws':
