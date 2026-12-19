@@ -412,7 +412,7 @@ describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
     expect(dsh?.bundle?.patch).toBe('./dsh/cordis.patch.yml');
     expect(exportsMap['./dsh-skill']).toBe('./dist/dsh-skill.js');
     expect(exportsMap['./dsh/cordis.patch.yml']).toBe('./dsh/cordis.patch.yml');
-    expect(pkg.files).toEqual(['dist', 'dsh', 'README.md']);
+    expect(pkg.files).toEqual(['dist', 'dsh', 'LICENSE', 'README.md']);
     expect(scripts.prepack).toBeTruthy();
     expect(scripts.prepare).toBeUndefined();
     expect(scripts.postinstall).toBeUndefined();
@@ -479,10 +479,20 @@ describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
     expect(protocolPkg.publishConfig).toEqual({ access: 'public' });
     expect(protocolPkg.license).toBe('MIT');
     expect(protocolPkg.version).toBe('0.1.0');
+    expect(protocolPkg.files).toEqual(['dist', 'LICENSE', 'README.md']);
     expect(Object.keys(protocolDeps)).toEqual([]);
     expect(protocolScripts.prepack).toBeTruthy();
     expect(protocolScripts.prepare).toBeUndefined();
     expect(protocolScripts.postinstall).toBeUndefined();
+
+    const rootLicense = fs.readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8');
+
+    for (const pkgName of ['protocol', 'mcp']) {
+      const pkgLicensePath = path.join(REPO_ROOT, 'packages', pkgName, 'LICENSE');
+
+      expect(fs.existsSync(pkgLicensePath)).toBe(true);
+      expect(fs.readFileSync(pkgLicensePath, 'utf8')).toBe(rootLicense);
+    }
 
     const cliBundlePath = path.join(REPO_ROOT, 'packages', 'mcp', 'dist', 'cli.js');
 

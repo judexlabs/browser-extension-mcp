@@ -27,6 +27,7 @@
   "files": [
     "dist",
     "dsh",
+    "LICENSE",
     "README.md"
   ],
   "type": "module",
