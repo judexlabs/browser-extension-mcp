@@ -1,0 +1,22 @@
+{
+  "name": "browser-extension-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter @judexlabs/protocol build && pnpm --filter @judexlabs/mcp build",
+    "format": "vp fmt",
+    "lint": "vp check --deny-warnings",
+    "test": "vp test"
+  },
+  "devDependencies": {
+    "@interfere/landmines": "^0.4.0",
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.10.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}
