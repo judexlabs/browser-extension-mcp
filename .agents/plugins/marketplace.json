@@ -1,0 +1,19 @@
+{
+  "name": "judex",
+  "interface": {
+    "displayName": "Judex"
+  },
+  "plugins": [
+    {
+      "name": "judex",
+      "source": {
+        "source": "local",
+        "path": "./plugins/judex"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

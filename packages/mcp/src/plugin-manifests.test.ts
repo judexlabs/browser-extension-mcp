@@ -1,0 +1,519 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { McpErrorCode } from '@judexlabs/protocol';
+import { describe, expect, it } from 'vite-plus/test';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
+const PLUGIN_ROOT = path.join(REPO_ROOT, 'plugins', 'judex');
+const SKILL_DIR = path.join(PLUGIN_ROOT, 'skills', 'judex');
+const REFERENCES_DIR = path.join(SKILL_DIR, 'references');
+
+const ALL_MCP_ERROR_CODES = Object.keys({
+  EXTENSION_NOT_CONNECTED: true,
+  AUTH_FAILED: true,
+  PROTOCOL_MISMATCH: true,
+  ORIGIN_NOT_ALLOWED: true,
+  RESTRICTED_PAGE: true,
+  NO_AUTHORIZED_TAB: true,
+  AMBIGUOUS_TARGET_TAB: true,
+  TAB_NOT_FOUND: true,
+  TAB_NOT_ACTIVE: true,
+  ELEMENT_NOT_FOUND: true,
+  NO_PINNED_PROBE: true,
+  INJECTION_FAILED: true,
+  EXECUTION_FAILED: true,
+  TIMEOUT: true,
+} satisfies Record<McpErrorCode, true>) as McpErrorCode[];
+
+const ALL_TOOL_NAMES = [
+  'judex_list_tabs',
+  'judex_get_page_state',
+  'judex_run_inquest',
+  'judex_get_dossier',
+  'judex_probe_element',
+  'judex_capture_viewport',
+  'judex_focus_target',
+  'judex_clear_overlay',
+  'judex_preview_theme',
+  'judex_restore_theme',
+] as const;
+
+const ALL_REFERENCE_PATHS = [
+  'references/audit-loop.md',
+  'references/probe-handoff.md',
+  'references/theme-sandbox.md',
+  'references/setup-troubleshooting.md',
+] as const;
+
+const ALL_THEME_PRESET_IDS = [
+  'local-fix',
+  'warm-editorial',
+  'precision-slate',
+  'deep-obsidian',
+  'high-contrast',
+] as const;
+
+function collectFilesRecursively(dir: string): string[] {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const files: string[] = [];
+
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+
+    if (entry.isDirectory()) {
+      files.push(...collectFilesRecursively(fullPath));
+    } else if (entry.isFile()) {
+      files.push(fullPath);
+    }
+  }
+
+  return files;
+}
+
+function parseFrontmatterBlock(content: string) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content);
+
+  return match?.[1] ?? null;
+}
+
+describe('plugins/judex canonical skill, rule, brand assets, and README', () => {
+  it('defines SKILL.md with valid frontmatter, <= 120 lines, 4 reference routes, and all 10 tools', () => {
+    const skillPath = path.join(SKILL_DIR, 'SKILL.md');
+    const raw = fs.readFileSync(skillPath, 'utf8');
+    const frontmatter = parseFrontmatterBlock(raw);
+
+    expect(frontmatter).not.toBeNull();
+    expect(frontmatter).toMatch(/^name:\s*judex\s*$/m);
+    expect(path.basename(SKILL_DIR)).toBe('judex');
+
+    const descMatch = /^description:\s*(.+)$/m.exec(frontmatter ?? '');
+
+    expect(descMatch).not.toBeNull();
+    expect((descMatch?.[1] ?? '').trim().length).toBeGreaterThan(0);
+
+    const totalLines = raw.split(/\r?\n/).length;
+
+    expect(totalLines).toBeLessThanOrEqual(120);
+
+    for (const refPath of ALL_REFERENCE_PATHS) {
+      expect(raw).toContain(refPath);
+      expect(fs.existsSync(path.join(SKILL_DIR, refPath))).toBe(true);
+    }
+
+    for (const toolName of ALL_TOOL_NAMES) {
+      expect(raw).toContain(toolName);
+    }
+  });
+
+  it('covers all 14 McpErrorCode values in references/setup-troubleshooting.md', () => {
+    const doc = fs.readFileSync(path.join(REFERENCES_DIR, 'setup-troubleshooting.md'), 'utf8');
+
+    expect(ALL_MCP_ERROR_CODES).toHaveLength(14);
+
+    for (const code of ALL_MCP_ERROR_CODES) {
+      expect(doc).toContain(code);
+    }
+  });
+
+  it('covers all 5 preset IDs and required patch.roles object semantics in references/theme-sandbox.md', () => {
+    const doc = fs.readFileSync(path.join(REFERENCES_DIR, 'theme-sandbox.md'), 'utf8');
+
+    for (const presetId of ALL_THEME_PRESET_IDS) {
+      expect(doc).toContain(presetId);
+    }
+
+    expect(doc).toMatch(/roles/i);
+    expect(doc).toMatch(/\{\}/);
+    expect(doc).toMatch(/required/i);
+  });
+
+  it('keeps rules/AGENTS.md free of YAML frontmatter and within 15 non-empty lines', () => {
+    const rulesPath = path.join(PLUGIN_ROOT, 'rules', 'AGENTS.md');
+    const raw = fs.readFileSync(rulesPath, 'utf8');
+
+    expect(raw.trimStart().startsWith('---')).toBe(false);
+
+    const nonEmptyLines = raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+
+    expect(nonEmptyLines.length).toBeGreaterThan(0);
+    expect(nonEmptyLines.length).toBeLessThanOrEqual(15);
+  });
+
+  it('provides square 06B Meridian Split logo assets and keeps cross-repo brand assets in sync', () => {
+    const primaryPath = 'M 50 10 A 40 40 0 1 1 10 50 H 30 A 20 20 0 0 0 50 70 Z';
+    const accentPath = 'M 10.62 43 A 40 40 0 0 1 43 10.62 V 43 Z';
+    const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+    const assertPngDimensions = (filePath: string, expectedSize: number) => {
+      const png = fs.readFileSync(filePath);
+
+      expect(png.length).toBeGreaterThan(24);
+      expect([...png.subarray(0, 8)]).toEqual(pngSignature);
+      expect(png.subarray(12, 16).toString('ascii')).toBe('IHDR');
+      expect(png.readUInt32BE(16)).toBe(expectedSize);
+      expect(png.readUInt32BE(20)).toBe(expectedSize);
+    };
+
+    const svgPath = path.join(PLUGIN_ROOT, 'assets', 'logo.svg');
+    const svg = fs.readFileSync(svgPath, 'utf8');
+
+    expect(svg).toContain('<svg');
+    expect(svg).toContain(primaryPath);
+    expect(svg).toContain(accentPath);
+    expect(svg).toContain('#141517');
+    expect(svg).toContain('#F3F2EE');
+    expect(svg).toContain('#EA5444');
+
+    const viewBoxMatch = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(svg);
+
+    expect(viewBoxMatch).not.toBeNull();
+    expect(viewBoxMatch?.[1]).toBe(viewBoxMatch?.[2]);
+
+    assertPngDimensions(path.join(PLUGIN_ROOT, 'assets', 'logo.png'), 128);
+
+    const pluginReadme = fs.readFileSync(path.join(PLUGIN_ROOT, 'README.md'), 'utf8');
+
+    expect(pluginReadme).toContain('./assets/logo.svg');
+  });
+
+  it('includes a pre-install README mentioning Chrome extension, Node 22.18, and ~/.judex/mcp-bridge.json', () => {
+    const readme = fs.readFileSync(path.join(PLUGIN_ROOT, 'README.md'), 'utf8');
+
+    expect(readme).toMatch(/Chrome/i);
+    expect(readme).toMatch(/Judex/i);
+    expect(readme).toContain('22.18');
+    expect(readme).toContain('~/.judex/mcp-bridge.json');
+  });
+
+  it('never leaks placeholders, raw pairing tokens, or unsafe config.json edit instructions under plugins/judex', () => {
+    const files = collectFilesRecursively(PLUGIN_ROOT).filter(
+      (filePath) => !filePath.endsWith('.png'),
+    );
+
+    expect(files.length).toBeGreaterThan(0);
+
+    for (const filePath of files) {
+      const content = fs.readFileSync(filePath, 'utf8');
+
+      expect(content).not.toContain('<path-to-judex>');
+      expect(content).not.toMatch(/JUDEX_MCP_TOKEN\s*[:=]\s*["']?[a-zA-Z0-9_-]{16,}/);
+      expect(content).not.toMatch(/"token"\s*:\s*"[a-f0-9]{16,}"/i);
+
+      const unsafeConfigLines = content
+        .split(/\r?\n/)
+        .filter(
+          (line) =>
+            line.includes('.gemini/config/config.json') && !/do not|never|don't/i.test(line),
+        );
+
+      expect(unsafeConfigLines).toEqual([]);
+    }
+  });
+});
+
+const MANIFEST_JSON_PATHS = [
+  'plugins/judex/.antigravity-plugin/plugin.json',
+  'plugins/judex/mcp_config.json',
+  'plugins/judex/.claude-plugin/plugin.json',
+  'plugins/judex/.codex-plugin/plugin.json',
+  'plugins/judex/.mcp.json',
+  '.claude-plugin/marketplace.json',
+  '.agents/plugins/marketplace.json',
+] as const;
+
+function readJson(repoRelPath: string) {
+  return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, repoRelPath), 'utf8')) as Record<
+    string,
+    unknown
+  >;
+}
+
+function assertNonEmptyStringArrayOfLength(value: unknown, expectedLength: number) {
+  expect(Array.isArray(value)).toBe(true);
+
+  const items = value as unknown[];
+
+  expect(items).toHaveLength(expectedLength);
+
+  for (const item of items) {
+    expect(typeof item).toBe('string');
+    expect((item as string).trim().length).toBeGreaterThan(0);
+  }
+}
+
+describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
+  it('parses all 7 JSON manifest/marketplace files with expected names, versions, licenses, and zero placeholders or token literals', () => {
+    for (const relPath of MANIFEST_JSON_PATHS) {
+      const fullPath = path.join(REPO_ROOT, relPath);
+      const raw = fs.readFileSync(fullPath, 'utf8');
+
+      expect(raw).not.toContain('<path-to-judex>');
+      expect(raw).not.toMatch(/JUDEX_MCP_TOKEN/i);
+      expect(raw).not.toMatch(/"token"\s*:\s*"[a-f0-9]{16,}"/i);
+      expect(() => JSON.parse(raw)).not.toThrow();
+    }
+
+    const agyManifest = readJson('plugins/judex/.antigravity-plugin/plugin.json');
+    const claudeManifest = readJson('plugins/judex/.claude-plugin/plugin.json');
+    const codexManifest = readJson('plugins/judex/.codex-plugin/plugin.json');
+    const claudeMarketplace = readJson('.claude-plugin/marketplace.json');
+    const codexMarketplace = readJson('.agents/plugins/marketplace.json');
+
+    for (const manifest of [agyManifest, claudeManifest, codexManifest]) {
+      expect(manifest.name).toBe('judex');
+      expect(manifest.version).toBe('0.1.0');
+      expect(manifest.license).toBe('MIT');
+    }
+
+    expect(claudeMarketplace.name).toBe('judex');
+    expect(codexMarketplace.name).toBe('judex');
+
+    const claudePlugins = claudeMarketplace.plugins as Array<Record<string, unknown>>;
+
+    expect(claudePlugins).toHaveLength(1);
+    expect(claudePlugins[0]?.name).toBe('judex');
+    expect(claudePlugins[0]?.version).toBe('0.1.0');
+
+    const codexPlugins = codexMarketplace.plugins as Array<Record<string, unknown>>;
+
+    expect(codexPlugins).toHaveLength(1);
+    expect(codexPlugins[0]?.name).toBe('judex');
+  });
+
+  it('defines exactly 3 non-empty starter prompts in Antigravity and Codex manifests', () => {
+    const agyManifest = readJson('plugins/judex/.antigravity-plugin/plugin.json');
+    const codexManifest = readJson('plugins/judex/.codex-plugin/plugin.json');
+    const codexInterface = codexManifest.interface as Record<string, unknown>;
+
+    assertNonEmptyStringArrayOfLength(agyManifest.suggestedPrompts, 3);
+
+    assertNonEmptyStringArrayOfLength(codexInterface.defaultPrompt, 3);
+  });
+
+  it('resolves every relative logo, skills, mcpServers, source, and path reference to an existing file or directory', () => {
+    const agyManifest = readJson('plugins/judex/.antigravity-plugin/plugin.json');
+    const codexManifest = readJson('plugins/judex/.codex-plugin/plugin.json');
+    const codexInterface = codexManifest.interface as Record<string, unknown>;
+    const claudeMarketplace = readJson('.claude-plugin/marketplace.json');
+    const codexMarketplace = readJson('.agents/plugins/marketplace.json');
+
+    const pluginRelativePaths = [
+      agyManifest.logo,
+      codexManifest.skills,
+      codexManifest.mcpServers,
+      codexInterface.logo,
+    ];
+
+    for (const relPath of pluginRelativePaths) {
+      expect(typeof relPath).toBe('string');
+      expect(fs.existsSync(path.resolve(PLUGIN_ROOT, relPath as string))).toBe(true);
+    }
+
+    const claudePlugins = claudeMarketplace.plugins as Array<Record<string, unknown>>;
+    const claudeSource = claudePlugins[0]?.source;
+
+    expect(typeof claudeSource).toBe('string');
+
+    const resolvedClaudeSource = path.resolve(REPO_ROOT, claudeSource as string);
+
+    expect(fs.statSync(resolvedClaudeSource).isDirectory()).toBe(true);
+
+    const codexPlugins = codexMarketplace.plugins as Array<Record<string, unknown>>;
+    const codexSource = codexPlugins[0]?.source as Record<string, unknown>;
+
+    expect(codexSource.source).toBe('local');
+    expect(typeof codexSource.path).toBe('string');
+
+    const resolvedCodexSource = path.resolve(REPO_ROOT, codexSource.path as string);
+
+    expect(fs.statSync(resolvedCodexSource).isDirectory()).toBe(true);
+  });
+
+  it('configures npx -y @judexlabs/mcp without an env secret block in mcp_config.json and .mcp.json', () => {
+    for (const relPath of ['plugins/judex/mcp_config.json', 'plugins/judex/.mcp.json']) {
+      const config = readJson(relPath);
+      const mcpServers = config.mcpServers as Record<string, Record<string, unknown>>;
+      const judexServer = mcpServers?.judex;
+
+      expect(judexServer).toEqual({
+        command: 'npx',
+        args: ['-y', '@judexlabs/mcp'],
+      });
+
+      expect(judexServer?.env).toBeUndefined();
+    }
+  });
+
+  it('documents canonical install commands, skills fallback, secure pairing, local dev fallback, and safety rules in INSTALL.md', () => {
+    const installDoc = fs.readFileSync(path.join(REPO_ROOT, 'INSTALL.md'), 'utf8');
+
+    const requiredSnippets = [
+      'Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/mcp) and skill for my current agent harness.',
+      'agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex',
+      '/plugin marketplace add judexlabs/browser-extension-mcp',
+      '/plugin install judex@judex',
+      'codex plugin marketplace add judexlabs/browser-extension-mcp',
+      'codex plugin add judex@judex',
+      'dsh plugin --profile web add @judexlabs/mcp',
+      'npx -y skills add https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex --skill judex',
+      '--full-depth',
+      'chmod 600 ~/.judex/mcp-bridge.json',
+      'judex_list_tabs',
+      'browser-extension-mcp/packages/mcp/dist/cli.js',
+      'dsh plugin --profile web add link:/absolute/path/to/browser-extension-mcp/packages/mcp',
+      '~/.gemini/config/config.json',
+    ];
+
+    for (const snippet of requiredSnippets) {
+      expect(installDoc).toContain(snippet);
+    }
+
+    const unsafeGeminiLines = installDoc
+      .split(/\r?\n/)
+      .filter(
+        (line) =>
+          line.includes('.gemini/config/config.json') && !/do not|never|don't|prohibit/i.test(line),
+      );
+
+    expect(unsafeGeminiLines).toEqual([]);
+    expect(installDoc).toMatch(/never.*(print|commit|leak|expose).*token/i);
+  });
+});
+
+describe('@judexlabs/mcp package metadata, DSH patch, and README', () => {
+  it('configures publishable package metadata with zero workspace runtime deps or DSH pins', () => {
+    const pkg = readJson('packages/mcp/package.json');
+    const deps = pkg.dependencies as Record<string, string>;
+    const devDeps = pkg.devDependencies as Record<string, string>;
+    const peerDeps = (pkg.peerDependencies ?? {}) as Record<string, string>;
+    const scripts = pkg.scripts as Record<string, string>;
+    const engines = (pkg.engines ?? {}) as Record<string, string>;
+    const dsh = pkg.dsh as { bundle?: { patch?: string } };
+    const exportsMap = pkg.exports as Record<string, string>;
+
+    expect(pkg.name).toBe('@judexlabs/mcp');
+    expect(pkg.private).toBeUndefined();
+    expect(pkg.publishConfig).toEqual({ access: 'public' });
+    expect(pkg.license).toBe('MIT');
+    expect(pkg.version).toBe('0.1.0');
+    expect(pkg.icon).toBe('./dist/icon.svg');
+    expect(pkg.bin).toEqual({ 'judex-mcp': './dist/cli.js' });
+    expect(Object.keys(pkg.bin as Record<string, string>)).toEqual(['judex-mcp']);
+    expect(Object.keys(deps).sort()).toEqual(['@modelcontextprotocol/sdk', 'ws', 'zod']);
+    expect(Object.values(deps).some((version) => version.startsWith('workspace:'))).toBe(false);
+    expect(devDeps['@judexlabs/core']).toBeUndefined();
+    expect(devDeps['@judexlabs/protocol']).toBe('workspace:*');
+    expect(engines.dsh).toBeUndefined();
+    expect(Object.keys(peerDeps).some((name) => name.startsWith('@deepseek-ai/'))).toBe(false);
+    expect(Object.keys(deps).some((name) => name.startsWith('@deepseek-ai/'))).toBe(false);
+    expect(dsh?.bundle?.patch).toBe('./dsh/cordis.patch.yml');
+    expect(exportsMap['./dsh-skill']).toBe('./dist/dsh-skill.js');
+    expect(exportsMap['./dsh/cordis.patch.yml']).toBe('./dsh/cordis.patch.yml');
+    expect(pkg.files).toEqual(['dist', 'dsh', 'README.md']);
+    expect(scripts.prepack).toBeTruthy();
+    expect(scripts.prepare).toBeUndefined();
+    expect(scripts.postinstall).toBeUndefined();
+  });
+
+  it('declares mcp-judex and skill-judex entries in packages/mcp/dsh/cordis.patch.yml', () => {
+    const patch = fs.readFileSync(
+      path.join(REPO_ROOT, 'packages', 'mcp', 'dsh', 'cordis.patch.yml'),
+      'utf8',
+    );
+
+    const expectedSnippets = [
+      'id: mcp-judex',
+      "name: '@deepseek-ai/dsh-mcp-client'",
+      'serverName: judex',
+      'transport: stdio',
+      'command: npx',
+      "'-y'",
+      "'@judexlabs/mcp'",
+      'id: skill-judex',
+      "name: '@judexlabs/mcp/dsh-skill'",
+    ];
+
+    for (const snippet of expectedSnippets) {
+      expect(patch).toContain(snippet);
+    }
+  });
+
+  it('documents @judexlabs/mcp, all 4 harnesses, and INSTALL.md in packages/mcp/README.md', () => {
+    const readme = fs.readFileSync(path.join(REPO_ROOT, 'packages', 'mcp', 'README.md'), 'utf8');
+
+    for (const term of [
+      '@judexlabs/mcp',
+      'Antigravity',
+      'Claude Code',
+      'Codex',
+      'DeepSeek Harness',
+      'INSTALL.md',
+    ]) {
+      expect(readme).toContain(term);
+    }
+  });
+
+  it('prevents @judexlabs/core leakage, validates @judexlabs/protocol metadata, and eliminates stale repo URLs', () => {
+    const mcpPkgRaw = fs.readFileSync(
+      path.join(REPO_ROOT, 'packages', 'mcp', 'package.json'),
+      'utf8',
+    );
+
+    const mcpViteRaw = fs.readFileSync(
+      path.join(REPO_ROOT, 'packages', 'mcp', 'vite.config.ts'),
+      'utf8',
+    );
+
+    expect(mcpPkgRaw).not.toContain('@judexlabs/core');
+    expect(mcpViteRaw).not.toContain('@judexlabs/core');
+
+    const protocolPkg = readJson('packages/protocol/package.json');
+    const protocolDeps = (protocolPkg.dependencies ?? {}) as Record<string, string>;
+    const protocolScripts = (protocolPkg.scripts ?? {}) as Record<string, string>;
+
+    expect(protocolPkg.name).toBe('@judexlabs/protocol');
+    expect(protocolPkg.private).toBeUndefined();
+    expect(protocolPkg.publishConfig).toEqual({ access: 'public' });
+    expect(protocolPkg.license).toBe('MIT');
+    expect(protocolPkg.version).toBe('0.1.0');
+    expect(Object.keys(protocolDeps)).toEqual([]);
+    expect(protocolScripts.prepack).toBeTruthy();
+    expect(protocolScripts.prepare).toBeUndefined();
+    expect(protocolScripts.postinstall).toBeUndefined();
+
+    const cliBundlePath = path.join(REPO_ROOT, 'packages', 'mcp', 'dist', 'cli.js');
+
+    expect(fs.existsSync(cliBundlePath)).toBe(true);
+
+    const cliBundle = fs.readFileSync(cliBundlePath, 'utf8');
+
+    for (const forbiddenToken of [
+      'normalizeThemePatch',
+      'wcag-guard',
+      'runInquest',
+      '@judexlabs/core',
+    ]) {
+      expect(cliBundle).not.toContain(forbiddenToken);
+    }
+
+    const urlCheckedPaths = [
+      ...MANIFEST_JSON_PATHS,
+      'INSTALL.md',
+      'README.md',
+      'packages/mcp/README.md',
+      'packages/protocol/README.md',
+      'plugins/judex/README.md',
+      'packages/mcp/src/server.ts',
+    ];
+
+    for (const relPath of urlCheckedPaths) {
+      const content = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
+
+      expect(content).not.toContain('litingyes/judex');
+      expect(content).not.toContain('release/INSTALL.md');
+    }
+  });
+});

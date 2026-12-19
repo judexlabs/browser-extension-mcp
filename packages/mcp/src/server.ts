@@ -1,0 +1,44 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { BridgeTransport } from './election.ts';
+import { registerJudexTools } from './tools.ts';
+
+const JUDEX_APP_ICON_SVG = [
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">',
+  '<rect x="4" y="4" width="120" height="120" rx="28" fill="#2E313D"/>',
+  '<rect x="6" y="6" width="116" height="116" rx="26" fill="#141517"/>',
+  '<g transform="translate(16, 16) scale(0.96)">',
+  '<path d="M 50 10 A 40 40 0 1 1 10 50 H 30 A 20 20 0 0 0 50 70 Z" fill="#F3F2EE"/>',
+  '<path d="M 10.62 43 A 40 40 0 0 1 43 10.62 V 43 Z" fill="#EA5444"/>',
+  '</g>',
+  '</svg>',
+].join('');
+
+const JUDEX_APP_ICON_DATA_URI = `data:image/svg+xml;base64,${Buffer.from(JUDEX_APP_ICON_SVG, 'utf8').toString('base64')}`;
+
+const SERVER_INSTRUCTIONS =
+  'Judex inspects live Chrome tabs (not headless). Start with judex_list_tabs or judex_run_inquest before edits. Re-verify UI edits with judex_run_inquest({ showOverlay: false }). Omit selector in judex_probe_element for pinned Probe elements. judex_capture_viewport never steals focus (on TAB_NOT_ACTIVE, ask the user to activate the tab). Clear temporary overlays with judex_clear_overlay. Never read, print, or commit ~/.judex/mcp-bridge.json tokens.';
+
+export function createJudexMcpServer(transport: Pick<BridgeTransport, 'invoke'>) {
+  const server = new McpServer(
+    {
+      name: 'judex',
+      title: 'Judex',
+      version: '0.1.0',
+      websiteUrl: 'https://github.com/judexlabs/browser-extension-mcp',
+      icons: [
+        {
+          src: JUDEX_APP_ICON_DATA_URI,
+          mimeType: 'image/svg+xml',
+          sizes: ['any'],
+        },
+      ],
+    },
+    {
+      instructions: SERVER_INSTRUCTIONS,
+    },
+  );
+
+  registerJudexTools(server, transport);
+
+  return server;
+}

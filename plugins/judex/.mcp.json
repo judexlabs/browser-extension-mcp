@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "judex": {
+      "command": "npx",
+      "args": ["-y", "@judexlabs/mcp"]
+    }
+  }
+}

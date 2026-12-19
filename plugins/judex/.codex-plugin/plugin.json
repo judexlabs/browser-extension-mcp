@@ -1,0 +1,30 @@
+{
+  "name": "judex",
+  "version": "0.1.0",
+  "description": "Audit live Chrome pages for layout, overflow, contrast, and interaction defects, inspect pinned Probe elements, and preview WCAG-guarded themes via Judex MCP.",
+  "author": {
+    "name": "Judex Labs",
+    "url": "https://github.com/judexlabs/browser-extension-mcp"
+  },
+  "homepage": "https://github.com/judexlabs/browser-extension-mcp",
+  "repository": "https://github.com/judexlabs/browser-extension-mcp",
+  "license": "MIT",
+  "keywords": ["judex", "ui-audit", "accessibility", "wcag", "css", "mcp"],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Judex",
+    "shortDescription": "Live Chrome UI audit and theme sandbox",
+    "longDescription": "Connect Codex to your live Chrome session via the Judex extension to run deterministic layout, overflow, contrast, and interaction audits, inspect pinned Probe elements, and preview WCAG-guarded themes in place.",
+    "developerName": "Judex Labs",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "defaultPrompt": [
+      "Run a Judex inquest on my open localhost tab and fix the top defects",
+      "Inspect the element I pinned with Judex Probe and explain its layout",
+      "Preview a high-contrast theme in place with Judex before editing CSS"
+    ],
+    "logo": "./assets/logo.png",
+    "websiteURL": "https://github.com/judexlabs/browser-extension-mcp"
+  }
+}

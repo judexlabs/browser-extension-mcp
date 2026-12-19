@@ -1,0 +1,475 @@
+import crypto from 'node:crypto';
+import {
+  MCP_BRIDGE_PROTOCOL_VERSION,
+  MCP_WS_CLOSE_AUTH_FAILED,
+  MCP_WS_CLOSE_PROTOCOL_MISMATCH,
+  type McpRpcMethod,
+} from '@judexlabs/protocol';
+import WebSocket from 'ws';
+import { parseMcpWireFrame, sendMcpWireFrame } from './auth.ts';
+import { createBridgeHub, type BridgeHub, type BridgeRpcResult } from './hub.ts';
+
+const DEFAULT_FAILOVER_DELAY_RANGE_MS: [number, number] = [100, 400];
+const DEFAULT_RPC_TIMEOUT_MS = 30_000;
+const CLOSE_GRACE_MS = 250;
+
+export type BridgeTransportRole =
+  | 'hub'
+  | 'relay'
+  | 'auth_mismatch'
+  | 'protocol_mismatch'
+  | 'stopped';
+
+export interface BridgeTransportOptions {
+  port: number;
+  token: string;
+  authTimeoutMs?: number;
+  heartbeatMs?: number;
+  failoverDelayRangeMs?: [number, number];
+}
+
+export interface BridgeTransport {
+  start: () => Promise<void>;
+  getRole: () => BridgeTransportRole;
+  invoke: (
+    method: McpRpcMethod,
+    params?: Record<string, unknown>,
+    timeoutMs?: number,
+  ) => Promise<BridgeRpcResult>;
+  close: () => Promise<void>;
+}
+
+interface PendingRelayCall {
+  timer: ReturnType<typeof setTimeout>;
+  resolve: (result: BridgeRpcResult) => void;
+}
+
+function randomDelayMs(range: [number, number]) {
+  const [minMs, maxMs] = range;
+  const low = Math.max(0, Math.min(minMs, maxMs));
+  const high = Math.max(low, Math.max(minMs, maxMs));
+
+  return low + Math.floor(Math.random() * (high - low + 1));
+}
+
+function isAddrInUse(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as NodeJS.ErrnoException).code === 'EADDRINUSE'
+  );
+}
+
+export function createBridgeTransport(options: BridgeTransportOptions) {
+  const failoverRange = options.failoverDelayRangeMs ?? DEFAULT_FAILOVER_DELAY_RANGE_MS;
+  const pendingRelay = new Map<string, PendingRelayCall>();
+
+  let role: BridgeTransportRole = 'stopped';
+  let hub: BridgeHub | null = null;
+  let relaySocket: WebSocket | null = null;
+  let failoverTimer: ReturnType<typeof setTimeout> | null = null;
+  let startPromise: Promise<void> | null = null;
+  let pendingStartSettle: (() => void) | null = null;
+  let disposed = false;
+
+  function flushStartSettle() {
+    const settle = pendingStartSettle;
+
+    pendingStartSettle = null;
+
+    settle?.();
+  }
+
+  function isLatched() {
+    return role === 'auth_mismatch' || role === 'protocol_mismatch';
+  }
+
+  function clearFailoverTimer() {
+    if (failoverTimer !== null) {
+      clearTimeout(failoverTimer);
+
+      failoverTimer = null;
+    }
+
+    flushStartSettle();
+  }
+
+  function settlePendingRelay(requestId: string, result: BridgeRpcResult) {
+    const entry = pendingRelay.get(requestId);
+
+    if (entry === undefined) {
+      return;
+    }
+
+    pendingRelay.delete(requestId);
+
+    clearTimeout(entry.timer);
+
+    entry.resolve(result);
+  }
+
+  function failAllPendingRelay(result: BridgeRpcResult) {
+    const ids = [...pendingRelay.keys()];
+
+    for (const id of ids) {
+      settlePendingRelay(id, result);
+    }
+  }
+
+  function latchAuthFailure(nextRole: 'auth_mismatch' | 'protocol_mismatch', message: string) {
+    role = nextRole;
+
+    clearFailoverTimer();
+
+    const code = nextRole === 'protocol_mismatch' ? 'PROTOCOL_MISMATCH' : 'AUTH_FAILED';
+
+    failAllPendingRelay({ ok: false, error: { code, message } });
+  }
+
+  function scheduleFailover(onSettled?: () => void) {
+    if (disposed || isLatched() || failoverTimer !== null) {
+      onSettled?.();
+
+      return;
+    }
+
+    failoverTimer = setTimeout(() => {
+      failoverTimer = null;
+
+      void attemptElection(onSettled, undefined);
+    }, randomDelayMs(failoverRange));
+
+    failoverTimer.unref();
+  }
+
+  function connectRelay(onSettled?: () => void, onFatal?: (error: unknown) => void) {
+    if (disposed || isLatched()) {
+      onSettled?.();
+
+      return;
+    }
+
+    let settled = false;
+
+    const finish = () => {
+      if (!settled) {
+        settled = true;
+
+        onSettled?.();
+      }
+    };
+
+    let ws: WebSocket;
+
+    try {
+      ws = new WebSocket(`ws://127.0.0.1:${options.port}/client`);
+    } catch (error: unknown) {
+      if (onFatal !== undefined) {
+        onFatal(error);
+      } else {
+        scheduleFailover(onSettled);
+      }
+
+      return;
+    }
+
+    relaySocket = ws;
+
+    let authenticated = false;
+
+    ws.on('open', () => {
+      if (disposed || relaySocket !== ws || isLatched()) {
+        ws.close();
+
+        return;
+      }
+
+      sendMcpWireFrame(ws, {
+        type: 'auth',
+        protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+        token: options.token,
+        role: 'client',
+      });
+    });
+
+    ws.on('message', (raw, isBinary) => {
+      if (isBinary || relaySocket !== ws) {
+        return;
+      }
+
+      const frame = parseMcpWireFrame(raw);
+
+      if (frame === null) {
+        return;
+      }
+
+      if (frame.type === 'auth_ok') {
+        authenticated = true;
+
+        role = 'relay';
+
+        finish();
+
+        return;
+      }
+
+      if (frame.type === 'auth_error') {
+        latchAuthFailure(
+          frame.code === 'PROTOCOL_MISMATCH' ? 'protocol_mismatch' : 'auth_mismatch',
+          frame.message,
+        );
+
+        ws.close();
+
+        finish();
+
+        return;
+      }
+
+      if (!authenticated) {
+        return;
+      }
+
+      if (frame.type === 'ping') {
+        sendMcpWireFrame(ws, { type: 'pong', ts: frame.ts });
+
+        return;
+      }
+
+      if (frame.type === 'response') {
+        settlePendingRelay(
+          frame.requestId,
+          frame.ok ? { ok: true, data: frame.data } : { ok: false, error: frame.error },
+        );
+      }
+    });
+
+    ws.on('error', () => {
+      ws.terminate();
+    });
+
+    ws.on('close', (code) => {
+      if (relaySocket === ws) {
+        relaySocket = null;
+      }
+
+      if (code === MCP_WS_CLOSE_PROTOCOL_MISMATCH && !isLatched()) {
+        latchAuthFailure('protocol_mismatch', 'Protocol version mismatch.');
+      } else if (code === MCP_WS_CLOSE_AUTH_FAILED && !isLatched()) {
+        latchAuthFailure('auth_mismatch', 'Authentication failed.');
+      } else {
+        failAllPendingRelay({
+          ok: false,
+          error: { code: 'EXTENSION_NOT_CONNECTED', message: 'Bridge hub disconnected.' },
+        });
+      }
+
+      if (disposed || isLatched()) {
+        finish();
+
+        return;
+      }
+
+      if (role === 'relay') {
+        role = 'stopped';
+      }
+
+      scheduleFailover(settled ? undefined : finish);
+    });
+  }
+
+  async function attemptElection(onSettled?: () => void, onFatal?: (error: unknown) => void) {
+    if (disposed || isLatched()) {
+      onSettled?.();
+
+      return;
+    }
+
+    try {
+      const createdHub = await createBridgeHub({
+        port: options.port,
+        token: options.token,
+        ...(options.authTimeoutMs === undefined ? {} : { authTimeoutMs: options.authTimeoutMs }),
+        ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
+      });
+
+      if (disposed || isLatched()) {
+        await createdHub.close();
+
+        onSettled?.();
+
+        return;
+      }
+
+      hub = createdHub;
+
+      role = 'hub';
+
+      onSettled?.();
+    } catch (error: unknown) {
+      if (isAddrInUse(error)) {
+        connectRelay(onSettled, onFatal);
+
+        return;
+      }
+
+      if (onFatal !== undefined) {
+        onFatal(error);
+
+        return;
+      }
+
+      process.stderr.write('[judex-mcp] Bridge failover bind failed; retrying.\n');
+
+      scheduleFailover(onSettled);
+    }
+  }
+
+  function start() {
+    if (startPromise !== null) {
+      return startPromise;
+    }
+
+    startPromise = new Promise<void>((resolve, reject) => {
+      pendingStartSettle = resolve;
+
+      const onFatal = (error: unknown) => {
+        pendingStartSettle = null;
+
+        reject(error);
+      };
+
+      void attemptElection(flushStartSettle, onFatal);
+    });
+
+    return startPromise;
+  }
+
+  function invoke(
+    method: McpRpcMethod,
+    params?: Record<string, unknown>,
+    timeoutMs = DEFAULT_RPC_TIMEOUT_MS,
+  ) {
+    if (role === 'auth_mismatch') {
+      return Promise.resolve({
+        ok: false as const,
+        error: { code: 'AUTH_FAILED' as const, message: 'MCP bridge authentication failed.' },
+      });
+    }
+
+    if (role === 'protocol_mismatch') {
+      return Promise.resolve({
+        ok: false as const,
+        error: {
+          code: 'PROTOCOL_MISMATCH' as const,
+          message: 'MCP bridge protocol version mismatch.',
+        },
+      });
+    }
+
+    if (role === 'hub' && hub !== null) {
+      return hub.invokeExtension(method, params, timeoutMs);
+    }
+
+    const ws = relaySocket;
+
+    if (role !== 'relay' || ws === null || ws.readyState !== WebSocket.OPEN) {
+      return Promise.resolve({
+        ok: false as const,
+        error: {
+          code: 'EXTENSION_NOT_CONNECTED' as const,
+          message: 'Bridge transport is not connected.',
+        },
+      });
+    }
+
+    const requestId = crypto.randomUUID();
+
+    const effectiveTimeoutMs =
+      Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_RPC_TIMEOUT_MS;
+
+    return new Promise<BridgeRpcResult>((resolve) => {
+      const timer = setTimeout(() => {
+        settlePendingRelay(requestId, {
+          ok: false,
+          error: { code: 'TIMEOUT', message: `RPC ${method} timed out.` },
+        });
+      }, effectiveTimeoutMs);
+
+      timer.unref();
+
+      pendingRelay.set(requestId, { timer, resolve });
+
+      const sent = sendMcpWireFrame(ws, {
+        type: 'request',
+        requestId,
+        method,
+        ...(params === undefined ? {} : { params }),
+        timeoutMs: effectiveTimeoutMs,
+      });
+
+      if (!sent) {
+        settlePendingRelay(requestId, {
+          ok: false,
+          error: {
+            code: 'EXTENSION_NOT_CONNECTED',
+            message: 'Bridge relay socket is unavailable.',
+          },
+        });
+      }
+    });
+  }
+
+  async function close() {
+    disposed = true;
+
+    clearFailoverTimer();
+
+    failAllPendingRelay({
+      ok: false,
+      error: { code: 'EXTENSION_NOT_CONNECTED', message: 'Bridge transport closed.' },
+    });
+
+    const activeRelay = relaySocket;
+
+    relaySocket = null;
+
+    if (activeRelay !== null && activeRelay.readyState !== WebSocket.CLOSED) {
+      await new Promise<void>((resolve) => {
+        const forceTimer = setTimeout(() => {
+          activeRelay.terminate();
+
+          resolve();
+        }, CLOSE_GRACE_MS);
+
+        forceTimer.unref();
+
+        activeRelay.once('close', () => {
+          clearTimeout(forceTimer);
+
+          resolve();
+        });
+
+        activeRelay.close(1000, 'Transport closing');
+      });
+    }
+
+    const activeHub = hub;
+
+    hub = null;
+
+    if (activeHub !== null) {
+      await activeHub.close();
+    }
+
+    role = 'stopped';
+  }
+
+  return {
+    start,
+    getRole: () => role,
+    invoke,
+    close,
+  } satisfies BridgeTransport;
+}

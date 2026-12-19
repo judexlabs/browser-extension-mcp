@@ -1,0 +1,14 @@
+- insert:
+    - id: mcp-judex
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: judex
+        transport: stdio
+        command: npx
+        args:
+          - '-y'
+          - '@judexlabs/mcp'
+        env: {}
+
+    - id: skill-judex
+      name: '@judexlabs/mcp/dsh-skill'

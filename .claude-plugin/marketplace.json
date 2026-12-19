@@ -1,0 +1,26 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "judex",
+  "metadata": {
+    "description": "Judex visual/interaction audit, live Probe handoff, and WCAG theme sandbox plugin for coding agents."
+  },
+  "owner": {
+    "name": "Judex Labs",
+    "url": "https://github.com/judexlabs/browser-extension-mcp"
+  },
+  "plugins": [
+    {
+      "name": "judex",
+      "description": "Audit live Chrome pages for layout, overflow, contrast, and interaction defects, inspect pinned Probe elements, and preview WCAG-guarded themes via Judex MCP.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Judex Labs",
+        "url": "https://github.com/judexlabs/browser-extension-mcp"
+      },
+      "source": "./plugins/judex",
+      "category": "development",
+      "homepage": "https://github.com/judexlabs/browser-extension-mcp",
+      "tags": ["judex", "ui-audit", "accessibility", "wcag", "css", "mcp"]
+    }
+  ]
+}

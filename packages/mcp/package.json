@@ -1,0 +1,63 @@
+{
+  "name": "@judexlabs/mcp",
+  "version": "0.1.0",
+  "description": "MCP server and DeepSeek Harness plugin for Judex live Chrome UI auditing, Probe handoff, and WCAG theme preview.",
+  "keywords": [
+    "accessibility",
+    "css",
+    "dsh",
+    "judex",
+    "mcp",
+    "ui-audit",
+    "wcag"
+  ],
+  "homepage": "https://github.com/judexlabs/browser-extension-mcp",
+  "bugs": {
+    "url": "https://github.com/judexlabs/browser-extension-mcp/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/judexlabs/browser-extension-mcp.git",
+    "directory": "packages/mcp"
+  },
+  "bin": {
+    "judex-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "dsh",
+    "README.md"
+  ],
+  "type": "module",
+  "exports": {
+    "./dsh-skill": "./dist/dsh-skill.js",
+    "./dsh/cordis.patch.yml": "./dsh/cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@judexlabs/protocol": "workspace:*",
+    "@types/ws": "^8.18.2"
+  },
+  "icon": "./dist/icon.svg",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh/cordis.patch.yml"
+    }
+  }
+}
