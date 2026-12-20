@@ -27,6 +27,7 @@
   "files": [
     "dist",
     "dsh",
+    "CHANGELOG.md",
     "LICENSE",
     "README.md"
   ],

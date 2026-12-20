@@ -1,0 +1,9 @@
+{
+  "name": "@judexlabs/release-tool",
+  "version": "0.0.0",
+  "private": true,
+  "bin": {
+    "judex-release": "./src/cli.ts"
+  },
+  "type": "module"
+}

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import mcpPackageJson from '../package.json' with { type: 'json' };
 
 const CLI_PATH = path.resolve(import.meta.dirname, '..', 'dist', 'cli.js');
 const FAKE_TOKEN = 'test-fake-token-never-print-this-987654';
@@ -275,11 +276,15 @@ describe('judex-mcp CLI bundle', () => {
     const initResult = fakeTokenSession.initResponse.result as {
       instructions?: unknown;
       serverInfo?: {
+        name?: string;
+        version?: string;
         title?: unknown;
         icons?: Array<{ src?: unknown; mimeType?: unknown; sizes?: unknown }>;
       };
     };
 
+    expect(initResult.serverInfo?.name).toBe('judex');
+    expect(initResult.serverInfo?.version).toBe(mcpPackageJson.version);
     expect(initResult.serverInfo?.title).toBe('Judex');
 
     const serverIcon = initResult.serverInfo?.icons?.[0];

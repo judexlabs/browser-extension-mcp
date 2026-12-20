@@ -1,4 +1,5 @@
 packages:
   - 'packages/*'
+  - 'tools/*'
 minimumReleaseAgeExclude:
   - ws@8.23.4

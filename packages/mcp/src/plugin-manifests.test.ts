@@ -214,6 +214,8 @@ describe('plugins/judex canonical skill, rule, brand assets, and README', () => 
   });
 });
 
+const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
 const MANIFEST_JSON_PATHS = [
   'plugins/judex/.antigravity-plugin/plugin.json',
   'plugins/judex/mcp_config.json',
@@ -256,15 +258,18 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
       expect(() => JSON.parse(raw)).not.toThrow();
     }
 
+    const mcpPkg = readJson('packages/mcp/package.json');
     const agyManifest = readJson('plugins/judex/.antigravity-plugin/plugin.json');
     const claudeManifest = readJson('plugins/judex/.claude-plugin/plugin.json');
     const codexManifest = readJson('plugins/judex/.codex-plugin/plugin.json');
     const claudeMarketplace = readJson('.claude-plugin/marketplace.json');
     const codexMarketplace = readJson('.agents/plugins/marketplace.json');
 
+    expect(mcpPkg.version).toMatch(SEMVER_PATTERN);
+
     for (const manifest of [agyManifest, claudeManifest, codexManifest]) {
       expect(manifest.name).toBe('judex');
-      expect(manifest.version).toBe('0.1.0');
+      expect(manifest.version).toBe(mcpPkg.version);
       expect(manifest.license).toBe('MIT');
     }
 
@@ -275,7 +280,7 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
 
     expect(claudePlugins).toHaveLength(1);
     expect(claudePlugins[0]?.name).toBe('judex');
-    expect(claudePlugins[0]?.version).toBe('0.1.0');
+    expect(claudePlugins[0]?.version).toBe(mcpPkg.version);
 
     const codexPlugins = codexMarketplace.plugins as Array<Record<string, unknown>>;
 
@@ -398,7 +403,7 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
     expect(pkg.private).toBeUndefined();
     expect(pkg.publishConfig).toEqual({ access: 'public' });
     expect(pkg.license).toBe('MIT');
-    expect(pkg.version).toBe('0.1.0');
+    expect(pkg.version).toMatch(SEMVER_PATTERN);
     expect(pkg.icon).toBe('./dist/icon.svg');
     expect(pkg.bin).toEqual({ 'judex-mcp': './dist/cli.js' });
     expect(Object.keys(pkg.bin as Record<string, string>)).toEqual(['judex-mcp']);
@@ -412,7 +417,7 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
     expect(dsh?.bundle?.patch).toBe('./dsh/cordis.patch.yml');
     expect(exportsMap['./dsh-skill']).toBe('./dist/dsh-skill.js');
     expect(exportsMap['./dsh/cordis.patch.yml']).toBe('./dsh/cordis.patch.yml');
-    expect(pkg.files).toEqual(['dist', 'dsh', 'LICENSE', 'README.md']);
+    expect(pkg.files).toEqual(['dist', 'dsh', 'CHANGELOG.md', 'LICENSE', 'README.md']);
     expect(scripts.prepack).toBeTruthy();
     expect(scripts.prepare).toBeUndefined();
     expect(scripts.postinstall).toBeUndefined();
@@ -478,8 +483,8 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
     expect(protocolPkg.private).toBeUndefined();
     expect(protocolPkg.publishConfig).toEqual({ access: 'public' });
     expect(protocolPkg.license).toBe('MIT');
-    expect(protocolPkg.version).toBe('0.1.0');
-    expect(protocolPkg.files).toEqual(['dist', 'LICENSE', 'README.md']);
+    expect(protocolPkg.version).toMatch(SEMVER_PATTERN);
+    expect(protocolPkg.files).toEqual(['dist', 'CHANGELOG.md', 'LICENSE', 'README.md']);
     expect(Object.keys(protocolDeps)).toEqual([]);
     expect(protocolScripts.prepack).toBeTruthy();
     expect(protocolScripts.prepare).toBeUndefined();
