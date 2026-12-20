@@ -32,15 +32,20 @@ filter_unconventional = true
 protect_breaking_commits = true
 split_commits = false
 commit_parsers = [
-  { message = "^feat", group = "Features" },
-  { message = "^fix", group = "Bug Fixes" },
-  { message = "^perf", group = "Performance" },
-  { message = "^refactor", group = "Refactoring" },
-  { message = "^docs", group = "Documentation" },
-  { message = "^chore\\(deps\\)", group = "Dependencies" },
-  { message = "^chore\\(release\\)", skip = true },
-  { message = "^chore|^ci|^test|^style|^build", skip = true },
+  { message = "^feat(?:[!(:])", group = "Features" },
+  { message = "^fix(?:[!(:])", group = "Bug Fixes" },
+  { message = "^perf(?:[!(:])", group = "Performance" },
+  { message = "^refactor(?:[!(:])", group = "Refactoring" },
+  { message = "^docs(?:[!(:])", group = "Documentation" },
+  { message = "^chore\\(deps\\)(?:[!:])", group = "Dependencies" },
+  { message = "^chore\\(release\\)(?:[!:])", skip = true, group = "Breaking Changes" },
+  { message = "^chore(?:[!(:])", skip = true, group = "Breaking Changes" },
+  { message = "^ci(?:[!(:])", skip = true, group = "Breaking Changes" },
+  { message = "^test(?:[!(:])", skip = true, group = "Breaking Changes" },
+  { message = "^style(?:[!(:])", skip = true, group = "Breaking Changes" },
+  { message = "^build(?:[!(:])", skip = true, group = "Breaking Changes" },
+  { message = "^revert(?:[!(:])", skip = true, group = "Breaking Changes" },
 ]
-filter_commits = false
+filter_commits = true
 topo_order = false
 sort_commits = "newest"

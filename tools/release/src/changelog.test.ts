@@ -22,6 +22,7 @@ interface RenderFixtures {
   localBinOutput: string;
   pathFallbackOutput: string;
   explicitBinOutput: string;
+  filteredEdgeOutput: string;
 }
 
 const tempDirs: string[] = [];
@@ -179,6 +180,47 @@ beforeAll(() => {
     cliffBin: REAL_CLIFF_BIN,
   });
 
+  const filteredEdgeRepo = initFixtureRepo(true);
+
+  commitFile(
+    filteredEdgeRepo,
+    'packages/mcp/index.ts',
+    'export const v = 2;\n',
+    'revert: undo temporary change',
+  );
+
+  commitFile(
+    filteredEdgeRepo,
+    'packages/mcp/index.ts',
+    'export const v = 3;\n',
+    'feature: ignore non-standard prefix',
+  );
+
+  commitFile(
+    filteredEdgeRepo,
+    'packages/mcp/index.ts',
+    'export const v = 4;\n',
+    'chore(mcp): internal tweak',
+  );
+
+  commitFile(
+    filteredEdgeRepo,
+    'packages/mcp/index.ts',
+    'export const v = 5;\n',
+    'chore(protocol): drop legacy field\n\nBREAKING CHANGE: removed legacy field',
+  );
+
+  const filteredEdgeOutput = renderChangelog({
+    cwd: filteredEdgeRepo,
+    configPath: 'cliff.toml',
+    packageName: '@judexlabs/browser-extension-mcp',
+    includePaths: ['packages/mcp/**'],
+    nextTag: '@judexlabs/browser-extension-mcp@0.2.0',
+    changelogPath: 'packages/mcp/CHANGELOG.md',
+    isInitial: true,
+    dryRun: true,
+  });
+
   fixtures = {
     initialDryRun,
     initialWritten,
@@ -187,6 +229,7 @@ beforeAll(() => {
     localBinOutput,
     pathFallbackOutput,
     explicitBinOutput,
+    filteredEdgeOutput,
   };
 });
 
@@ -245,6 +288,21 @@ describe('renderChangelog', () => {
     );
 
     expect(extractVersionNotes(fixtures.incrementalWritten, '0.1.0')).toContain('Add initial tool');
+  });
+
+  it('filters revert, non-standard, and skipped commits while rendering protected breaking commits', () => {
+    expect(fixtures.filteredEdgeOutput).toContain('### Features');
+    expect(fixtures.filteredEdgeOutput).toContain('Add initial tool');
+    expect(fixtures.filteredEdgeOutput).toContain('### Breaking Changes');
+    expect(fixtures.filteredEdgeOutput).toContain('**[BREAKING]** **protocol:** Drop legacy field');
+    expect(fixtures.filteredEdgeOutput).not.toContain('### Revert');
+    expect(fixtures.filteredEdgeOutput).not.toContain('### Chore');
+    expect(fixtures.filteredEdgeOutput).not.toContain('Undo temporary change');
+    expect(fixtures.filteredEdgeOutput).not.toContain('undo temporary change');
+    expect(fixtures.filteredEdgeOutput).not.toContain('Ignore non-standard prefix');
+    expect(fixtures.filteredEdgeOutput).not.toContain('ignore non-standard prefix');
+    expect(fixtures.filteredEdgeOutput).not.toContain('Internal tweak');
+    expect(fixtures.filteredEdgeOutput).not.toContain('internal tweak');
   });
 });
 

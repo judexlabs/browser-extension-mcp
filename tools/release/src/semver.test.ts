@@ -100,6 +100,10 @@ describe('bumpSemver', () => {
   it('increments matching prereleases, switches preids, and graduates prereleases', () => {
     expect(bumpSemver('0.2.0-rc.0', 'preminor', 'rc')).toBe('0.2.0-rc.1');
 
+    expect(bumpSemver('0.2.0-0.0', 'preminor', '0')).toBe('0.2.0-0.1');
+
+    expect(bumpSemver('0.2.0-0.0', 'preminor', '1')).toBe('0.2.0-1.0');
+
     expect(bumpSemver('0.2.0-rc.0', 'prepatch', 'rc')).toBe('0.2.0-rc.1');
 
     expect(bumpSemver('1.0.0-rc.0', 'premajor', 'rc')).toBe('1.0.0-rc.1');

@@ -152,7 +152,7 @@ function validatePreid(preid: string) {
 }
 
 function formatNextPrerelease(prerelease: readonly (string | number)[], preid: string) {
-  if (prerelease[0] !== preid) {
+  if (String(prerelease[0]) !== preid) {
     return `${preid}.0`;
   }
 
