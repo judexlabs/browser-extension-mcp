@@ -3,7 +3,7 @@
 Universal one-line prompt for any coding agent:
 
 ```text
-Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.
+Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/release/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.
 ```
 
 Prerequisites: **Google Chrome** with the **Judex** extension installed, and **Node.js `>=22.18.0`**.
@@ -17,7 +17,7 @@ Identify your current agent harness and run its native installation path:
 ### Antigravity
 
 ```bash
-agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex
+agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/release/plugins/judex
 ```
 
 ### Claude Code
@@ -49,7 +49,7 @@ dsh plugin --profile web add @judexlabs/browser-extension-mcp
 1. Install the canonical `judex` skill:
 
    ```bash
-   npx -y skills add https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex --skill judex
+   npx -y skills add https://github.com/judexlabs/browser-extension-mcp/tree/release/plugins/judex --skill judex
    ```
 
    If your `skills` CLI version does not support `tree/` subpaths, use the full-depth fallback:

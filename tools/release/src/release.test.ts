@@ -102,7 +102,7 @@ function initFixtureRepo() {
 
   tempDirs.push(dir);
 
-  runGit(dir, ['init', '-b', 'main']);
+  runGit(dir, ['init', '-b', 'release']);
 
   runGit(dir, ['config', 'user.name', 'Release Test']);
 
@@ -469,7 +469,7 @@ describe('with-mcp coordination, prerelease propagation, and duplicate tag guard
       releaseQuiet(repo, 'protocol', { bumpOrVersion: '0.4.0' }),
     );
 
-    runGit(repo, ['checkout', 'main']);
+    runGit(repo, ['checkout', 'release']);
 
     commitFile(
       repo,
@@ -510,12 +510,12 @@ describe('with-mcp coordination, prerelease propagation, and duplicate tag guard
     expect(preMcpManifests).toEqual(['0.2.0-rc.0', '0.2.0-rc.0', '0.2.0-rc.0', '0.2.0-rc.0']);
   });
 
-  it('blocks duplicate tags, non-main branches, and failed verification gates', () => {
+  it('blocks duplicate tags, non-release branches, and failed verification gates', () => {
     expect(duplicateError).toContain('already exists');
 
     expect(statusAfterDuplicate).toBe('');
 
-    expect(wrongBranchError).toContain('main');
+    expect(wrongBranchError).toContain('release');
 
     expect(verifyFailError).toContain('Verification command failed');
 

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vite-plus/test';
 import { DEFAULT_BRANCH, RELEASE_TARGETS, resolveReleaseTarget } from './targets.ts';
 
 describe('release targets', () => {
-  it('uses main as the default branch', () => {
-    expect(DEFAULT_BRANCH).toBe('main');
+  it('uses release as the default branch', () => {
+    expect(DEFAULT_BRANCH).toBe('release');
   });
 
   it('defines protocol and mcp release targets with expected paths and manifests', () => {

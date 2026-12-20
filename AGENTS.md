@@ -45,11 +45,11 @@ pnpm release mcp [patch|minor|major|prepatch|preminor|premajor|<semver>] [--prei
 
 - Releasing updates the target package's `CHANGELOG.md` and `package.json` (plus the four plugin/marketplace manifests when releasing `mcp`), runs verification, commits, and creates an annotated tag without pushing.
 - Use `--allow-empty --note "<reason>"` only when a release has no visible Conventional Commits.
-- Pushing tags (`git push origin main --follow-tags`) triggers `.github/workflows/release.yml`, which verifies tag/manifest/changelog consistency, idempotently publishes to npm via Trusted Publishing (OIDC, no long-lived `NPM_TOKEN`), and creates or updates the GitHub Release from `CHANGELOG.md`.
+- Pushing tags (`git push origin release --follow-tags`) triggers `.github/workflows/release.yml`, which verifies tag/manifest/changelog consistency, idempotently publishes to npm via Trusted Publishing (OIDC, no long-lived `NPM_TOKEN`), and creates or updates the GitHub Release from `CHANGELOG.md`.
 - **First-time `0.1.0` OIDC bootstrap** (npm only allows Trusted Publisher setup for existing packages):
   1. Run `pnpm release protocol 0.1.0` and `pnpm release mcp 0.1.0`.
   2. Publish both packages once locally:
      - `pnpm --filter @judexlabs/browser-extension-protocol publish --access public`
      - `pnpm --filter @judexlabs/browser-extension-mcp publish --access public`
   3. On npmjs.com, configure a Trusted Publisher on each package (`GitHub Actions`, owner `judexlabs`, repository `browser-extension-mcp`, workflow `release.yml`, blank environment).
-  4. Run `git push origin main --follow-tags`; `release.yml` skips the already-published `0.1.0` versions and creates both GitHub Releases.
+  4. Run `git push origin release --follow-tags`; `release.yml` skips the already-published `0.1.0` versions and creates both GitHub Releases.

@@ -356,14 +356,14 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     const installDoc = fs.readFileSync(path.join(REPO_ROOT, 'INSTALL.md'), 'utf8');
 
     const requiredSnippets = [
-      'Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.',
-      'agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex',
+      'Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/release/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.',
+      'agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/release/plugins/judex',
       '/plugin marketplace add judexlabs/browser-extension-mcp',
       '/plugin install judex@judex',
       'codex plugin marketplace add judexlabs/browser-extension-mcp',
       'codex plugin add judex@judex',
       'dsh plugin --profile web add @judexlabs/browser-extension-mcp',
-      'npx -y skills add https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex --skill judex',
+      'npx -y skills add https://github.com/judexlabs/browser-extension-mcp/tree/release/plugins/judex --skill judex',
       '--full-depth',
       'chmod 600 ~/.judex/mcp-bridge.json',
       'judex_list_tabs',
@@ -528,7 +528,8 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
       const content = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
 
       expect(content).not.toContain('litingyes/judex');
-      expect(content).not.toContain('release/INSTALL.md');
+      expect(content).not.toContain('browser-extension-mcp/blob/main/');
+      expect(content).not.toContain('browser-extension-mcp/tree/main/');
     }
   });
 });

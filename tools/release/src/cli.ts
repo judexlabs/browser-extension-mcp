@@ -245,7 +245,7 @@ function handleRelease(targetArg: string, args: readonly string[], cwd: string) 
   printReleaseResult(result, dryRun);
 
   if (!dryRun) {
-    process.stdout.write('\nNext step: git push origin main --follow-tags\n');
+    process.stdout.write('\nNext step: git push origin release --follow-tags\n');
   }
 }
 

@@ -9,14 +9,14 @@ Prerequisites: **Google Chrome** with the **Judex** extension installed, and **N
 ### Universal Agent Prompt
 
 ```text
-Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/main/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.
+Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/release/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.
 ```
 
 ### Harness Install Commands
 
 - **Antigravity:**
   ```bash
-  agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/main/plugins/judex
+  agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/release/plugins/judex
   ```
 - **Claude Code:**
   ```text
@@ -58,4 +58,4 @@ chmod 600 ~/.judex/mcp-bridge.json
 
 `localhost`, `127.0.0.1`, and `[::1]` origins are authorized automatically. Never print, log, or commit the pairing token.
 
-For full instructions, fallback options, and troubleshooting, see [`INSTALL.md`](https://github.com/judexlabs/browser-extension-mcp/blob/main/INSTALL.md).
+For full instructions, fallback options, and troubleshooting, see [`INSTALL.md`](https://github.com/judexlabs/browser-extension-mcp/blob/release/INSTALL.md).

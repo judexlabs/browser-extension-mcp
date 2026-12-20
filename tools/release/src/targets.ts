@@ -13,7 +13,7 @@ export interface ReleaseTarget {
   isLatestGithubRelease: boolean;
 }
 
-export const DEFAULT_BRANCH = 'main';
+export const DEFAULT_BRANCH = 'release';
 
 export const RELEASE_TARGETS: Readonly<Record<'protocol' | 'mcp', ReleaseTarget>> = {
   protocol: {
