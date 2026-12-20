@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to this package will be documented in this file.
+
+## [0.1.0] - 2026-12-20
+
+### Bug Fixes
+
+- **packages:** Include MIT LICENSE in @judexlabs/protocol and @judexlabs/mcp tarballs ([3278e40](https://github.com/judexlabs/browser-extension-mcp/commit/3278e40a1f0f588384bc993a278abd54e1fcb6fc))
+
+### Features
+
+- **mcp,plugin:** Migrate decoupled @judexlabs/mcp, judex skill, and harness manifests ([d03ac08](https://github.com/judexlabs/browser-extension-mcp/commit/d03ac0899c8395b7c16cfcb5de59d61196b3e06c))
+
+### Refactoring
+
+- **packages:** Rename packages to @judexlabs/browser-extension-protocol and @judexlabs/browser-extension-mcp ([1ea57ed](https://github.com/judexlabs/browser-extension-mcp/commit/1ea57ed435c8e8676e573f92fa0eef3554610a17))
