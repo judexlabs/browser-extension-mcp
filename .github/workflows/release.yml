@@ -1,0 +1,144 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '@judexlabs/browser-extension-protocol@*'
+      - '@judexlabs/browser-extension-mcp@*'
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      package_name: ${{ steps.verify.outputs.package_name }}
+      version: ${{ steps.verify.outputs.version }}
+      is_prerelease: ${{ steps.verify.outputs.is_prerelease }}
+      dist_tag: ${{ steps.verify.outputs.dist_tag }}
+      is_latest_release: ${{ steps.verify.outputs.is_latest_release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify release tag and changelog
+        id: verify
+        env:
+          TAG: ${{ github.ref_name }}
+        run: pnpm exec judex-release verify-tag --tag "${TAG}" --github-output "${GITHUB_OUTPUT}"
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Lint and typecheck
+        run: pnpm lint
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Check whether version is already published on npm
+        id: check_published
+        env:
+          PKG_NAME: ${{ steps.verify.outputs.package_name }}
+          VERSION: ${{ steps.verify.outputs.version }}
+        run: |
+          STDERR_FILE="$(mktemp)"
+          trap 'rm -f "${STDERR_FILE}"' EXIT
+          set +e
+          PUBLISHED_VERSION="$(npm view "${PKG_NAME}@${VERSION}" version 2>"${STDERR_FILE}")"
+          STATUS=$?
+          set -e
+          if [ "${STATUS}" -eq 0 ] && [ "${PUBLISHED_VERSION}" = "${VERSION}" ]; then
+            echo "already_published=true" >> "${GITHUB_OUTPUT}"
+            echo "Package ${PKG_NAME}@${VERSION} is already published on npm; skipping publish."
+            exit 0
+          fi
+          if [ "${STATUS}" -eq 0 ]; then
+            echo "Unexpected version output from npm view for ${PKG_NAME}@${VERSION}: ${PUBLISHED_VERSION}" >&2
+            cat "${STDERR_FILE}" >&2
+            exit 1
+          fi
+          if grep -qE 'E404|404 Not Found|is not in this registry' "${STDERR_FILE}"; then
+            echo "already_published=false" >> "${GITHUB_OUTPUT}"
+            echo "Package ${PKG_NAME}@${VERSION} is not yet published on npm."
+            exit 0
+          fi
+          echo "Failed to query npm registry for ${PKG_NAME}@${VERSION}:" >&2
+          cat "${STDERR_FILE}" >&2
+          exit "${STATUS}"
+
+      - name: Publish package with npm Trusted Publishing (OIDC)
+        if: steps.check_published.outputs.already_published == 'false'
+        env:
+          NODE_AUTH_TOKEN: ''
+          PKG_NAME: ${{ steps.verify.outputs.package_name }}
+          DIST_TAG: ${{ steps.verify.outputs.dist_tag }}
+        run: |
+          PUBLISH_ARGS=(--filter "${PKG_NAME}" publish --access public --no-git-checks)
+          if [ "${DIST_TAG}" != "latest" ]; then
+            PUBLISH_ARGS+=(--tag "${DIST_TAG}")
+          fi
+          pnpm "${PUBLISH_ARGS[@]}"
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node tools/release/src/cli.ts notes --tag "${TAG}" --output /tmp/release-notes.md
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          IS_PRERELEASE: ${{ needs.publish.outputs.is_prerelease }}
+          IS_LATEST_RELEASE: ${{ needs.publish.outputs.is_latest_release }}
+          NOTES_FILE: /tmp/release-notes.md
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            if [ "${IS_PRERELEASE}" = "true" ]; then
+              gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease=true
+            elif [ "${IS_LATEST_RELEASE}" = "true" ]; then
+              gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease=false --latest=true
+            else
+              gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease=false --latest=false
+            fi
+          elif [ "${IS_PRERELEASE}" = "true" ]; then
+            gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease
+          elif [ "${IS_LATEST_RELEASE}" = "true" ]; then
+            gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --latest
+          else
+            gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --latest=false
+          fi

@@ -646,3 +646,100 @@ describe('verifyReleaseTag and extractReleaseNotes', () => {
     expect(extractedFileNotes).toBe(`${extractedNotes}\n`);
   });
 });
+
+function collectModuleSpecifiers(source: string) {
+  const specifiers: string[] = [];
+  const fromPattern = /^(?:import|export)\b[^;]*?\bfrom\s+['"]([^'"]+)['"]/gm;
+  const sideEffectPattern = /^import\s+['"]([^'"]+)['"]/gm;
+
+  for (const match of source.matchAll(fromPattern)) {
+    const specifier = match[1];
+
+    if (specifier !== undefined) {
+      specifiers.push(specifier);
+    }
+  }
+
+  for (const match of source.matchAll(sideEffectPattern)) {
+    const specifier = match[1];
+
+    if (specifier !== undefined) {
+      specifiers.push(specifier);
+    }
+  }
+
+  return specifiers;
+}
+
+describe('GitHub Actions workflows and standalone CLI runtime', () => {
+  const ciWorkflowPath = path.join(REPO_ROOT, '.github/workflows/ci.yml');
+  const releaseWorkflowPath = path.join(REPO_ROOT, '.github/workflows/release.yml');
+  const releaseSrcDir = path.join(REPO_ROOT, 'tools/release/src');
+
+  it('defines ci.yml and release.yml with pinned Node 24 and pnpm v12 actions', () => {
+    expect(fs.existsSync(ciWorkflowPath)).toBe(true);
+
+    expect(fs.existsSync(releaseWorkflowPath)).toBe(true);
+
+    const ciWorkflow = fs.readFileSync(ciWorkflowPath, 'utf8');
+    const releaseWorkflow = fs.readFileSync(releaseWorkflowPath, 'utf8');
+
+    for (const content of [ciWorkflow, releaseWorkflow]) {
+      expect(content).toContain('actions/checkout@v7');
+
+      expect(content).toContain('pnpm/action-setup@v6');
+
+      expect(content).toContain('actions/setup-node@v7');
+
+      expect(content).toContain("node-version: '24'");
+    }
+  });
+
+  it('configures release.yml for OIDC npm publishing and standalone GitHub Release notes', () => {
+    const releaseWorkflow = fs.readFileSync(releaseWorkflowPath, 'utf8');
+
+    expect(releaseWorkflow).toContain(`'${PROTOCOL_PKG}@*'`);
+
+    expect(releaseWorkflow).toContain(`'${MCP_PKG}@*'`);
+
+    expect(releaseWorkflow).toContain('id-token: write');
+
+    expect(releaseWorkflow).toContain("NODE_AUTH_TOKEN: ''");
+
+    expect(releaseWorkflow).toContain('npm view');
+
+    expect(releaseWorkflow).toContain('judex-release verify-tag');
+
+    expect(releaseWorkflow).toContain('node tools/release/src/cli.ts notes');
+
+    expect(releaseWorkflow).toContain('needs.publish.outputs.is_prerelease');
+
+    expect(releaseWorkflow).toContain('needs.publish.outputs.is_latest_release');
+
+    expect(releaseWorkflow).not.toContain('NPM_TOKEN');
+  });
+
+  it('keeps all non-test release tool sources limited to relative and node: imports', () => {
+    const sourceFiles = fs
+      .readdirSync(releaseSrcDir)
+      .filter((entry) => entry.endsWith('.ts') && !entry.endsWith('.test.ts'))
+      .sort();
+
+    const disallowed: string[] = [];
+
+    for (const fileName of sourceFiles) {
+      const content = fs.readFileSync(path.join(releaseSrcDir, fileName), 'utf8');
+      const specifiers = collectModuleSpecifiers(content);
+
+      for (const specifier of specifiers) {
+        if (!specifier.startsWith('./') && !specifier.startsWith('node:')) {
+          disallowed.push(`${fileName}: ${specifier}`);
+        }
+      }
+    }
+
+    expect(sourceFiles.length).toBeGreaterThan(0);
+
+    expect(disallowed).toEqual([]);
+  });
+});
