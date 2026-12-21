@@ -283,6 +283,56 @@ describe('auth helpers', () => {
     expect(parseMcpWireFrame(Buffer.from(JSON.stringify({ type: 'unpair_ok' })))).toEqual({
       type: 'unpair_ok',
     });
+
+    expect(
+      parseMcpWireFrame(
+        Buffer.from(
+          JSON.stringify({
+            type: 'auth',
+            protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+            token: TEST_TOKEN,
+            role: 'extension',
+            capabilities: ['design-spec', 'review-notes'],
+          }),
+        ),
+      ),
+    ).toEqual({
+      type: 'auth',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      token: TEST_TOKEN,
+      role: 'extension',
+      capabilities: ['design-spec', 'review-notes'],
+    });
+
+    expect(
+      parseMcpWireFrame(
+        Buffer.from(
+          JSON.stringify({
+            type: 'pair',
+            protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+            capabilities: ['verdict-diff'],
+          }),
+        ),
+      ),
+    ).toEqual({
+      type: 'pair',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      capabilities: ['verdict-diff'],
+    });
+
+    expect(
+      parseMcpWireFrame(
+        Buffer.from(
+          JSON.stringify({
+            type: 'auth',
+            protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+            token: TEST_TOKEN,
+            role: 'extension',
+            capabilities: [123],
+          }),
+        ),
+      ),
+    ).toBeNull();
   });
 
   it('allows only absent Origin for /client', () => {
@@ -1050,5 +1100,115 @@ describe('createBridgeHub', () => {
     } finally {
       process.stderr.write = originalWrite;
     }
+  });
+
+  it('forwards extension capabilities in auth_ok and pair_ok, and defaults to [] for 0.1.0 extensions', async () => {
+    const hub = trackHub(await createBridgeHub({ configStore: createTestStore() }));
+
+    expect(hub.getExtensionCapabilities()).toEqual([]);
+
+    const legacyWs = trackSocket(
+      new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
+    );
+
+    await waitForOpen(legacyWs);
+
+    const legacyReplyPromise = waitForFrame(legacyWs);
+
+    sendJson(legacyWs, {
+      type: 'auth',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      token: TEST_TOKEN,
+      role: 'extension',
+    });
+
+    const legacyReply = await legacyReplyPromise;
+
+    expect(legacyReply).toEqual({
+      type: 'auth_ok',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      hubId: hub.hubId,
+      extensionConnected: true,
+      capabilities: [],
+    });
+
+    expect(hub.getExtensionCapabilities()).toEqual([]);
+
+    const caps = ['design-spec', 'review-notes', 'verdict-diff', 'shadow-dom'];
+
+    const modernWs = trackSocket(
+      new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
+    );
+
+    await waitForOpen(modernWs);
+
+    const modernReplyPromise = waitForFrame(modernWs);
+
+    sendJson(modernWs, {
+      type: 'auth',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      token: TEST_TOKEN,
+      role: 'extension',
+      capabilities: caps,
+    });
+
+    const modernReply = await modernReplyPromise;
+
+    expect(modernReply).toEqual({
+      type: 'auth_ok',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      hubId: hub.hubId,
+      extensionConnected: true,
+      capabilities: caps,
+    });
+
+    expect(hub.getExtensionCapabilities()).toEqual(caps);
+
+    const client = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
+
+    expect(client.authReply).toEqual({
+      type: 'auth_ok',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      hubId: hub.hubId,
+      extensionConnected: true,
+      capabilities: caps,
+    });
+
+    const closedPromise = waitForClose(modernWs);
+
+    modernWs.close();
+
+    await closedPromise;
+
+    await expect.poll(() => hub.getExtensionCapabilities(), { timeout: 1_000 }).toEqual([]);
+
+    const pairHub = trackHub(await createBridgeHub({ configStore: createTestStore() }));
+
+    const pairWs = trackSocket(
+      new WebSocket(`ws://127.0.0.1:${pairHub.port}/extension`, {
+        headers: { Origin: EXT_ORIGIN },
+      }),
+    );
+
+    await waitForOpen(pairWs);
+
+    const pairReplyPromise = waitForFrame(pairWs);
+
+    sendJson(pairWs, {
+      type: 'pair',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      capabilities: ['design-spec', 'review-notes'],
+    });
+
+    expect(await pairReplyPromise).toEqual({
+      type: 'pair_ok',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      token: TEST_TOKEN,
+      hubId: pairHub.hubId,
+      extensionConnected: true,
+      capabilities: ['design-spec', 'review-notes'],
+    });
+
+    expect(pairHub.getExtensionCapabilities()).toEqual(['design-spec', 'review-notes']);
   });
 });

@@ -3,7 +3,6 @@ import {
   type ElementProbeRpcResult,
   type McpCaptureViewportResult,
   type McpResolvedTab,
-  type McpRpcMethod,
   type McpTabSummary,
   type PageDossier,
   type PageJudgeState,
@@ -12,119 +11,28 @@ import {
   type Verdict,
 } from '@judexlabs/browser-extension-protocol';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import type { BridgeTransport } from './election.ts';
 import {
   formatInquestOrDossierMarkdown,
   formatPageStateMarkdown,
   formatProbeMarkdown,
-  formatRpcError,
   formatTabsMarkdown,
   formatThemePreviewMarkdown,
 } from './formatters.ts';
-
-type OutputFormat = 'json' | 'markdown' | 'both';
-
-type RpcInvoker = Pick<BridgeTransport, 'invoke'>;
-
-const FAST_TIMEOUT_MS = 15_000;
-const HEAVY_TIMEOUT_MS = 30_000;
-
-const tabIdSchema = z.number().int().positive().optional();
-const outputFormatSchema = z.enum(['json', 'markdown', 'both']).default('both');
-
-const partialRolesSchema = z.object({
-  canvas: z.string().min(1).optional(),
-  surface: z.string().min(1).optional(),
-  surfaceSubtle: z.string().min(1).optional(),
-  textPrimary: z.string().min(1).optional(),
-  textMuted: z.string().min(1).optional(),
-  border: z.string().min(1).optional(),
-  accent: z.string().min(1).optional(),
-  accentText: z.string().min(1).optional(),
-});
-
-const partialThemePatchSchema = z.object({
-  id: z.string().min(1).optional(),
-  name: z.string().min(1),
-  targetMode: z.enum(['light', 'dark']),
-  rationale: z.string(),
-  roles: partialRolesSchema,
-  tokenOverrides: z.record(z.string(), z.string()).optional(),
-});
-
-const focusTargetSchema = z
-  .object({
-    tabId: tabIdSchema,
-    findingId: z.string().min(1).optional(),
-    selector: z.string().min(1).optional(),
-  })
-  .refine((value) => (value.findingId !== undefined) !== (value.selector !== undefined), {
-    message: 'Provide exactly one of findingId or selector.',
-  });
-
-function errorResult(message: string) {
-  return {
-    content: [{ type: 'text', text: message }],
-    isError: true,
-  } satisfies CallToolResult;
-}
-
-function buildTextResult(
-  markdown: string,
-  data: unknown,
-  format: OutputFormat,
-  structuredContent?: Record<string, unknown>,
-) {
-  const content: CallToolResult['content'] = [];
-
-  if (format === 'markdown' || format === 'both') {
-    content.push({ type: 'text', text: markdown });
-  }
-
-  if (format === 'json' || format === 'both') {
-    content.push({ type: 'text', text: JSON.stringify(data, null, 2) });
-  }
-
-  const structured =
-    structuredContent ??
-    (typeof data === 'object' && data !== null && !Array.isArray(data)
-      ? (data as Record<string, unknown>)
-      : undefined);
-
-  if (format !== 'markdown' && structured !== undefined) {
-    return { content, structuredContent: structured } satisfies CallToolResult;
-  }
-
-  return { content } satisfies CallToolResult;
-}
-
-async function callBridge<T>(
-  transport: RpcInvoker,
-  method: McpRpcMethod,
-  params: Record<string, unknown> | undefined,
-  timeoutMs: number,
-  formatSuccess: (data: T) => CallToolResult,
-) {
-  try {
-    const result = await transport.invoke(method, params, timeoutMs);
-
-    if (!result.ok) {
-      return errorResult(formatRpcError(result.error));
-    }
-
-    return formatSuccess(result.data as T);
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Unexpected bridge error.';
-
-    return errorResult(formatRpcError({ code: 'EXECUTION_FAILED', message }));
-  }
-}
-
-function tabParam(tabId: number | undefined) {
-  return (tabId === undefined ? {} : { tabId }) satisfies Record<string, unknown>;
-}
+import { registerDesignReviewTools } from './tools/design-review.ts';
+import {
+  buildTextResult,
+  callBridge,
+  tabParam,
+  TOOL_TIMEOUT_MS,
+  type RpcInvoker,
+} from './tools/helpers.ts';
+import {
+  focusTargetSchema,
+  outputFormatSchema,
+  partialThemePatchSchema,
+  tabIdSchema,
+} from './tools/schemas.ts';
 
 export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   server.registerTool(
@@ -138,7 +46,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
         transport,
         'list_tabs',
         undefined,
-        FAST_TIMEOUT_MS,
+        TOOL_TIMEOUT_MS.fast,
         (tabs) => buildTextResult(formatTabsMarkdown(tabs), tabs, 'both', { tabs }),
       ),
   );
@@ -147,7 +55,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
     'judex_get_page_state',
     {
       description:
-        'Read cached Judex state for a tab (probe, verdict summary, dossier readiness, theme preview, optional AI critique).',
+        'Read cached Judex state for a tab (probe, verdict summary, dossier readiness, design spec summary, review notes summary, theme preview, optional AI critique).',
       inputSchema: {
         tabId: tabIdSchema,
         includeAiCritique: z.boolean().default(true),
@@ -159,7 +67,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
         transport,
         'get_page_state',
         { ...tabParam(tabId), includeAiCritique },
-        FAST_TIMEOUT_MS,
+        TOOL_TIMEOUT_MS.fast,
         (data) =>
           buildTextResult(formatPageStateMarkdown(data.state, data.resolvedTab), data, format),
       ),
@@ -169,16 +77,28 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
     'judex_run_inquest',
     {
       description:
-        'Run deterministic Judex visual/layout/contrast inquest on a tab and return Verdict plus optional PageDossier.',
+        'Run deterministic Judex visual/layout/contrast/design-drift/slop inquest on a tab and return Verdict (with optional baseline diff and source hints) plus optional PageDossier.',
       inputSchema: {
         tabId: tabIdSchema,
         ruleGroups: z.array(z.enum(ALL_RULE_GROUPS)).optional(),
         includeDossier: z.boolean().default(true),
         showOverlay: z.boolean().default(true),
+        includeDiff: z.boolean().optional(),
+        resetBaseline: z.boolean().optional(),
+        includeSourceHints: z.boolean().optional(),
         format: outputFormatSchema,
       },
     },
-    async ({ tabId, ruleGroups, includeDossier, showOverlay, format }) =>
+    async ({
+      tabId,
+      ruleGroups,
+      includeDossier,
+      showOverlay,
+      includeDiff,
+      resetBaseline,
+      includeSourceHints,
+      format,
+    }) =>
       await callBridge<{
         verdict: Verdict;
         dossier?: PageDossier | null;
@@ -191,8 +111,11 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
           ...(ruleGroups === undefined ? {} : { ruleGroups }),
           includeDossier,
           showOverlay,
+          ...(includeDiff === undefined ? {} : { includeDiff }),
+          ...(resetBaseline === undefined ? {} : { resetBaseline }),
+          ...(includeSourceHints === undefined ? {} : { includeSourceHints }),
         },
-        HEAVY_TIMEOUT_MS,
+        TOOL_TIMEOUT_MS.heavy,
         (data) =>
           buildTextResult(
             formatInquestOrDossierMarkdown({
@@ -223,7 +146,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
         dossier: PageDossier;
         findings: unknown[];
         resolvedTab: McpResolvedTab;
-      }>(transport, 'get_dossier', tabParam(tabId), FAST_TIMEOUT_MS, (data) =>
+      }>(transport, 'get_dossier', tabParam(tabId), TOOL_TIMEOUT_MS.fast, (data) =>
         buildTextResult(
           formatInquestOrDossierMarkdown({
             resolvedTab: data.resolvedTab,
@@ -239,17 +162,18 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
     'judex_probe_element',
     {
       description:
-        'Inspect the live pinned Probe element (when selector is omitted) or a CSS selector, with optional distance measurement and highlight.',
+        'Inspect the live pinned Probe element (when selector is omitted) or a CSS selector, with optional distance measurement, component source hints, and highlight.',
       inputSchema: {
         tabId: tabIdSchema,
         selector: z.string().min(1).optional(),
         compareToSelector: z.string().min(1).optional(),
         detail: z.enum(['summary', 'full']).default('full'),
         highlight: z.boolean().default(false),
+        includeSourceHints: z.boolean().optional(),
         format: outputFormatSchema,
       },
     },
-    async ({ tabId, selector, compareToSelector, detail, highlight, format }) =>
+    async ({ tabId, selector, compareToSelector, detail, highlight, includeSourceHints, format }) =>
       await callBridge<ElementProbeRpcResult & { resolvedTab: McpResolvedTab }>(
         transport,
         'probe_element',
@@ -259,8 +183,9 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
           ...(compareToSelector === undefined ? {} : { compareToSelector }),
           detail,
           highlight,
+          ...(includeSourceHints === undefined ? {} : { includeSourceHints }),
         },
-        HEAVY_TIMEOUT_MS,
+        TOOL_TIMEOUT_MS.heavy,
         (data) => buildTextResult(formatProbeMarkdown(data, data.resolvedTab), data, format),
       ),
   );
@@ -280,7 +205,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
         transport,
         'capture_viewport',
         { ...tabParam(tabId), includeOverlays },
-        HEAVY_TIMEOUT_MS,
+        TOOL_TIMEOUT_MS.heavy,
         (data) => {
           const { viewport, resolvedTab } = data;
 
@@ -321,7 +246,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
           ...(findingId === undefined ? {} : { findingId }),
           ...(selector === undefined ? {} : { selector }),
         },
-        FAST_TIMEOUT_MS,
+        TOOL_TIMEOUT_MS.fast,
         (data) => {
           const target =
             findingId !== undefined ? `finding \`${findingId}\`` : `selector \`${selector}\``;
@@ -339,15 +264,18 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
     'judex_clear_overlay',
     {
       description:
-        'Clear inquest overlays, selector highlights, active Probe session, and temporary theme preview on a tab.',
-      inputSchema: { tabId: tabIdSchema },
+        'Clear inquest overlays, selector highlights, active Probe session, and temporary theme preview on a tab (preserves Review Notes unless clearNotes: true).',
+      inputSchema: {
+        tabId: tabIdSchema,
+        clearNotes: z.boolean().default(false),
+      },
     },
-    async ({ tabId }) =>
+    async ({ tabId, clearNotes }) =>
       await callBridge<{ cleared: boolean; resolvedTab: McpResolvedTab }>(
         transport,
         'clear_overlay',
-        tabParam(tabId),
-        FAST_TIMEOUT_MS,
+        { ...tabParam(tabId), clearNotes },
+        TOOL_TIMEOUT_MS.fast,
         (data) => ({
           content: [
             { type: 'text', text: `Cleared Judex overlay on tab \`${data.resolvedTab.tabId}\`.` },
@@ -379,7 +307,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
           ...(patch === undefined ? {} : { patch }),
           ...(comparingOriginal === undefined ? {} : { comparingOriginal }),
         },
-        HEAVY_TIMEOUT_MS,
+        TOOL_TIMEOUT_MS.heavy,
         (data) => {
           const wcagAdjusted = data.state.activePatch?.wcagAdjusted === true;
           const wcagNotes = data.state.activePatch?.wcagNotes ?? [];
@@ -405,7 +333,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
         transport,
         'restore_theme',
         tabParam(tabId),
-        FAST_TIMEOUT_MS,
+        TOOL_TIMEOUT_MS.fast,
         (data) => ({
           content: [
             { type: 'text', text: `Restored original theme on tab \`${data.resolvedTab.tabId}\`.` },
@@ -414,4 +342,6 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
         }),
       ),
   );
+
+  registerDesignReviewTools(server, transport);
 }

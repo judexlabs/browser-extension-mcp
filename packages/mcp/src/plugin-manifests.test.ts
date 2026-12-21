@@ -37,12 +37,17 @@ const ALL_TOOL_NAMES = [
   'judex_clear_overlay',
   'judex_preview_theme',
   'judex_restore_theme',
+  'judex_get_design_spec',
+  'judex_set_design_spec',
+  'judex_get_review_notes',
+  'judex_resolve_review_notes',
 ] as const;
 
 const ALL_REFERENCE_PATHS = [
   'references/audit-loop.md',
   'references/probe-handoff.md',
   'references/theme-sandbox.md',
+  'references/design-spec.md',
   'references/setup-troubleshooting.md',
 ] as const;
 
@@ -78,7 +83,7 @@ function parseFrontmatterBlock(content: string) {
 }
 
 describe('plugins/judex canonical skill, rule, brand assets, and README', () => {
-  it('defines SKILL.md with valid frontmatter, <= 120 lines, 4 reference routes, and all 10 tools', () => {
+  it('defines SKILL.md with valid frontmatter, <= 120 lines, 5 reference routes, and all 14 tools', () => {
     const skillPath = path.join(SKILL_DIR, 'SKILL.md');
     const raw = fs.readFileSync(skillPath, 'utf8');
     const frontmatter = parseFrontmatterBlock(raw);
@@ -516,6 +521,11 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
       'normalizeThemePatch',
       'wcag-guard',
       'runInquest',
+      'extractDesignSpecFromPage',
+      'parseDesignSpecFromText',
+      'collectComponentSourceHints',
+      'designDriftRules',
+      'slopRules',
       '@judexlabs/core',
     ]) {
       expect(cliBundle).not.toContain(forbiddenToken);

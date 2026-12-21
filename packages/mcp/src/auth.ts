@@ -11,12 +11,14 @@ interface ParsedAuthCandidate {
   token: string;
   role: 'extension' | 'client';
   clientVersion?: string;
+  capabilities?: string[];
 }
 
 interface ParsedPairCandidate {
   type: 'pair';
   protocolVersion: unknown;
   clientVersion?: string;
+  capabilities?: string[];
 }
 
 const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[a-z0-9-]+$/i;
@@ -31,6 +33,10 @@ function isNonEmptyString(value: unknown): value is string {
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 function rawDataToString(raw: WebSocket.RawData) {
@@ -86,7 +92,8 @@ export function parseMcpWireFrame(raw: WebSocket.RawData) {
       if (
         typeof parsed.token !== 'string' ||
         (parsed.role !== 'extension' && parsed.role !== 'client') ||
-        (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string')
+        (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string') ||
+        (parsed.capabilities !== undefined && !isStringArray(parsed.capabilities))
       ) {
         return null;
       }
@@ -97,6 +104,7 @@ export function parseMcpWireFrame(raw: WebSocket.RawData) {
         token: parsed.token,
         role: parsed.role,
         ...(parsed.clientVersion === undefined ? {} : { clientVersion: parsed.clientVersion }),
+        ...(parsed.capabilities === undefined ? {} : { capabilities: [...parsed.capabilities] }),
       };
 
       return candidate;
@@ -105,7 +113,8 @@ export function parseMcpWireFrame(raw: WebSocket.RawData) {
     case 'auth_ok': {
       return parsed.protocolVersion === MCP_BRIDGE_PROTOCOL_VERSION &&
         typeof parsed.hubId === 'string' &&
-        typeof parsed.extensionConnected === 'boolean'
+        typeof parsed.extensionConnected === 'boolean' &&
+        (parsed.capabilities === undefined || isStringArray(parsed.capabilities))
         ? (parsed as Extract<McpWireFrame, { type: 'auth_ok' }>)
         : null;
     }
@@ -118,7 +127,10 @@ export function parseMcpWireFrame(raw: WebSocket.RawData) {
     }
 
     case 'pair': {
-      if (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string') {
+      if (
+        (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string') ||
+        (parsed.capabilities !== undefined && !isStringArray(parsed.capabilities))
+      ) {
         return null;
       }
 
@@ -126,6 +138,7 @@ export function parseMcpWireFrame(raw: WebSocket.RawData) {
         type: 'pair',
         protocolVersion: parsed.protocolVersion,
         ...(parsed.clientVersion === undefined ? {} : { clientVersion: parsed.clientVersion }),
+        ...(parsed.capabilities === undefined ? {} : { capabilities: [...parsed.capabilities] }),
       };
 
       return candidate;
@@ -135,7 +148,8 @@ export function parseMcpWireFrame(raw: WebSocket.RawData) {
       return parsed.protocolVersion === MCP_BRIDGE_PROTOCOL_VERSION &&
         isNonEmptyString(parsed.token) &&
         typeof parsed.hubId === 'string' &&
-        typeof parsed.extensionConnected === 'boolean'
+        typeof parsed.extensionConnected === 'boolean' &&
+        (parsed.capabilities === undefined || isStringArray(parsed.capabilities))
         ? (parsed as Extract<McpWireFrame, { type: 'pair_ok' }>)
         : null;
     }

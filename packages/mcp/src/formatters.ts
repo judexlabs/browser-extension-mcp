@@ -12,6 +12,11 @@ import {
   type ThemePreviewRpcResult,
   type Verdict,
 } from '@judexlabs/browser-extension-protocol';
+import {
+  formatSourceHintCompact,
+  formatTabHeader,
+  formatVerdictDiffLines,
+} from './formatters-design-review.ts';
 
 const ERROR_HINTS: Record<McpErrorCode, string> = {
   EXTENSION_NOT_CONNECTED:
@@ -44,10 +49,15 @@ const ERROR_HINTS: Record<McpErrorCode, string> = {
     'The extension did not respond before the timeout expired. Confirm Chrome is responsive and the tab is not paused in DevTools.',
 };
 
-function formatTabHeader(resolvedTab: McpResolvedTab) {
-  const activeTag = resolvedTab.active ? 'active' : 'background';
+const UPGRADE_EXTENSION_HINT =
+  'Your connected Judex Chrome extension appears to be an older version (for example 0.1.0) that does not support this method or rule group. Upgrade and reload the Judex Chrome extension to match @judexlabs/browser-extension-mcp.';
 
-  return `> Tab \`${resolvedTab.tabId}\` (${activeTag}): ${resolvedTab.title || '(untitled)'} — ${resolvedTab.url}`;
+function resolveErrorHint(error: McpRpcError) {
+  if (/unknown mcp method|invalid rulegroups parameter/i.test(error.message)) {
+    return UPGRADE_EXTENSION_HINT;
+  }
+
+  return ERROR_HINTS[error.code];
 }
 
 export function formatTabsMarkdown(tabs: readonly McpTabSummary[]) {
@@ -78,6 +88,16 @@ export function formatPageStateMarkdown(state: PageJudgeState, resolvedTab: McpR
     ? `active (${state.themePreview.activePatch?.name ?? 'unknown'}, comparingOriginal: ${String(state.themePreview.comparingOriginal)})`
     : 'idle';
 
+  const designSpecLine =
+    state.designSpecSummary !== undefined && state.designSpecSummary !== null
+      ? `${state.designSpecSummary.name} (\`${state.designSpecSummary.source}\`${state.designSpecSummary.path !== undefined ? `, path \`${state.designSpecSummary.path}\`` : ''}, ${state.designSpecSummary.tokenCount} token(s), ${state.designSpecSummary.forbiddenCount} forbidden)`
+      : 'none';
+
+  const reviewNotesLine =
+    state.reviewNotesSummary !== undefined
+      ? `${state.reviewNotesSummary.openCount} open, ${state.reviewNotesSummary.resolvedCount} resolved (total: ${state.reviewNotesSummary.total})`
+      : 'none';
+
   const lines = [
     formatTabHeader(resolvedTab),
     '',
@@ -86,6 +106,8 @@ export function formatPageStateMarkdown(state: PageJudgeState, resolvedTab: McpR
     `- **Probe:** active=${String(state.probe.active)}, pinned=${String(state.probe.pinned !== null)}`,
     `- **Verdict:** ${verdictLine}`,
     `- **Dossier:** ${state.dossier !== null ? 'ready' : 'none'}`,
+    `- **Design Spec:** ${designSpecLine}`,
+    `- **Review Notes:** ${reviewNotesLine}`,
     `- **Theme Preview:** ${themeLine}`,
     `- **AI Critique Status:** \`${state.aiStatus.state}\``,
   ];
@@ -118,12 +140,25 @@ export function formatInquestOrDossierMarkdown(input: {
       `- **Counts:** veto: ${summary.vetoCount}, warn: ${summary.warnCount}, total: ${summary.total}`,
     ];
 
+    if (input.verdict.diff !== undefined) {
+      lines.push(...formatVerdictDiffLines(input.verdict.diff));
+    }
+
     for (const finding of findings) {
+      const fingerprintPart =
+        finding.fingerprint !== undefined && finding.fingerprint.length > 0
+          ? ` \`#${finding.fingerprint.slice(0, 8)}\``
+          : '';
+
       const fix = finding.fixHint !== undefined ? ` — Fix: ${finding.fixHint}` : '';
 
       lines.push(
-        `- **[${finding.severity.toUpperCase()}] \`${finding.ruleId}\`** (\`${finding.selector}\`): ${finding.message}${fix}`,
+        `- **[${finding.severity.toUpperCase()}] \`${finding.ruleId}\`**${fingerprintPart} (\`${finding.selector}\`): ${finding.message}${fix}`,
       );
+
+      if (finding.sourceHint !== undefined) {
+        lines.push(`  - Source: ${formatSourceHintCompact(finding.sourceHint)}`);
+      }
     }
 
     sections.push(lines.join('\n'));
@@ -203,7 +238,7 @@ export function formatThemePreviewMarkdown(
 }
 
 export function formatRpcError(error: McpRpcError) {
-  const lines = [`[${error.code}] ${error.message}`, `Guidance: ${ERROR_HINTS[error.code]}`];
+  const lines = [`[${error.code}] ${error.message}`, `Guidance: ${resolveErrorHint(error)}`];
 
   if (error.code === 'AMBIGUOUS_TARGET_TAB' && Array.isArray(error.details?.candidates)) {
     lines.push('Candidates:');

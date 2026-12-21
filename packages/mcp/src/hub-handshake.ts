@@ -22,12 +22,17 @@ interface HandshakeDeps {
   isExtensionConnected: () => boolean;
   revokeActiveExtension: () => void;
   clearAuthTimer: (ws: WebSocket) => void;
-  promoteExtensionSocket: (ws: WebSocket, nextAuth: ExtensionAuthState) => void;
+  promoteExtensionSocket: (
+    ws: WebSocket,
+    nextAuth: ExtensionAuthState,
+    capabilities?: readonly string[],
+  ) => void;
   startHeartbeat: (ws: WebSocket, role: 'extension' | 'client') => void;
   completeAuth: (
     ws: WebSocket,
     role: 'extension' | 'client',
     nextExtensionAuth?: ExtensionAuthState,
+    capabilities?: readonly string[],
   ) => void;
   failAuth: (
     ws: WebSocket,
@@ -50,6 +55,7 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
     role: 'extension' | 'client',
     origin: string | undefined,
     protocolVersion: unknown,
+    capabilities?: readonly string[],
   ) {
     if (role !== 'extension' || origin === undefined) {
       deps.failAuth(
@@ -101,7 +107,7 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
 
     deps.clearAuthTimer(ws);
 
-    deps.promoteExtensionSocket(ws, { origin, token: locked.token });
+    deps.promoteExtensionSocket(ws, { origin, token: locked.token }, capabilities);
 
     deps.startHeartbeat(ws, 'extension');
 
@@ -111,6 +117,7 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
       token: locked.token,
       hubId: deps.hubId,
       extensionConnected: deps.isExtensionConnected(),
+      ...(capabilities === undefined ? {} : { capabilities: [...capabilities] }),
     });
 
     return true;
@@ -123,7 +130,7 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
     frame: ReturnType<typeof parseMcpWireFrame>,
   ) {
     if (frame !== null && frame.type === 'pair') {
-      return handlePairFrame(ws, role, origin, frame.protocolVersion);
+      return handlePairFrame(ws, role, origin, frame.protocolVersion, frame.capabilities);
     }
 
     if (frame === null || frame.type !== 'auth') {
@@ -178,7 +185,7 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
         return false;
       }
 
-      deps.completeAuth(ws, 'extension', { origin, token: locked.token });
+      deps.completeAuth(ws, 'extension', { origin, token: locked.token }, frame.capabilities);
 
       return true;
     }

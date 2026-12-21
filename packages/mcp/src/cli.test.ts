@@ -330,7 +330,7 @@ describe('judex-mcp CLI bundle', () => {
     expect((stat.mode & 0o111) !== 0).toBe(true);
   });
 
-  it('auto-creates 0600 bridge config on clean HOME, serves 10 tools, never prints token, and returns EXTENSION_NOT_CONNECTED', async () => {
+  it('auto-creates 0600 bridge config on clean HOME, serves 14 tools, never prints token, and returns EXTENSION_NOT_CONNECTED', async () => {
     expect(cleanSession.exitCode).toBe(0);
     expect(cleanSession.stdoutLines.length).toBeGreaterThanOrEqual(3);
 
@@ -369,13 +369,17 @@ describe('judex-mcp CLI bundle', () => {
       'judex_capture_viewport',
       'judex_clear_overlay',
       'judex_focus_target',
+      'judex_get_design_spec',
       'judex_get_dossier',
       'judex_get_page_state',
+      'judex_get_review_notes',
       'judex_list_tabs',
       'judex_preview_theme',
       'judex_probe_element',
+      'judex_resolve_review_notes',
       'judex_restore_theme',
       'judex_run_inquest',
+      'judex_set_design_spec',
     ]);
 
     const callResult = cleanSession.toolCallResponse?.result as {

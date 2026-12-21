@@ -39,6 +39,7 @@ export interface BridgeHub {
   readonly port: number;
   readonly hubId: string;
   isExtensionConnected: () => boolean;
+  getExtensionCapabilities: () => readonly string[];
   invokeExtension: (
     method: McpRpcMethod,
     params?: Record<string, unknown>,
@@ -65,6 +66,7 @@ export async function createBridgeHub(options: BridgeHubOptions) {
 
   let extensionSocket: WebSocket | null = null;
   let extensionAuth: ExtensionAuthState | null = null;
+  let extensionCapabilities: readonly string[] = [];
   let closed = false;
   let closePromise: Promise<void> | null = null;
 
@@ -77,10 +79,14 @@ export async function createBridgeHub(options: BridgeHubOptions) {
   const isExtensionConnected = () =>
     extensionSocket !== null && extensionSocket.readyState === WebSocket.OPEN;
 
+  const getExtensionCapabilities = () => [...extensionCapabilities];
+
   function clearExtensionState() {
     extensionSocket = null;
 
     extensionAuth = null;
+
+    extensionCapabilities = [];
   }
 
   function revokeActiveExtension() {
@@ -191,12 +197,18 @@ export async function createBridgeHub(options: BridgeHubOptions) {
     });
   }
 
-  function promoteExtensionSocket(ws: WebSocket, nextAuth: ExtensionAuthState) {
+  function promoteExtensionSocket(
+    ws: WebSocket,
+    nextAuth: ExtensionAuthState,
+    capabilities?: readonly string[],
+  ) {
     const previous = extensionSocket;
 
     extensionSocket = ws;
 
     extensionAuth = nextAuth;
+
+    extensionCapabilities = capabilities === undefined ? [] : [...capabilities];
 
     if (previous !== null && previous !== ws) {
       socketControls.clearHeartbeatTimer(previous);
@@ -211,11 +223,12 @@ export async function createBridgeHub(options: BridgeHubOptions) {
     ws: WebSocket,
     role: 'extension' | 'client',
     nextExtensionAuth?: ExtensionAuthState,
+    capabilities?: readonly string[],
   ) {
     socketControls.clearAuthTimer(ws);
 
     if (role === 'extension' && nextExtensionAuth !== undefined) {
-      promoteExtensionSocket(ws, nextExtensionAuth);
+      promoteExtensionSocket(ws, nextExtensionAuth, capabilities);
     }
 
     startHeartbeat(ws, role);
@@ -225,6 +238,7 @@ export async function createBridgeHub(options: BridgeHubOptions) {
       protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
       hubId,
       extensionConnected: isExtensionConnected(),
+      capabilities: [...extensionCapabilities],
     });
   }
 
@@ -402,6 +416,7 @@ export async function createBridgeHub(options: BridgeHubOptions) {
     port: boundPort,
     hubId,
     isExtensionConnected,
+    getExtensionCapabilities,
     invokeExtension,
     close,
   } satisfies BridgeHub;

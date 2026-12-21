@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import {
   MCP_BRIDGE_PROTOCOL_VERSION,
+  MCP_CAPABILITIES,
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpRpcMethod,
@@ -208,6 +209,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
         protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
         token: attemptToken,
         role: 'client',
+        capabilities: [...MCP_CAPABILITIES],
       });
     });
 
