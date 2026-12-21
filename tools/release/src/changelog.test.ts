@@ -87,9 +87,9 @@ beforeAll(() => {
   const initialDryRun = renderChangelog({
     cwd: repoWithLocalBin,
     configPath: 'cliff.toml',
-    packageName: '@judexlabs/browser-extension-mcp',
+    packageName: '@judexlabs/inquest-mcp',
     includePaths: ['packages/mcp/**'],
-    nextTag: '@judexlabs/browser-extension-mcp@0.1.0',
+    nextTag: '@judexlabs/inquest-mcp@0.1.0',
     changelogPath: 'packages/mcp/CHANGELOG.md',
     isInitial: true,
     dryRun: true,
@@ -100,15 +100,15 @@ beforeAll(() => {
   const initialWritten = renderChangelog({
     cwd: repoWithLocalBin,
     configPath: 'cliff.toml',
-    packageName: '@judexlabs/browser-extension-mcp',
+    packageName: '@judexlabs/inquest-mcp',
     includePaths: ['packages/mcp/**'],
-    nextTag: '@judexlabs/browser-extension-mcp@0.1.0',
+    nextTag: '@judexlabs/inquest-mcp@0.1.0',
     changelogPath: 'packages/mcp/CHANGELOG.md',
     isInitial: true,
     dryRun: false,
   });
 
-  runGit(repoWithLocalBin, ['tag', '@judexlabs/browser-extension-mcp@0.1.0']);
+  runGit(repoWithLocalBin, ['tag', '@judexlabs/inquest-mcp@0.1.0']);
 
   commitFile(
     repoWithLocalBin,
@@ -127,9 +127,9 @@ beforeAll(() => {
   const incrementalDryRun = renderChangelog({
     cwd: repoWithLocalBin,
     configPath: 'cliff.toml',
-    packageName: '@judexlabs/browser-extension-mcp',
+    packageName: '@judexlabs/inquest-mcp',
     includePaths: ['packages/mcp/**'],
-    nextTag: '@judexlabs/browser-extension-mcp@0.1.1',
+    nextTag: '@judexlabs/inquest-mcp@0.1.1',
     changelogPath: 'packages/mcp/CHANGELOG.md',
     isInitial: false,
     dryRun: true,
@@ -138,9 +138,9 @@ beforeAll(() => {
   const incrementalWritten = renderChangelog({
     cwd: repoWithLocalBin,
     configPath: 'cliff.toml',
-    packageName: '@judexlabs/browser-extension-mcp',
+    packageName: '@judexlabs/inquest-mcp',
     includePaths: ['packages/mcp/**'],
-    nextTag: '@judexlabs/browser-extension-mcp@0.1.1',
+    nextTag: '@judexlabs/inquest-mcp@0.1.1',
     changelogPath: 'packages/mcp/CHANGELOG.md',
     isInitial: false,
     dryRun: false,
@@ -157,9 +157,9 @@ beforeAll(() => {
     pathFallbackOutput = renderChangelog({
       cwd: repoWithoutLocalBin,
       configPath: 'cliff.toml',
-      packageName: '@judexlabs/browser-extension-mcp',
+      packageName: '@judexlabs/inquest-mcp',
       includePaths: ['packages/mcp/**'],
-      nextTag: '@judexlabs/browser-extension-mcp@0.1.0',
+      nextTag: '@judexlabs/inquest-mcp@0.1.0',
       changelogPath: 'packages/mcp/CHANGELOG.md',
       isInitial: true,
       dryRun: true,
@@ -171,9 +171,9 @@ beforeAll(() => {
   const explicitBinOutput = renderChangelog({
     cwd: repoWithoutLocalBin,
     configPath: 'cliff.toml',
-    packageName: '@judexlabs/browser-extension-mcp',
+    packageName: '@judexlabs/inquest-mcp',
     includePaths: ['packages/mcp/**'],
-    nextTag: '@judexlabs/browser-extension-mcp@0.1.0',
+    nextTag: '@judexlabs/inquest-mcp@0.1.0',
     changelogPath: 'packages/mcp/CHANGELOG.md',
     isInitial: true,
     dryRun: true,
@@ -213,9 +213,9 @@ beforeAll(() => {
   const filteredEdgeOutput = renderChangelog({
     cwd: filteredEdgeRepo,
     configPath: 'cliff.toml',
-    packageName: '@judexlabs/browser-extension-mcp',
+    packageName: '@judexlabs/inquest-mcp',
     includePaths: ['packages/mcp/**'],
-    nextTag: '@judexlabs/browser-extension-mcp@0.2.0',
+    nextTag: '@judexlabs/inquest-mcp@0.2.0',
     changelogPath: 'packages/mcp/CHANGELOG.md',
     isInitial: true,
     dryRun: true,
@@ -241,14 +241,14 @@ afterAll(() => {
 
 describe('buildTagPattern', () => {
   it('escapes regex metacharacters and matches only exact package semver tags', () => {
-    const mcpPattern = new RegExp(buildTagPattern('@judexlabs/browser-extension-mcp'));
+    const mcpPattern = new RegExp(buildTagPattern('@judexlabs/inquest-mcp'));
 
-    expect(mcpPattern.test('@judexlabs/browser-extension-mcp@0.1.0')).toBe(true);
-    expect(mcpPattern.test('@judexlabs/browser-extension-mcp@0.2.0-rc.1')).toBe(true);
-    expect(mcpPattern.test('@judexlabs/browser-extension-protocol@0.1.0')).toBe(false);
-    expect(mcpPattern.test('prefix/@judexlabs/browser-extension-mcp@0.1.0')).toBe(false);
-    expect(mcpPattern.test('@judexlabs/browser-extension-mcp@v0.1.0')).toBe(false);
-    expect(mcpPattern.test('@judexlabs/browser-extension-mcp@01.0.0')).toBe(false);
+    expect(mcpPattern.test('@judexlabs/inquest-mcp@0.1.0')).toBe(true);
+    expect(mcpPattern.test('@judexlabs/inquest-mcp@0.2.0-rc.1')).toBe(true);
+    expect(mcpPattern.test('@judexlabs/inquest-protocol@0.1.0')).toBe(false);
+    expect(mcpPattern.test('prefix/@judexlabs/inquest-mcp@0.1.0')).toBe(false);
+    expect(mcpPattern.test('@judexlabs/inquest-mcp@v0.1.0')).toBe(false);
+    expect(mcpPattern.test('@judexlabs/inquest-mcp@01.0.0')).toBe(false);
 
     const metaPattern = new RegExp(buildTagPattern('@scope/pkg.name+1'));
 
@@ -327,16 +327,16 @@ describe('injectReleaseNote', () => {
 
     const updated = injectReleaseNote(markdown, {
       version: '0.1.1',
-      nextTag: '@judexlabs/browser-extension-mcp@0.1.1',
-      prevTag: '@judexlabs/browser-extension-mcp@0.1.0',
+      nextTag: '@judexlabs/inquest-mcp@0.1.1',
+      prevTag: '@judexlabs/inquest-mcp@0.1.0',
       date: '2026-12-20',
-      note: 'Updated `@judexlabs/browser-extension-protocol` to `0.1.1`.',
+      note: 'Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
     });
 
     expect(updated).toContain('### Features\n\n- **mcp:** Add tool');
 
     expect(updated).toContain(
-      '### Dependencies\n\n- Updated `@judexlabs/browser-extension-protocol` to `0.1.1`.',
+      '### Dependencies\n\n- Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
     );
 
     expect(extractVersionNotes(updated, '0.1.1')).toBe(
@@ -347,7 +347,7 @@ describe('injectReleaseNote', () => {
         '',
         '### Dependencies',
         '',
-        '- Updated `@judexlabs/browser-extension-protocol` to `0.1.1`.',
+        '- Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
       ].join('\n'),
     );
 
@@ -366,10 +366,10 @@ describe('injectReleaseNote', () => {
 
     const updated = injectReleaseNote(markdown, {
       version: '0.1.1',
-      nextTag: '@judexlabs/browser-extension-mcp@0.1.1',
+      nextTag: '@judexlabs/inquest-mcp@0.1.1',
       prevTag: null,
       date: '2026-12-20',
-      note: 'Updated `@judexlabs/browser-extension-protocol` to `0.1.1`.',
+      note: 'Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
     });
 
     expect(updated.match(/### Dependencies/g)).toHaveLength(1);
@@ -379,7 +379,7 @@ describe('injectReleaseNote', () => {
         '### Dependencies',
         '',
         '- **deps:** Bump ws to 8.24.0',
-        '- Updated `@judexlabs/browser-extension-protocol` to `0.1.1`.',
+        '- Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
       ].join('\n'),
     );
   });
@@ -394,31 +394,31 @@ describe('injectReleaseNote', () => {
 
     const withHeader = injectReleaseNote(headerOnly, {
       version: '0.1.1',
-      nextTag: '@judexlabs/browser-extension-mcp@0.1.1',
-      prevTag: '@judexlabs/browser-extension-mcp@0.1.0',
+      nextTag: '@judexlabs/inquest-mcp@0.1.1',
+      prevTag: '@judexlabs/inquest-mcp@0.1.0',
       date: '2026-12-20',
-      note: 'Updated `@judexlabs/browser-extension-protocol` to `0.1.1`.',
+      note: 'Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
     });
 
     expect(withHeader).toContain(
-      '## [0.1.1](https://github.com/judexlabs/browser-extension-mcp/compare/@judexlabs/browser-extension-mcp@0.1.0...@judexlabs/browser-extension-mcp@0.1.1) - 2026-12-20',
+      '## [0.1.1](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.1.1) - 2026-12-20',
     );
 
     expect(withHeader).toContain(
-      '### Dependencies\n\n- Updated `@judexlabs/browser-extension-protocol` to `0.1.1`.',
+      '### Dependencies\n\n- Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
     );
 
     const fromEmpty = injectReleaseNote('', {
       version: '0.1.1',
-      nextTag: '@judexlabs/browser-extension-mcp@0.1.1',
-      prevTag: '@judexlabs/browser-extension-mcp@0.1.0',
+      nextTag: '@judexlabs/inquest-mcp@0.1.1',
+      prevTag: '@judexlabs/inquest-mcp@0.1.0',
       date: '2026-12-20',
       note: 'Sync workspace dependency.',
     });
 
     expect(fromEmpty).toBe(
       [
-        '## [0.1.1](https://github.com/judexlabs/browser-extension-mcp/compare/@judexlabs/browser-extension-mcp@0.1.0...@judexlabs/browser-extension-mcp@0.1.1) - 2026-12-20',
+        '## [0.1.1](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.1.1) - 2026-12-20',
         '',
         '### Dependencies',
         '',
@@ -433,7 +433,7 @@ describe('injectReleaseNote', () => {
       ),
       {
         version: '0.1.1',
-        nextTag: '@judexlabs/browser-extension-mcp@0.1.1',
+        nextTag: '@judexlabs/inquest-mcp@0.1.1',
         prevTag: null,
         date: '2026-12-20',
         note: 'Release notes.',
@@ -456,7 +456,7 @@ describe('extractVersionNotes', () => {
       '',
       'All notable changes to this package will be documented in this file.',
       '',
-      '## [0.2.0](https://github.com/judexlabs/browser-extension-mcp/compare/@judexlabs/browser-extension-mcp@0.1.0...@judexlabs/browser-extension-mcp@0.2.0) - 2026-12-21',
+      '## [0.2.0](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.2.0) - 2026-12-21',
       '',
       '### Features',
       '',

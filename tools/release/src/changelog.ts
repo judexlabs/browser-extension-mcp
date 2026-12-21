@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseSemver } from './semver.ts';
 
-const DEFAULT_COMPARE_BASE_URL = 'https://github.com/judexlabs/browser-extension-mcp/compare';
+const DEFAULT_COMPARE_BASE_URL = 'https://github.com/judexlabs/inquest-mcp/compare';
 
 const NEXT_SECTION_PATTERN = /^## \[/;
 

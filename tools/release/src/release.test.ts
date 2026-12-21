@@ -17,15 +17,15 @@ const REAL_CLIFF_BIN = path.join(REPO_ROOT, 'node_modules', '.bin', 'git-cliff')
 const REAL_CLIFF_CONFIG = path.join(REPO_ROOT, 'cliff.toml');
 
 const MANIFEST_PATHS = [
-  'plugins/judex/.antigravity-plugin/plugin.json',
-  'plugins/judex/.claude-plugin/plugin.json',
-  'plugins/judex/.codex-plugin/plugin.json',
+  'plugins/inquest/.antigravity-plugin/plugin.json',
+  'plugins/inquest/.claude-plugin/plugin.json',
+  'plugins/inquest/.codex-plugin/plugin.json',
   '.claude-plugin/marketplace.json',
 ];
 
-const PROTOCOL_PKG = '@judexlabs/browser-extension-protocol';
+const PROTOCOL_PKG = '@judexlabs/inquest-protocol';
 
-const MCP_PKG = '@judexlabs/browser-extension-mcp';
+const MCP_PKG = '@judexlabs/inquest-mcp';
 const NOOP_FORMAT = [process.execPath, '-e', ''];
 const tempDirs: string[] = [];
 
@@ -130,19 +130,19 @@ function initFixtureRepo() {
   });
 
   for (const relPath of MANIFEST_PATHS.slice(0, 3)) {
-    writeJson(path.join(dir, relPath), { name: 'judex', version: '0.1.0' });
+    writeJson(path.join(dir, relPath), { name: 'inquest', version: '0.1.0' });
   }
 
   writeJson(path.join(dir, '.claude-plugin/marketplace.json'), {
-    name: 'judex',
-    plugins: [{ name: 'judex', version: '0.1.0' }],
+    name: 'inquest',
+    plugins: [{ name: 'inquest', version: '0.1.0' }],
   });
 
   writeFileRel(dir, 'packages/protocol/src/a.ts', 'export const a = 1;\n');
 
   writeFileRel(dir, 'packages/mcp/src/index.ts', 'export const m = 1;\n');
 
-  writeFileRel(dir, 'plugins/judex/skills/judex/SKILL.md', '# Judex Skill\n');
+  writeFileRel(dir, 'plugins/inquest/skills/inquest/SKILL.md', '# Inquest Skill\n');
 
   runGit(dir, ['add', '--', '.']);
 
@@ -281,8 +281,8 @@ describe('interleaved multi-package tags, plugin attribution, and manifest sync'
 
     commitFile(
       repo,
-      'plugins/judex/skills/judex/SKILL.md',
-      '# Judex Skill v2\n',
+      'plugins/inquest/skills/inquest/SKILL.md',
+      '# Inquest Skill v2\n',
       'fix(plugin): clarify inquest prompt',
     );
 
@@ -307,7 +307,7 @@ describe('interleaved multi-package tags, plugin attribution, and manifest sync'
     expect(protocolRelease.bundledProtocolReminder).toBe(true);
 
     expect(protocolChangelog).toContain(
-      `## [0.2.0](https://github.com/judexlabs/browser-extension-mcp/compare/${PROTOCOL_PKG}@0.1.0...${PROTOCOL_PKG}@0.2.0) - `,
+      `## [0.2.0](https://github.com/judexlabs/inquest-mcp/compare/${PROTOCOL_PKG}@0.1.0...${PROTOCOL_PKG}@0.2.0) - `,
     );
 
     expect(protocolChangelog).toContain('Add streaming payload');
@@ -319,7 +319,7 @@ describe('interleaved multi-package tags, plugin attribution, and manifest sync'
     expect(mcpRelease.bundledProtocolReminder).toBe(false);
 
     expect(mcpChangelog).toContain(
-      `## [0.1.1](https://github.com/judexlabs/browser-extension-mcp/compare/${MCP_PKG}@0.1.0...${MCP_PKG}@0.1.1) - `,
+      `## [0.1.1](https://github.com/judexlabs/inquest-mcp/compare/${MCP_PKG}@0.1.0...${MCP_PKG}@0.1.1) - `,
     );
 
     expect(mcpChangelog).toContain('Clarify inquest prompt');
@@ -565,10 +565,10 @@ describe('verifyReleaseTag and extractReleaseNotes', () => {
 
     extractedFileNotes = fs.readFileSync(notesPath, 'utf8');
 
-    const manifestPath = path.join(repo, 'plugins/judex/.claude-plugin/plugin.json');
+    const manifestPath = path.join(repo, 'plugins/inquest/.claude-plugin/plugin.json');
     const originalManifest = fs.readFileSync(manifestPath, 'utf8');
 
-    writeJson(manifestPath, { name: 'judex', version: '9.9.9' });
+    writeJson(manifestPath, { name: 'inquest', version: '9.9.9' });
 
     const manifestError = captureErrorMessage(() => verifyReleaseTag(repo, `${MCP_PKG}@0.1.0`));
 

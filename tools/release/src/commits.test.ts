@@ -71,7 +71,7 @@ describe('classifyCommits', () => {
         { sha: '222bbbb', subject: 'ci: update cache', body: '' },
         {
           sha: '333cccc',
-          subject: 'chore(release): @judexlabs/browser-extension-mcp@0.1.0',
+          subject: 'chore(release): @judexlabs/inquest-mcp@0.1.0',
           body: '',
         },
         { sha: '444dddd', subject: 'style: format files', body: '' },
@@ -87,7 +87,7 @@ describe('classifyCommits', () => {
       skippedSubjects: [
         'test(mcp): add test',
         'ci: update cache',
-        'chore(release): @judexlabs/browser-extension-mcp@0.1.0',
+        'chore(release): @judexlabs/inquest-mcp@0.1.0',
         'style: format files',
         'build: update tsconfig',
         'chore: internal cleanup',

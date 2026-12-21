@@ -1,21 +1,21 @@
-# AGENTS.md — Browser Extension MCP
+# AGENTS.md — Inquest MCP
 
 ## Visibility & License
 
-`judexlabs/browser-extension-mcp` is a **PUBLIC, MIT-licensed** repository. All source files, comments, test fixtures, commit messages, and pull requests are publicly visible.
+`judexlabs/inquest-mcp` is a **PUBLIC, MIT-licensed** repository. All source files, comments, test fixtures, commit messages, and pull requests are publicly visible.
 
 ## Repository Scope
 
-- `packages/protocol` (`@judexlabs/browser-extension-protocol`) — zero-dependency TypeScript contracts, rule catalog, MCP wire frames, and pure Markdown/CSS formatters.
-- `packages/mcp` (`@judexlabs/browser-extension-mcp`) — local `stdio` MCP server, loopback WebSocket hub (`127.0.0.1`), CLI (`judex-mcp`), and DeepSeek Harness (`dsh`) bundle.
-- `plugins/judex` — user-facing agent skill, multi-harness manifests, and plugin rules.
-  - Note: `plugins/judex/rules/AGENTS.md` is the **end-user plugin rule** distributed with the plugin, not this repository's contributor guide.
+- `packages/protocol` (`@judexlabs/inquest-protocol`) — zero-dependency TypeScript contracts, rule catalog, MCP wire frames, and pure Markdown/CSS formatters.
+- `packages/mcp` (`@judexlabs/inquest-mcp`) — local `stdio` MCP server, loopback WebSocket hub (`127.0.0.1`), CLI (`inquest-mcp`), and DeepSeek Harness (`dsh`) bundle.
+- `plugins/inquest` — user-facing agent skill, multi-harness manifests, and plugin rules.
+  - Note: `plugins/inquest/rules/AGENTS.md` is the **end-user plugin rule** distributed with the plugin, not this repository's contributor guide.
 
 ## Public Hygiene & Security Boundaries
 
 - **Strictly self-contained:** never add relative paths, workspace overrides, imports, or references to sibling directories or unpublished private packages.
 - **No proprietary or internal artifacts:** never add closed-source extension/engine implementations, internal design specs, plans, roadmaps, private datasets, or temporary agent scratch files.
-- **No secrets or machine paths:** never commit pairing tokens, `~/.judex/mcp-bridge.json`, `.env` files (other than `.env.example`), API keys, or local absolute filesystem paths (e.g., `/Users/<user>/...`, `/home/<user>/...`).
+- **No secrets or machine paths:** never commit pairing tokens, `~/.inquest/mcp-bridge.json`, `.env` files (other than `.env.example`), API keys, or local absolute filesystem paths (e.g., `/Users/<user>/...`, `/home/<user>/...`).
 - **Pre-commit / pre-push review:** inspect `git status` and `git diff` (including commit messages and test fixtures) before committing, pushing, or publishing to npm.
 
 ## Development & Verification
@@ -49,7 +49,7 @@ pnpm release mcp [patch|minor|major|prepatch|preminor|premajor|<semver>] [--prei
 - **First-time `0.1.0` OIDC bootstrap** (npm only allows Trusted Publisher setup for existing packages):
   1. Run `pnpm release protocol 0.1.0` and `pnpm release mcp 0.1.0`.
   2. Publish both packages once locally:
-     - `pnpm --filter @judexlabs/browser-extension-protocol publish --access public`
-     - `pnpm --filter @judexlabs/browser-extension-mcp publish --access public`
-  3. On npmjs.com, configure a Trusted Publisher on each package (`GitHub Actions`, owner `judexlabs`, repository `browser-extension-mcp`, workflow `release.yml`, blank environment).
+     - `pnpm --filter @judexlabs/inquest-protocol publish --access public`
+     - `pnpm --filter @judexlabs/inquest-mcp publish --access public`
+  3. On npmjs.com, configure a Trusted Publisher on each package (`GitHub Actions`, owner `judexlabs`, repository `inquest-mcp`, workflow `release.yml`, blank environment).
   4. Run `git push origin release --follow-tags`; `release.yml` skips the already-published `0.1.0` versions and creates both GitHub Releases.

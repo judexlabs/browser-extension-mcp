@@ -50,7 +50,7 @@ const ERROR_HINTS: Record<McpErrorCode, string> = {
 };
 
 const UPGRADE_EXTENSION_HINT =
-  'Your connected Inquest Chrome extension appears to be an older version (for example 0.1.0) that does not support this method or rule group. Upgrade and reload the Inquest Chrome extension to match @judexlabs/inquest-mcp.';
+  'Your connected Inquest Chrome extension appears to be an older version that does not support this method or rule group. Upgrade and reload the Inquest Chrome extension to match @judexlabs/inquest-mcp.';
 
 function resolveErrorHint(error: McpRpcError) {
   if (/unknown mcp method|invalid rulegroups parameter/i.test(error.message)) {

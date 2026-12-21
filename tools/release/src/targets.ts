@@ -18,7 +18,7 @@ export const DEFAULT_BRANCH = 'release';
 export const RELEASE_TARGETS: Readonly<Record<'protocol' | 'mcp', ReleaseTarget>> = {
   protocol: {
     key: 'protocol',
-    packageName: '@judexlabs/browser-extension-protocol',
+    packageName: '@judexlabs/inquest-protocol',
     packageDir: 'packages/protocol',
     changelogPath: 'packages/protocol/CHANGELOG.md',
     includePaths: ['packages/protocol/**'],
@@ -27,26 +27,26 @@ export const RELEASE_TARGETS: Readonly<Record<'protocol' | 'mcp', ReleaseTarget>
   },
   mcp: {
     key: 'mcp',
-    packageName: '@judexlabs/browser-extension-mcp',
+    packageName: '@judexlabs/inquest-mcp',
     packageDir: 'packages/mcp',
     changelogPath: 'packages/mcp/CHANGELOG.md',
     includePaths: [
       'packages/mcp/**',
-      'plugins/judex/**',
+      'plugins/inquest/**',
       '.claude-plugin/marketplace.json',
       '.agents/plugins/marketplace.json',
     ],
     extraManifests: [
       {
-        path: 'plugins/judex/.antigravity-plugin/plugin.json',
+        path: 'plugins/inquest/.antigravity-plugin/plugin.json',
         jsonPath: ['version'],
       },
       {
-        path: 'plugins/judex/.claude-plugin/plugin.json',
+        path: 'plugins/inquest/.claude-plugin/plugin.json',
         jsonPath: ['version'],
       },
       {
-        path: 'plugins/judex/.codex-plugin/plugin.json',
+        path: 'plugins/inquest/.codex-plugin/plugin.json',
         jsonPath: ['version'],
       },
       {

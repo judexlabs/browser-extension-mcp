@@ -374,20 +374,20 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     const installDoc = fs.readFileSync(path.join(REPO_ROOT, 'INSTALL.md'), 'utf8');
 
     const requiredSnippets = [
-      'Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/release/INSTALL.md and follow it to install the Judex MCP server (@judexlabs/browser-extension-mcp) and skill for my current agent harness.',
-      'agy plugin install https://github.com/judexlabs/browser-extension-mcp/tree/release/plugins/judex',
-      '/plugin marketplace add judexlabs/browser-extension-mcp',
-      '/plugin install judex@judex',
-      'codex plugin marketplace add judexlabs/browser-extension-mcp',
-      'codex plugin add judex@judex',
-      'dsh plugin --profile web add @judexlabs/browser-extension-mcp',
-      'npx -y skills add https://github.com/judexlabs/browser-extension-mcp/tree/release/plugins/judex --skill judex',
+      'Fetch https://raw.githubusercontent.com/judexlabs/inquest-mcp/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.',
+      'agy plugin install https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest',
+      '/plugin marketplace add judexlabs/inquest-mcp',
+      '/plugin install inquest@inquest',
+      'codex plugin marketplace add judexlabs/inquest-mcp',
+      'codex plugin add inquest@inquest',
+      'dsh plugin --profile web add @judexlabs/inquest-mcp',
+      'npx -y skills add https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest --skill inquest',
       '--full-depth',
       '--reset-pairing',
-      '~/.judex/mcp-bridge.json',
-      'judex_list_tabs',
-      'browser-extension-mcp/packages/mcp/dist/cli.js',
-      'dsh plugin --profile web add link:/absolute/path/to/browser-extension-mcp/packages/mcp',
+      '~/.inquest/mcp-bridge.json',
+      'inquest_list_tabs',
+      'inquest-mcp/packages/mcp/dist/cli.js',
+      'dsh plugin --profile web add link:/absolute/path/to/inquest-mcp/packages/mcp',
       '~/.gemini/config/config.json',
     ];
 
@@ -395,7 +395,7 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
       expect(installDoc).toContain(snippet);
     }
 
-    expect(installDoc).not.toContain('chmod 600 ~/.judex/mcp-bridge.json');
+    expect(installDoc).not.toContain('chmod 600 ~/.inquest/mcp-bridge.json');
     expect(installDoc).not.toMatch(/save the generated/i);
     expect(installDoc).toMatch(/one-click|auto-pair/i);
     expect(installDoc).toMatch(/automatically creat|auto-?creat/i);

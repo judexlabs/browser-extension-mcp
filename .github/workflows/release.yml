@@ -3,8 +3,8 @@ name: Release
 on:
   push:
     tags:
-      - '@judexlabs/browser-extension-protocol@*'
-      - '@judexlabs/browser-extension-mcp@*'
+      - '@judexlabs/inquest-protocol@*'
+      - '@judexlabs/inquest-mcp@*'
 
 permissions: {}
 

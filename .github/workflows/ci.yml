@@ -45,5 +45,5 @@ jobs:
 
       - name: Dry-run package tarballs
         run: |
-          pnpm --filter @judexlabs/browser-extension-protocol pack --dry-run
-          pnpm --filter @judexlabs/browser-extension-mcp pack --dry-run
+          pnpm --filter @judexlabs/inquest-protocol pack --dry-run
+          pnpm --filter @judexlabs/inquest-mcp pack --dry-run

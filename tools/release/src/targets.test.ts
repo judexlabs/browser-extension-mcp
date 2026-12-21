@@ -11,7 +11,7 @@ describe('release targets', () => {
 
     expect(RELEASE_TARGETS.protocol).toEqual({
       key: 'protocol',
-      packageName: '@judexlabs/browser-extension-protocol',
+      packageName: '@judexlabs/inquest-protocol',
       packageDir: 'packages/protocol',
       changelogPath: 'packages/protocol/CHANGELOG.md',
       includePaths: ['packages/protocol/**'],
@@ -21,26 +21,26 @@ describe('release targets', () => {
 
     expect(RELEASE_TARGETS.mcp).toEqual({
       key: 'mcp',
-      packageName: '@judexlabs/browser-extension-mcp',
+      packageName: '@judexlabs/inquest-mcp',
       packageDir: 'packages/mcp',
       changelogPath: 'packages/mcp/CHANGELOG.md',
       includePaths: [
         'packages/mcp/**',
-        'plugins/judex/**',
+        'plugins/inquest/**',
         '.claude-plugin/marketplace.json',
         '.agents/plugins/marketplace.json',
       ],
       extraManifests: [
         {
-          path: 'plugins/judex/.antigravity-plugin/plugin.json',
+          path: 'plugins/inquest/.antigravity-plugin/plugin.json',
           jsonPath: ['version'],
         },
         {
-          path: 'plugins/judex/.claude-plugin/plugin.json',
+          path: 'plugins/inquest/.claude-plugin/plugin.json',
           jsonPath: ['version'],
         },
         {
-          path: 'plugins/judex/.codex-plugin/plugin.json',
+          path: 'plugins/inquest/.codex-plugin/plugin.json',
           jsonPath: ['version'],
         },
         {
@@ -55,13 +55,11 @@ describe('release targets', () => {
   it('resolves targets by key or full package name and rejects unknown names', () => {
     expect(resolveReleaseTarget('protocol')).toBe(RELEASE_TARGETS.protocol);
 
-    expect(resolveReleaseTarget('@judexlabs/browser-extension-protocol')).toBe(
-      RELEASE_TARGETS.protocol,
-    );
+    expect(resolveReleaseTarget('@judexlabs/inquest-protocol')).toBe(RELEASE_TARGETS.protocol);
 
     expect(resolveReleaseTarget('mcp')).toBe(RELEASE_TARGETS.mcp);
 
-    expect(resolveReleaseTarget('@judexlabs/browser-extension-mcp')).toBe(RELEASE_TARGETS.mcp);
+    expect(resolveReleaseTarget('@judexlabs/inquest-mcp')).toBe(RELEASE_TARGETS.mcp);
     expect(() => resolveReleaseTarget('unknown')).toThrow(/Unknown release target/);
   });
 });
