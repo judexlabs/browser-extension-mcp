@@ -625,6 +625,15 @@ describe('createBridgeHub', () => {
       code: 'PAIRING_LOCKED',
     });
 
+    const diffMessage =
+      diffOriginAttempt.reply.type === 'pair_error' ? diffOriginAttempt.reply.message : '';
+
+    expect(diffMessage).toContain('npx -y @judexlabs/browser-extension-mcp --reset-pairing');
+
+    expect(diffMessage).not.toContain('judex-mcp --reset-pairing');
+
+    expect(Buffer.byteLength(diffMessage, 'utf8')).toBeLessThanOrEqual(123);
+
     expect((await waitForClose(diffOriginAttempt.ws)).code).toBe(MCP_WS_CLOSE_PAIRING_LOCKED);
 
     const sameOriginAttempt = await connectPaired(hub.port, EXT_ORIGIN);
@@ -633,6 +642,15 @@ describe('createBridgeHub', () => {
       type: 'pair_error',
       code: 'PAIRING_LOCKED',
     });
+
+    const sameMessage =
+      sameOriginAttempt.reply.type === 'pair_error' ? sameOriginAttempt.reply.message : '';
+
+    expect(sameMessage).toContain('npx -y @judexlabs/browser-extension-mcp --reset-pairing');
+
+    expect(sameMessage).not.toContain('judex-mcp --reset-pairing');
+
+    expect(Buffer.byteLength(sameMessage, 'utf8')).toBeLessThanOrEqual(123);
 
     expect((await waitForClose(sameOriginAttempt.ws)).code).toBe(MCP_WS_CLOSE_PAIRING_LOCKED);
 
@@ -847,5 +865,190 @@ describe('createBridgeHub', () => {
       token: TEST_TOKEN,
       pairedExtensionOrigin: EXT_ORIGIN,
     });
+  });
+
+  it('survives synchronous configStore I/O errors during pair, auth, unpair, RPC, and heartbeat without leaking details', async () => {
+    const baseStore = createTestStore();
+    let failLoad = false;
+    let failLock = false;
+    let failUnpair = false;
+    let onNextLoadFailure: (() => void) | null = null;
+
+    const makeEacces = () => {
+      const error = new Error(
+        `EACCES: secret-path-/tmp/fake-leak-${TEST_TOKEN}`,
+      ) as NodeJS.ErrnoException;
+
+      error.code = 'EACCES';
+
+      return error;
+    };
+
+    const flakyStore = {
+      configPath: baseStore.configPath,
+      port: baseStore.port,
+      load: () => {
+        if (failLoad) {
+          const notify = onNextLoadFailure;
+
+          onNextLoadFailure = null;
+
+          notify?.();
+
+          throw makeEacces();
+        }
+
+        return baseStore.load();
+      },
+      lockPairing: (origin: string) => {
+        if (failLock) {
+          throw makeEacces();
+        }
+
+        return baseStore.lockPairing(origin);
+      },
+      unpairAndRotate: () => {
+        if (failUnpair) {
+          throw makeEacces();
+        }
+
+        return baseStore.unpairAndRotate();
+      },
+    };
+
+    let capturedStderr = '';
+    const originalWrite = process.stderr.write.bind(process.stderr);
+
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      capturedStderr += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+
+      return true;
+    }) as typeof process.stderr.write;
+
+    try {
+      const hub = trackHub(await createBridgeHub({ configStore: flakyStore, heartbeatMs: 30 }));
+
+      failLoad = true;
+
+      const pairLoadWs = trackSocket(
+        new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
+      );
+
+      await waitForOpen(pairLoadWs);
+
+      const pairLoadClosed = waitForClose(pairLoadWs);
+
+      sendJson(pairLoadWs, { type: 'pair', protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION });
+
+      expect((await pairLoadClosed).code).toBe(1011);
+
+      const authLoadWs = trackSocket(new WebSocket(`ws://127.0.0.1:${hub.port}/client`));
+
+      await waitForOpen(authLoadWs);
+
+      const authLoadClosed = waitForClose(authLoadWs);
+
+      sendJson(authLoadWs, {
+        type: 'auth',
+        protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+        token: TEST_TOKEN,
+        role: 'client',
+      });
+
+      expect((await authLoadClosed).code).toBe(1011);
+
+      failLoad = false;
+
+      failLock = true;
+
+      const pairLockWs = trackSocket(
+        new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
+      );
+
+      await waitForOpen(pairLockWs);
+
+      const pairLockClosed = waitForClose(pairLockWs);
+
+      sendJson(pairLockWs, { type: 'pair', protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION });
+
+      expect((await pairLockClosed).code).toBe(1011);
+
+      failLock = false;
+
+      const ext = await connectPaired(hub.port, EXT_ORIGIN);
+
+      expect(ext.reply).toMatchObject({ type: 'pair_ok', token: TEST_TOKEN });
+
+      failLoad = true;
+
+      const rpcError = await hub.invokeExtension('list_tabs', undefined, 5_000);
+
+      expect(rpcError).toEqual({
+        ok: false,
+        error: {
+          code: 'EXECUTION_FAILED',
+          message: 'Bridge configuration is temporarily unavailable.',
+        },
+      });
+
+      expect(hub.isExtensionConnected()).toBe(true);
+
+      await new Promise<void>((resolve) => {
+        onNextLoadFailure = resolve;
+      });
+
+      expect(hub.isExtensionConnected()).toBe(true);
+
+      failLoad = false;
+
+      const pingFrame = await new Promise<McpWireFrame>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error('Expected heartbeat ping after recovery')),
+          500,
+        );
+
+        const onMessage = (raw: WebSocket.RawData) => {
+          const frame = JSON.parse(rawToText(raw)) as McpWireFrame;
+
+          if (frame.type === 'ping') {
+            clearTimeout(timer);
+
+            ext.ws.off('message', onMessage);
+
+            resolve(frame);
+          }
+        };
+
+        ext.ws.on('message', onMessage);
+      });
+
+      expect(pingFrame.type).toBe('ping');
+
+      failUnpair = true;
+
+      const unpairClosed = waitForClose(ext.ws);
+
+      sendJson(ext.ws, { type: 'unpair' });
+
+      expect((await unpairClosed).code).toBe(1011);
+
+      failUnpair = false;
+
+      expect(baseStore.load().pairedExtensionOrigin).toBe(EXT_ORIGIN);
+
+      const reconnected = await connectAuthenticated(hub.port, 'extension', TEST_TOKEN, EXT_ORIGIN);
+
+      expect(reconnected.authReply).toMatchObject({ type: 'auth_ok', extensionConnected: true });
+
+      expect(capturedStderr).toContain('EACCES');
+
+      expect(capturedStderr).not.toContain('secret-path-');
+
+      expect(capturedStderr).not.toContain('fake-leak');
+
+      expect(capturedStderr).not.toContain(TEST_TOKEN);
+    } finally {
+      process.stderr.write = originalWrite;
+    }
   });
 });

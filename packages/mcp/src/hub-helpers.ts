@@ -18,8 +18,9 @@ interface PendingRequest {
 export const HUB_MESSAGES = {
   pairingReset: 'Bridge pairing was reset on the host. Click Re-pair in Judex Options #mcp.',
   pairingLocked:
-    'Bridge is already paired to another extension instance. Run judex-mcp --reset-pairing to re-pair.',
+    'Bridge is already paired. Unpair in the paired browser or run npx -y @judexlabs/browser-extension-mcp --reset-pairing.',
   clientPairingForbidden: 'Pairing commands are only permitted from an extension connection.',
+  configUnavailable: 'Bridge config unavailable.',
 } as const;
 
 function rejectUpgrade(
@@ -75,13 +76,25 @@ export function createSocketControls(authTimeoutMs: number, heartbeatMs: number)
     authTimers.set(ws, authTimer);
   }
 
-  function startHeartbeat(ws: WebSocket, canPing: () => boolean) {
+  function startHeartbeat(ws: WebSocket, checkPing: () => boolean | 'skip') {
     clearTimer(heartbeatTimers, ws, clearInterval);
 
     const timer = setInterval(() => {
-      if (ws.readyState !== WebSocket.OPEN || !canPing()) {
+      if (ws.readyState !== WebSocket.OPEN) {
         clearTimer(heartbeatTimers, ws, clearInterval);
 
+        return;
+      }
+
+      const status = checkPing();
+
+      if (status === false) {
+        clearTimer(heartbeatTimers, ws, clearInterval);
+
+        return;
+      }
+
+      if (status === 'skip') {
         return;
       }
 
@@ -119,6 +132,12 @@ export function createSocketControls(authTimeoutMs: number, heartbeatMs: number)
     ws.close(closeCode, message);
   }
 
+  function failConfigUnavailable(ws: WebSocket) {
+    clearTimer(authTimers, ws, clearTimeout);
+
+    ws.close(1011, HUB_MESSAGES.configUnavailable);
+  }
+
   function clearAll() {
     for (const timer of authTimers.values()) clearTimeout(timer);
 
@@ -137,6 +156,7 @@ export function createSocketControls(authTimeoutMs: number, heartbeatMs: number)
     startHeartbeat,
     failAuth,
     failPair,
+    failConfigUnavailable,
     clearAll,
   };
 }

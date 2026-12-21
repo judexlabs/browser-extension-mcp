@@ -607,4 +607,114 @@ describe('createBridgeTransport', () => {
 
     expect(loadCount).toBeGreaterThanOrEqual(3);
   });
+
+  it('stays alive and schedules failover retry when configStore.load throws during connect or 4001 check', async () => {
+    const port = await allocateFreePort();
+
+    const server = await startAuthRejectingServer(
+      port,
+      'AUTH_FAILED',
+      MCP_WS_CLOSE_AUTH_FAILED,
+      'Invalid token.',
+    );
+
+    const makeEacces = () => {
+      const error = new Error(
+        `EACCES: secret-path-/tmp/fake-leak-${TEST_TOKEN}`,
+      ) as NodeJS.ErrnoException;
+
+      error.code = 'EACCES';
+
+      return error;
+    };
+
+    let capturedStderr = '';
+    const originalWrite = process.stderr.write.bind(process.stderr);
+
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      capturedStderr += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+
+      return true;
+    }) as typeof process.stderr.write;
+
+    try {
+      let connectLoads = 0;
+
+      const connectFlakyStore: BridgeConfigStore = {
+        configPath: 'memory://flaky-connect.json',
+        port,
+        load: () => {
+          connectLoads += 1;
+
+          if (connectLoads <= 2) {
+            throw makeEacces();
+          }
+
+          return { port, token: TEST_TOKEN, pairedExtensionOrigin: null };
+        },
+        lockPairing: (origin) => ({ port, token: TEST_TOKEN, pairedExtensionOrigin: origin }),
+        unpairAndRotate: () => ({ port, token: TEST_TOKEN, pairedExtensionOrigin: null }),
+      };
+
+      const relayA = trackTransport(
+        createBridgeTransport({
+          configStore: connectFlakyStore,
+          failoverDelayRangeMs: [10, 20],
+        }),
+      );
+
+      await relayA.start();
+
+      expect(relayA.getRole()).toBe('relay');
+
+      expect(connectLoads).toBe(3);
+
+      let rotationLoads = 0;
+
+      const rotationFlakyStore: BridgeConfigStore = {
+        configPath: 'memory://flaky-rotation.json',
+        port,
+        load: () => {
+          rotationLoads += 1;
+
+          if (rotationLoads === 1) {
+            return { port, token: 'stale-token', pairedExtensionOrigin: null };
+          }
+
+          if (rotationLoads === 2) {
+            throw makeEacces();
+          }
+
+          return { port, token: TEST_TOKEN, pairedExtensionOrigin: null };
+        },
+        lockPairing: (origin) => ({ port, token: TEST_TOKEN, pairedExtensionOrigin: origin }),
+        unpairAndRotate: () => ({ port, token: TEST_TOKEN, pairedExtensionOrigin: null }),
+      };
+
+      const relayB = trackTransport(
+        createBridgeTransport({
+          configStore: rotationFlakyStore,
+          failoverDelayRangeMs: [10, 20],
+        }),
+      );
+
+      await relayB.start();
+
+      expect(relayB.getRole()).toBe('relay');
+
+      expect(server.getClientConnections()).toBeGreaterThanOrEqual(3);
+
+      expect(rotationLoads).toBeGreaterThanOrEqual(3);
+
+      expect(capturedStderr).toContain('EACCES');
+
+      expect(capturedStderr).not.toContain('secret-path-');
+
+      expect(capturedStderr).not.toContain('fake-leak');
+
+      expect(capturedStderr).not.toContain(TEST_TOKEN);
+    } finally {
+      process.stderr.write = originalWrite;
+    }
+  });
 });

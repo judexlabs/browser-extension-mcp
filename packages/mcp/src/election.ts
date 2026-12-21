@@ -7,6 +7,7 @@ import {
 } from '@judexlabs/browser-extension-protocol';
 import WebSocket from 'ws';
 import { parseMcpWireFrame, sendMcpWireFrame } from './auth.ts';
+import { runConfigStoreOp } from './config-guard.ts';
 import type { BridgeConfigStore } from './config.ts';
 import { closeSocketGracefully, isAddrInUse, randomDelayMs } from './election-helpers.ts';
 import { createBridgeHub, type BridgeHub, type BridgeRpcResult } from './hub.ts';
@@ -130,14 +131,24 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
     failoverTimer.unref();
   }
 
-  function tryRetryRotatedToken(attemptToken: string) {
-    if (retriedStaleToken || options.configStore.load().token === attemptToken) {
-      return false;
+  function checkRotatedToken(attemptToken: string) {
+    if (retriedStaleToken) {
+      return 'mismatch' as const;
+    }
+
+    const current = runConfigStoreOp('relay-reload', () => options.configStore.load());
+
+    if (current === null) {
+      return 'unavailable' as const;
+    }
+
+    if (current.token === attemptToken) {
+      return 'mismatch' as const;
     }
 
     retriedStaleToken = true;
 
-    return true;
+    return 'retry' as const;
   }
 
   function connectRelay(onSettled?: () => void, onFatal?: (error: unknown) => void) {
@@ -147,7 +158,15 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       return;
     }
 
-    const attemptToken = options.configStore.load().token;
+    const loaded = runConfigStoreOp('relay-connect', () => options.configStore.load());
+
+    if (loaded === null) {
+      scheduleFailover(onSettled);
+
+      return;
+    }
+
+    const attemptToken = loaded.token;
     let retryingForRotatedToken = false;
     let settled = false;
 
@@ -216,7 +235,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       }
 
       if (frame.type === 'auth_error') {
-        if (frame.code === 'AUTH_FAILED' && tryRetryRotatedToken(attemptToken)) {
+        if (frame.code === 'AUTH_FAILED' && checkRotatedToken(attemptToken) !== 'mismatch') {
           retryingForRotatedToken = true;
 
           ws.close();
@@ -266,7 +285,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       if (code === MCP_WS_CLOSE_PROTOCOL_MISMATCH && !isLatched()) {
         latchAuthFailure('protocol_mismatch', 'Protocol version mismatch.');
       } else if (code === MCP_WS_CLOSE_AUTH_FAILED && !isLatched()) {
-        if (retryingForRotatedToken || tryRetryRotatedToken(attemptToken)) {
+        if (retryingForRotatedToken || checkRotatedToken(attemptToken) !== 'mismatch') {
           retryingForRotatedToken = true;
 
           failAllPendingRelay({
