@@ -8,6 +8,18 @@ import {
 import { createBridgeTransport, type BridgeTransport } from './election.ts';
 import { createJudexMcpServer } from './server.ts';
 
+function formatSafeErrorReason(error: unknown) {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const { code } = error as { code?: unknown };
+
+    if (typeof code === 'string' && code.trim().length > 0) {
+      return code;
+    }
+  }
+
+  return error instanceof Error && error.name.length > 0 ? error.name : 'unknown error';
+}
+
 function createInitFailedTransport() {
   return {
     start: async () => {},
@@ -43,10 +55,8 @@ async function main() {
 
     bridgeTransport = createBridgeTransport({ configStore });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-
     process.stderr.write(
-      `[judex-mcp] Warning: Failed to initialize ~/.judex/mcp-bridge.json (${message}). Tools will report EXECUTION_FAILED until resolved.\n`,
+      `[judex-mcp] Warning: Failed to initialize ~/.judex/mcp-bridge.json (${formatSafeErrorReason(error)}). Tools will report EXECUTION_FAILED until resolved.\n`,
     );
 
     bridgeTransport = createInitFailedTransport();
@@ -83,9 +93,7 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-
-  process.stderr.write(`[judex-mcp] Fatal error: ${message}\n`);
+  process.stderr.write(`[judex-mcp] Fatal error: ${formatSafeErrorReason(error)}\n`);
 
   process.exitCode = 1;
 });

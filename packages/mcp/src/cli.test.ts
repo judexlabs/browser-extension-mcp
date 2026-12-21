@@ -31,6 +31,7 @@ let cleanHomeDir: string;
 let cleanHomePort: number;
 let resetHomeDir: string;
 let resetHomePort: number;
+let unwritableHomeDir: string;
 let cleanSession: CliSessionResult;
 let resetResult: ResetCommandResult;
 let unwritableHomeSession: CliSessionResult;
@@ -257,11 +258,11 @@ beforeAll(async () => {
 
   resetHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-reset-'));
 
-  const unwritableHome = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-unwritable-'));
+  unwritableHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-unwritable-'));
 
-  tempDirs.push(cleanHomeDir, resetHomeDir, unwritableHome);
+  tempDirs.push(cleanHomeDir, resetHomeDir, unwritableHomeDir);
 
-  await fs.writeFile(path.join(unwritableHome, '.judex'), 'blocking file', 'utf8');
+  await fs.writeFile(path.join(unwritableHomeDir, '.judex'), 'blocking file', 'utf8');
 
   let unwritablePort: number;
 
@@ -301,7 +302,7 @@ beforeAll(async () => {
     runCliSession({
       env: {
         ...process.env,
-        HOME: unwritableHome,
+        HOME: unwritableHomeDir,
         JUDEX_MCP_PORT: String(unwritablePort),
       },
       sendToolCall: true,
@@ -471,6 +472,8 @@ describe('judex-mcp CLI bundle', () => {
     }
 
     expect(unwritableHomeSession.stderrText).toContain('~/.judex/mcp-bridge.json');
+    expect(unwritableHomeSession.stderrText).toMatch(/\([A-Za-z0-9_ ]+\)/);
+    expect(unwritableHomeSession.stderrText).not.toContain(unwritableHomeDir);
 
     const callResult = unwritableHomeSession.toolCallResponse?.result as {
       isError?: boolean;
