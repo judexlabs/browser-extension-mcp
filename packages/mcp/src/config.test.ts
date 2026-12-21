@@ -421,12 +421,13 @@ describe('config subprocess lifecycle', () => {
     expect(dirEntries).toEqual(['mcp-bridge.json']);
   });
 
-  it('auto-heals corrupt JSON without printing the new token to stderr', () => {
+  it('auto-heals corrupt JSON without printing the new token or local path to stderr', () => {
     const parsed = JSON.parse(corruptResult.stdout) as EnsurePayload;
     const disk = readDiskConfig(corruptHome);
 
     expect(corruptResult.exitCode).toBe(0);
-    expect(corruptResult.stderr.length).toBeGreaterThan(0);
+    expect(corruptResult.stderr).toContain('~/.judex/mcp-bridge.json');
+    expect(corruptResult.stderr).not.toContain(corruptHome);
     expect(corruptResult.stderr).not.toContain(parsed.data.token);
     expect(parsed.data.port).toBe(DEFAULT_MCP_BRIDGE_PORT);
     expect(parsed.data.token).toMatch(TOKEN_PATTERN);
@@ -438,12 +439,13 @@ describe('config subprocess lifecycle', () => {
     );
   });
 
-  it('auto-heals empty token while preserving parseable port and keeping token out of stderr', () => {
+  it('auto-heals empty token while preserving parseable port and keeping token and path out of stderr', () => {
     const parsed = JSON.parse(emptyTokenResult.stdout) as EnsurePayload;
     const disk = readDiskConfig(emptyTokenHome);
 
     expect(emptyTokenResult.exitCode).toBe(0);
-    expect(emptyTokenResult.stderr.length).toBeGreaterThan(0);
+    expect(emptyTokenResult.stderr).toContain('~/.judex/mcp-bridge.json');
+    expect(emptyTokenResult.stderr).not.toContain(emptyTokenHome);
     expect(emptyTokenResult.stderr).not.toContain(parsed.data.token);
     expect(parsed.data.port).toBe(18000);
     expect(parsed.data.token).toMatch(TOKEN_PATTERN);
@@ -460,7 +462,8 @@ describe('config subprocess lifecycle', () => {
     const disk = readDiskConfig(badOriginHome);
 
     expect(badOriginResult.exitCode).toBe(0);
-    expect(badOriginResult.stderr.length).toBeGreaterThan(0);
+    expect(badOriginResult.stderr).toContain('~/.judex/mcp-bridge.json');
+    expect(badOriginResult.stderr).not.toContain(badOriginHome);
     expect(badOriginResult.stderr).not.toContain(OLD_BAD_ORIGIN_TOKEN);
     expect(badOriginResult.stderr).not.toContain(parsed.data.token);
     expect(parsed.data.port).toBe(18010);

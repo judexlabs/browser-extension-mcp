@@ -235,9 +235,9 @@ function readConfigStateWithRetry(configPath: string) {
   return finalState;
 }
 
-function warnCorruptConfig(configPath: string) {
+function warnCorruptConfig() {
   process.stderr.write(
-    `[judex-mcp] Warning: Existing MCP bridge config at ${configPath} was invalid; regenerated pairing credentials.\n`,
+    '[judex-mcp] Warning: Existing MCP bridge config at ~/.judex/mcp-bridge.json was invalid; regenerated pairing credentials.\n',
   );
 }
 
@@ -286,7 +286,7 @@ export function readBridgeConfigForUpdate(homeDir?: string) {
   const state = readConfigStateWithRetry(configPath);
 
   if (state.status === 'corrupt') {
-    warnCorruptConfig(configPath);
+    warnCorruptConfig();
   }
 
   return {
@@ -312,7 +312,7 @@ export function ensureBridgeConfig(options: BridgeConfigOptions = {}) {
     }
 
     if (state.status === 'corrupt') {
-      warnCorruptConfig(configPath);
+      warnCorruptConfig();
 
       const data: BridgeConfigFileData = {
         port: resolveBridgePort(argv, env, state.filePort),
@@ -336,5 +336,5 @@ export function ensureBridgeConfig(options: BridgeConfigOptions = {}) {
     }
   }
 
-  throw new Error(`Failed to initialize MCP bridge config at ${configPath}.`);
+  throw new Error('Failed to initialize MCP bridge config at ~/.judex/mcp-bridge.json.');
 }
