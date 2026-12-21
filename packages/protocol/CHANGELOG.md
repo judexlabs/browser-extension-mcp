@@ -2,6 +2,12 @@
 
 All notable changes to this package will be documented in this file.
 
+## [0.2.0](https://github.com/judexlabs/browser-extension-mcp/compare/@judexlabs/browser-extension-protocol@0.1.0...@judexlabs/browser-extension-protocol@0.2.0) - 2026-12-21
+
+### Features
+
+- **[BREAKING]** **protocol:** Upgrade MCP bridge protocol to v2 with pairing frames ([aa6adfd](https://github.com/judexlabs/browser-extension-mcp/commit/aa6adfd13ceb667104b344c6a1a35befd8d9059c))
+
 ## [0.1.0] - 2026-12-20
 
 ### Bug Fixes
