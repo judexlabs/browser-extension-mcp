@@ -5,6 +5,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/browser-extension-protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
+import * as configFileModule from './config-file.ts';
 import * as configModule from './config.ts';
 
 interface SubprocessResult {
@@ -23,7 +24,11 @@ interface EnsurePayload {
 }
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-const CONFIG_MODULE_URL = pathToFileURL(path.resolve(import.meta.dirname, 'config.ts')).href;
+
+const CONFIG_FILE_MODULE_URL = pathToFileURL(
+  path.resolve(import.meta.dirname, 'config-file.ts'),
+).href;
+
 const OLD_BAD_ORIGIN_TOKEN = 'old-token-value-must-not-appear-in-stderr-123';
 const unitTempDirs: string[] = [];
 const subprocessTempDirs: string[] = [];
@@ -66,7 +71,7 @@ function runEnsureInSubprocess(options: {
   env?: Record<string, string>;
 }) {
   const script = [
-    `import { ensureBridgeConfig } from ${JSON.stringify(CONFIG_MODULE_URL)};`,
+    `import { ensureBridgeConfig } from ${JSON.stringify(CONFIG_FILE_MODULE_URL)};`,
     `const result = ensureBridgeConfig({`,
     `  homeDir: ${JSON.stringify(options.homeDir)},`,
     `  argv: ${JSON.stringify(options.argv ?? [])},`,
@@ -122,12 +127,13 @@ afterEach(() => {
 describe('config lifecycle', () => {
   it('removes resolveMcpBridgeConfig from exports', () => {
     expect('resolveMcpBridgeConfig' in configModule).toBe(false);
+    expect('resolveMcpBridgeConfig' in configFileModule).toBe(false);
   });
 
   it('auto-initializes bridge config with restricted permissions and ignores legacy token inputs', () => {
     const homeDir = createTempHome(unitTempDirs);
 
-    const result = configModule.ensureBridgeConfig({
+    const result = configFileModule.ensureBridgeConfig({
       homeDir,
       argv: ['--token', 'ignored-flag-token'],
       env: { JUDEX_MCP_TOKEN: 'ignored-env-token' },
@@ -149,16 +155,16 @@ describe('config lifecycle', () => {
 
   it('resolves port precedence as JUDEX_MCP_PORT > --port > filePort > 17395', () => {
     expect(
-      configModule.resolveBridgePort(['--port', '18002'], { JUDEX_MCP_PORT: '18003' }, 18001),
+      configFileModule.resolveBridgePort(['--port', '18002'], { JUDEX_MCP_PORT: '18003' }, 18001),
     ).toBe(18003);
 
-    expect(configModule.resolveBridgePort(['--port', '18002'], {}, 18001)).toBe(18002);
-    expect(configModule.resolveBridgePort(['--port=18004'], {}, 18001)).toBe(18004);
-    expect(configModule.resolveBridgePort([], {}, 18001)).toBe(18001);
-    expect(configModule.resolveBridgePort([], {}, undefined)).toBe(DEFAULT_MCP_BRIDGE_PORT);
+    expect(configFileModule.resolveBridgePort(['--port', '18002'], {}, 18001)).toBe(18002);
+    expect(configFileModule.resolveBridgePort(['--port=18004'], {}, 18001)).toBe(18004);
+    expect(configFileModule.resolveBridgePort([], {}, 18001)).toBe(18001);
+    expect(configFileModule.resolveBridgePort([], {}, undefined)).toBe(DEFAULT_MCP_BRIDGE_PORT);
 
     expect(
-      configModule.resolveBridgePort(['--port', 'not-a-port'], { JUDEX_MCP_PORT: '70000' }, 0),
+      configFileModule.resolveBridgePort(['--port', 'not-a-port'], { JUDEX_MCP_PORT: '70000' }, 0),
     ).toBe(DEFAULT_MCP_BRIDGE_PORT);
   });
 
@@ -199,7 +205,7 @@ describe('config lifecycle', () => {
   it('preserves file port on lockPairing even when process overrides port', () => {
     const homeDir = createTempHome(unitTempDirs);
 
-    const initial = configModule.ensureBridgeConfig({
+    const initial = configFileModule.ensureBridgeConfig({
       homeDir,
       argv: ['--port', '18001'],
     });
@@ -221,7 +227,7 @@ describe('config lifecycle', () => {
   it('resets pairing while preserving custom file port or respecting overrides', () => {
     const homeDir = createTempHome(unitTempDirs);
 
-    const first = configModule.ensureBridgeConfig({
+    const first = configFileModule.ensureBridgeConfig({
       homeDir,
       argv: ['--port', '18005'],
     });
@@ -267,8 +273,8 @@ describe('config lifecycle', () => {
   });
 
   it('generates distinct 43-character base64url tokens', () => {
-    const first = configModule.generateBridgeToken();
-    const second = configModule.generateBridgeToken();
+    const first = configFileModule.generateBridgeToken();
+    const second = configFileModule.generateBridgeToken();
 
     expect(first).toMatch(TOKEN_PATTERN);
     expect(second).toMatch(TOKEN_PATTERN);
