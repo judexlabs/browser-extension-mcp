@@ -4,14 +4,16 @@ export type McpBridgeConnectionState =
   | 'disabled'
   | 'disconnected'
   | 'connecting'
+  | 'pairing'
   | 'connected'
-  | 'auth_error';
+  | 'auth_error'
+  | 'pairing_locked';
 
 export interface McpBridgeStatusSummary {
   enabled: boolean;
   state: McpBridgeConnectionState;
   port: number;
-  hasToken: boolean;
+  paired: boolean;
   allowedOrigins: string[];
   connectedAt?: number;
   lastError?: string;
@@ -22,7 +24,7 @@ export function createDisabledMcpBridgeStatus(port: number = DEFAULT_MCP_BRIDGE_
     enabled: false,
     state: 'disabled',
     port,
-    hasToken: false,
+    paired: false,
     allowedOrigins: [],
   } satisfies McpBridgeStatusSummary;
 }

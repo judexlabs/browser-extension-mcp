@@ -11,6 +11,7 @@ import {
   KNOWN_RULE_IDS,
   MCP_BRIDGE_PROTOCOL_VERSION,
   MCP_WS_CLOSE_AUTH_FAILED,
+  MCP_WS_CLOSE_PAIRING_LOCKED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   PROBE_SCHEMA_VERSION,
   RULE_CATALOG,
@@ -871,9 +872,10 @@ describe('@judexlabs/browser-extension-protocol', () => {
   });
 
   it('exposes MCP bridge constants, status helper, wire frames, payload types, and mcp-agent theme source', () => {
-    expect(MCP_BRIDGE_PROTOCOL_VERSION).toBe(1);
+    expect(MCP_BRIDGE_PROTOCOL_VERSION).toBe(2);
     expect(DEFAULT_MCP_BRIDGE_PORT).toBe(17395);
     expect(MCP_WS_CLOSE_AUTH_FAILED).toBe(4001);
+    expect(MCP_WS_CLOSE_PAIRING_LOCKED).toBe(4002);
     expect(MCP_WS_CLOSE_PROTOCOL_MISMATCH).toBe(4003);
 
     const disabledStatus: McpBridgeStatusSummary = createDisabledMcpBridgeStatus();
@@ -883,18 +885,35 @@ describe('@judexlabs/browser-extension-protocol', () => {
       enabled: false,
       state: expectedState,
       port: 17395,
-      hasToken: false,
+      paired: false,
       allowedOrigins: [],
     });
 
+    expect('hasToken' in disabledStatus).toBe(false);
     expect('token' in disabledStatus).toBe(false);
     expect(createDisabledMcpBridgeStatus(18400).port).toBe(18400);
+
+    const states: McpBridgeConnectionState[] = [
+      'disabled',
+      'disconnected',
+      'connecting',
+      'pairing',
+      'connected',
+      'auth_error',
+      'pairing_locked',
+    ];
+
+    expect(states).toHaveLength(7);
 
     const mcpSource: ThemePatchSource = 'mcp-agent';
 
     expect(mcpSource).toBe('mcp-agent');
 
     const errorCode: McpErrorCode = 'ORIGIN_NOT_ALLOWED';
+    const lockedError: McpErrorCode = 'PAIRING_LOCKED';
+
+    expect(lockedError).toBe('PAIRING_LOCKED');
+
     const method: McpRpcMethod = 'preview_theme';
 
     const rpcError: McpRpcError = {
@@ -923,6 +942,29 @@ describe('@judexlabs/browser-extension-protocol', () => {
       code: 'AUTH_FAILED',
       message: 'Invalid token',
     };
+
+    const pairFrame: McpWireFrame = {
+      type: 'pair',
+      protocolVersion: 2,
+      clientVersion: '0.2.0',
+    };
+
+    const pairOkFrame: McpWireFrame = {
+      type: 'pair_ok',
+      protocolVersion: 2,
+      token: 'tok',
+      hubId: 'hub-1',
+      extensionConnected: true,
+    };
+
+    const pairErrorFrame: McpWireFrame = {
+      type: 'pair_error',
+      code: 'PAIRING_LOCKED',
+      message: 'Locked',
+    };
+
+    const unpairFrame: McpWireFrame = { type: 'unpair' };
+    const unpairOkFrame: McpWireFrame = { type: 'unpair_ok' };
 
     const pingFrame: McpWireFrame = {
       type: 'ping',
@@ -959,6 +1001,11 @@ describe('@judexlabs/browser-extension-protocol', () => {
     expect(JSON.parse(JSON.stringify(authFrame))).toEqual(authFrame);
     expect(JSON.parse(JSON.stringify(authOkFrame))).toEqual(authOkFrame);
     expect(JSON.parse(JSON.stringify(authErrorFrame))).toEqual(authErrorFrame);
+    expect(JSON.parse(JSON.stringify(pairFrame))).toEqual(pairFrame);
+    expect(JSON.parse(JSON.stringify(pairOkFrame))).toEqual(pairOkFrame);
+    expect(JSON.parse(JSON.stringify(pairErrorFrame))).toEqual(pairErrorFrame);
+    expect(JSON.parse(JSON.stringify(unpairFrame))).toEqual(unpairFrame);
+    expect(JSON.parse(JSON.stringify(unpairOkFrame))).toEqual(unpairOkFrame);
     expect(JSON.parse(JSON.stringify(pingFrame))).toEqual(pingFrame);
     expect(JSON.parse(JSON.stringify(pongFrame))).toEqual(pongFrame);
     expect(JSON.parse(JSON.stringify(requestFrame))).toEqual(requestFrame);
