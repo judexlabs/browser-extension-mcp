@@ -16,29 +16,29 @@ import {
   type ReviewNotesRpcResult,
   type ThemePreviewRpcResult,
   type Verdict,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import type { BridgeRpcResult } from './hub.ts';
-import { createJudexMcpServer } from './server.ts';
+import { createInquestMcpServer } from './server.ts';
 
 const EXPECTED_TOOLS = [
-  'judex_capture_viewport',
-  'judex_clear_overlay',
-  'judex_focus_target',
-  'judex_get_design_spec',
-  'judex_get_dossier',
-  'judex_get_page_state',
-  'judex_get_review_notes',
-  'judex_list_tabs',
-  'judex_preview_theme',
-  'judex_probe_element',
-  'judex_resolve_review_notes',
-  'judex_restore_theme',
-  'judex_run_inquest',
-  'judex_set_design_spec',
+  'inquest_capture_viewport',
+  'inquest_clear_overlay',
+  'inquest_focus_target',
+  'inquest_get_design_spec',
+  'inquest_get_dossier',
+  'inquest_get_page_state',
+  'inquest_get_review_notes',
+  'inquest_list_tabs',
+  'inquest_preview_theme',
+  'inquest_probe_element',
+  'inquest_resolve_review_notes',
+  'inquest_restore_theme',
+  'inquest_run',
+  'inquest_set_design_spec',
 ];
 
 const RESOLVED_TAB: McpResolvedTab = {
@@ -357,8 +357,8 @@ async function connectTestClient(
     },
   };
 
-  const server = createJudexMcpServer(transport);
-  const client = new Client({ name: 'judex-test-client', version: '0.1.0' });
+  const server = createInquestMcpServer(transport);
+  const client = new Client({ name: 'inquest-test-client', version: '0.1.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -389,15 +389,15 @@ afterEach(async () => {
   }
 });
 
-describe('Judex MCP tools', () => {
-  it('lists the exact 14 judex_* tools and exposes 06B Meridian Split serverInfo metadata', async () => {
+describe('Inquest MCP tools', () => {
+  it('lists the exact 14 inquest_* tools and exposes 06B Meridian Split serverInfo metadata', async () => {
     const { client } = await connectTestClient(() => ({ ok: true, data: [] }));
 
     const serverInfo = client.getServerVersion();
 
-    expect(serverInfo?.name).toBe('judex');
-    expect(serverInfo?.title).toBe('Judex');
-    expect(serverInfo?.websiteUrl).toBe('https://github.com/judexlabs/browser-extension-mcp');
+    expect(serverInfo?.name).toBe('inquest');
+    expect(serverInfo?.title).toBe('Inquest');
+    expect(serverInfo?.websiteUrl).toBe('https://github.com/judexlabs/inquest-mcp');
     expect(serverInfo?.icons).toHaveLength(1);
 
     const icon = serverInfo?.icons?.[0];
@@ -495,13 +495,13 @@ describe('Judex MCP tools', () => {
       }
     });
 
-    const tabsRes = await invokeTool('judex_list_tabs', {});
+    const tabsRes = await invokeTool('inquest_list_tabs', {});
 
     expect(tabsRes.isError).not.toBe(true);
     expect(getTextBlocks(tabsRes).join('\n')).toContain('http://localhost:5173/dashboard');
     expect(tabsRes.structuredContent).toEqual({ tabs: SAMPLE_TABS });
 
-    const stateBoth = await invokeTool('judex_get_page_state', {
+    const stateBoth = await invokeTool('inquest_get_page_state', {
       tabId: 7,
       includeAiCritique: false,
     });
@@ -511,7 +511,7 @@ describe('Judex MCP tools', () => {
     expect(getTextBlocks(stateBoth)[0]).toContain('1 open');
     expect(stateBoth.structuredContent).toMatchObject({ resolvedTab: RESOLVED_TAB });
 
-    const inquestMd = await invokeTool('judex_run_inquest', {
+    const inquestMd = await invokeTool('inquest_run', {
       tabId: 7,
       ruleGroups: ['hard-defects', 'design-drift', 'slop'],
       showOverlay: false,
@@ -527,7 +527,7 @@ describe('Judex MCP tools', () => {
     expect(getTextBlocks(inquestMd)[0]).toContain('Diff:');
     expect(getTextBlocks(inquestMd)[0]).toContain('src/HeroSection.tsx:18');
 
-    const inquestNoDossier = await invokeTool('judex_run_inquest', {
+    const inquestNoDossier = await invokeTool('inquest_run', {
       tabId: 7,
       includeDossier: false,
       showOverlay: false,
@@ -541,7 +541,7 @@ describe('Judex MCP tools', () => {
     expect(getTextBlocks(inquestNoDossier)[0]).toContain('src/HeroSection.tsx:18');
     expect(getTextBlocks(inquestNoDossier)[0]).not.toContain('#undefined');
 
-    const dossierJson = await invokeTool('judex_get_dossier', { tabId: 7, format: 'json' });
+    const dossierJson = await invokeTool('inquest_get_dossier', { tabId: 7, format: 'json' });
 
     expect(getTextBlocks(dossierJson)).toHaveLength(1);
 
@@ -549,7 +549,7 @@ describe('Judex MCP tools', () => {
       resolvedTab: RESOLVED_TAB,
     });
 
-    const probeRes = await invokeTool('judex_probe_element', {
+    const probeRes = await invokeTool('inquest_probe_element', {
       tabId: 7,
       highlight: true,
       includeSourceHints: true,
@@ -560,7 +560,7 @@ describe('Judex MCP tools', () => {
     expect(getTextBlocks(probeRes)[0]).toContain('#save-btn');
     expect(getTextBlocks(probeRes)[0]).toContain('16px');
 
-    const captureRes = await invokeTool('judex_capture_viewport', { tabId: 7 });
+    const captureRes = await invokeTool('inquest_capture_viewport', { tabId: 7 });
 
     expect(captureRes.content[0]).toEqual({ type: 'image', mimeType: 'image/jpeg', data: 'AAAA' });
 
@@ -569,11 +569,11 @@ describe('Judex MCP tools', () => {
     expect(captureText).toContain('1280×720');
     expect(captureText).not.toContain('AAAA');
 
-    await invokeTool('judex_focus_target', { tabId: 7, findingId: 'f-1' });
+    await invokeTool('inquest_focus_target', { tabId: 7, findingId: 'f-1' });
 
-    await invokeTool('judex_clear_overlay', { tabId: 7 });
+    await invokeTool('inquest_clear_overlay', { tabId: 7 });
 
-    const previewRes = await invokeTool('judex_preview_theme', {
+    const previewRes = await invokeTool('inquest_preview_theme', {
       tabId: 7,
       presetId: 'warm-editorial',
       patch: {
@@ -595,14 +595,14 @@ describe('Judex MCP tools', () => {
       wcagNotes: ['Darkened textMuted for 4.5:1 AA contrast.'],
     });
 
-    await invokeTool('judex_restore_theme', { tabId: 7 });
+    await invokeTool('inquest_restore_theme', { tabId: 7 });
 
-    const getSpecRes = await invokeTool('judex_get_design_spec', { tabId: 7, format: 'both' });
+    const getSpecRes = await invokeTool('inquest_get_design_spec', { tabId: 7, format: 'both' });
 
     expect(getTextBlocks(getSpecRes)[0]).toContain('## Design Spec: Editorial Light');
     expect(getTextBlocks(getSpecRes)[0]).toContain('Ignored unrecognized token line.');
 
-    const setSpecRes = await invokeTool('judex_set_design_spec', {
+    const setSpecRes = await invokeTool('inquest_set_design_spec', {
       tabId: 7,
       rawText: '# DESIGN.md\n- #faf9f6',
       format: 'design-md',
@@ -610,7 +610,7 @@ describe('Judex MCP tools', () => {
 
     expect(getTextBlocks(setSpecRes)[0]).toContain('## Design Spec: Editorial Light');
 
-    const getNotesRes = await invokeTool('judex_get_review_notes', {
+    const getNotesRes = await invokeTool('inquest_get_review_notes', {
       tabId: 7,
       status: 'all',
       format: 'both',
@@ -619,7 +619,7 @@ describe('Judex MCP tools', () => {
     expect(getTextBlocks(getNotesRes)[0]).toContain('## Review Notes (1)');
     expect(getTextBlocks(getNotesRes)[0]).toContain('ToolbarActions.tsx:42:8');
 
-    const resolveNotesRes = await invokeTool('judex_resolve_review_notes', {
+    const resolveNotesRes = await invokeTool('inquest_resolve_review_notes', {
       tabId: 7,
       noteIds: ['note-1'],
       resolutionNote: 'Adjusted padding.',
@@ -647,6 +647,9 @@ describe('Judex MCP tools', () => {
     ]);
 
     expect(calls[1]?.params).toEqual({ tabId: 7, includeAiCritique: false });
+
+    expect(calls[2]?.method).toBe('run_inquest');
+    expect(calls[2]?.method).not.toBe('run');
 
     expect(calls[2]?.params).toEqual({
       tabId: 7,
@@ -697,12 +700,12 @@ describe('Judex MCP tools', () => {
     });
   });
 
-  it('rejects judex_focus_target with neither or both of findingId and selector', async () => {
+  it('rejects inquest_focus_target with neither or both of findingId and selector', async () => {
     const { calls, invokeTool } = await connectTestClient(() => ({ ok: true, data: {} }));
 
-    const neither = await invokeTool('judex_focus_target', { tabId: 7 });
+    const neither = await invokeTool('inquest_focus_target', { tabId: 7 });
 
-    const both = await invokeTool('judex_focus_target', {
+    const both = await invokeTool('inquest_focus_target', {
       tabId: 7,
       findingId: 'f-1',
       selector: '#hero',
@@ -713,23 +716,23 @@ describe('Judex MCP tools', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('enforces mutual exclusivity on judex_set_design_spec modes', async () => {
+  it('enforces mutual exclusivity on inquest_set_design_spec modes', async () => {
     const { calls, invokeTool } = await connectTestClient(() => ({ ok: true, data: {} }));
 
-    const none = await invokeTool('judex_set_design_spec', { tabId: 7 });
+    const none = await invokeTool('inquest_set_design_spec', { tabId: 7 });
 
-    const falseOnly = await invokeTool('judex_set_design_spec', {
+    const falseOnly = await invokeTool('inquest_set_design_spec', {
       tabId: 7,
       lockCurrentPage: false,
     });
 
-    const specAndRaw = await invokeTool('judex_set_design_spec', {
+    const specAndRaw = await invokeTool('inquest_set_design_spec', {
       tabId: 7,
       spec: { name: 'A', source: 'manual-json' },
       rawText: '- #ffffff',
     });
 
-    const lockAndClear = await invokeTool('judex_set_design_spec', {
+    const lockAndClear = await invokeTool('inquest_set_design_spec', {
       tabId: 7,
       lockCurrentPage: true,
       clear: true,
@@ -776,17 +779,23 @@ describe('Judex MCP tools', () => {
       {
         error: { code: 'EXTENSION_NOT_CONNECTED', message: 'Extension offline.' },
         expectedTexts: ['EXTENSION_NOT_CONNECTED', '#mcp', 'auto-pair'],
-        forbiddenTexts: ['~/.judex/mcp-bridge.json', 'Copy'],
+        forbiddenTexts: ['~/.inquest/mcp-bridge.json', '~/.judex/mcp-bridge.json', 'Copy'],
       },
       {
         error: { code: 'AUTH_FAILED', message: 'Token mismatch.' },
         expectedTexts: ['AUTH_FAILED', 'Re-pair', '--reset-pairing'],
-        forbiddenTexts: ['~/.judex/mcp-bridge.json', 'Copy', 'JUDEX_MCP_TOKEN'],
+        forbiddenTexts: [
+          '~/.inquest/mcp-bridge.json',
+          '~/.judex/mcp-bridge.json',
+          'Copy',
+          'INQUEST_MCP_TOKEN',
+          'JUDEX_MCP_TOKEN',
+        ],
       },
       {
         error: { code: 'PAIRING_LOCKED', message: 'Already paired.' },
         expectedTexts: ['PAIRING_LOCKED', '--reset-pairing'],
-        forbiddenTexts: ['~/.judex/mcp-bridge.json'],
+        forbiddenTexts: ['~/.inquest/mcp-bridge.json', '~/.judex/mcp-bridge.json'],
       },
       {
         error: { code: 'EXECUTION_FAILED', message: 'Unknown MCP method: get_design_spec' },
@@ -809,7 +818,7 @@ describe('Judex MCP tools', () => {
     });
 
     for (const item of cases) {
-      const res = await invokeTool('judex_get_page_state', {});
+      const res = await invokeTool('inquest_get_page_state', {});
 
       const text = getTextBlocks(res).join('\n');
 

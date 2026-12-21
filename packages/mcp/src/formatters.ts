@@ -11,7 +11,7 @@ import {
   type PageJudgeState,
   type ThemePreviewRpcResult,
   type Verdict,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import {
   formatSourceHintCompact,
   formatTabHeader,
@@ -20,37 +20,37 @@ import {
 
 const ERROR_HINTS: Record<McpErrorCode, string> = {
   EXTENSION_NOT_CONNECTED:
-    'Ensure Chrome is running with the Judex extension loaded, then turn on MCP Bridge in Judex (Popup, Side Panel, or Options #mcp) to auto-pair.',
+    'Ensure Chrome is running with the Inquest extension loaded, then turn on MCP Bridge in Inquest (Popup, Side Panel, or Options #mcp) to auto-pair.',
   AUTH_FAILED:
-    'Bridge pairing is out of sync. Open Judex Options #mcp and click Re-pair (or run `npx -y @judexlabs/browser-extension-mcp --reset-pairing`).',
+    'Bridge pairing is out of sync. Open Inquest Options #mcp and click Re-pair (or run `npx -y @judexlabs/inquest-mcp --reset-pairing`).',
   PAIRING_LOCKED:
-    'Bridge is already paired with another extension. Unpair the original browser or run `npx -y @judexlabs/browser-extension-mcp --reset-pairing`, then retry pairing.',
+    'Bridge is already paired with another extension. Unpair the original browser or run `npx -y @judexlabs/inquest-mcp --reset-pairing`, then retry pairing.',
   PROTOCOL_MISMATCH:
-    'Protocol version mismatch between @judexlabs/browser-extension-mcp and the Chrome extension. Rebuild and reload both to matching versions.',
+    'Protocol version mismatch between @judexlabs/inquest-mcp and the Chrome extension. Rebuild and reload both to matching versions.',
   ORIGIN_NOT_ALLOWED:
-    'This origin is not authorized. Localhost dev origins are auto-allowed; for other sites, turn on "Allow Agent on this site" in the Judex Popup/Side Panel or add the exact origin in Options #mcp.',
+    'This origin is not authorized. Localhost dev origins are auto-allowed; for other sites, turn on "Allow Agent on this site" in the Inquest Popup/Side Panel or add the exact origin in Options #mcp.',
   RESTRICTED_PAGE:
     'Browser-internal or restricted pages (such as chrome:// or the Chrome Web Store) cannot be inspected. Switch to an http:// or https:// tab.',
   NO_AUTHORIZED_TAB:
-    'No authorized inspectable tab is open. Open a localhost dev page or allow the current site from the Judex Popup/Side Panel/Options #mcp.',
+    'No authorized inspectable tab is open. Open a localhost dev page or allow the current site from the Inquest Popup/Side Panel/Options #mcp.',
   AMBIGUOUS_TARGET_TAB:
     'Multiple authorized tabs are open and the active tab is not authorized. Retry with an explicit tabId from the candidate list below.',
   TAB_NOT_FOUND:
-    'The requested tabId does not exist or was closed. Call judex_list_tabs to inspect currently authorized tabs.',
+    'The requested tabId does not exist or was closed. Call inquest_list_tabs to inspect currently authorized tabs.',
   TAB_NOT_ACTIVE:
-    'Capturing the viewport requires the target tab to be active in its Chrome window (Judex never steals focus). Ask the user to activate that tab or target the currently active tab.',
+    'Capturing the viewport requires the target tab to be active in its Chrome window (Inquest never steals focus). Ask the user to activate that tab or target the currently active tab.',
   ELEMENT_NOT_FOUND:
-    'No visible non-overlay element matched the selector. Verify the selector or run judex_get_dossier / judex_run_inquest first.',
+    'No visible non-overlay element matched the selector. Verify the selector or run inquest_get_dossier / inquest_run first.',
   NO_PINNED_PROBE:
     'No live pinned Probe element is currently attached on this tab (it may be unpinned or detached by HMR). Pass an explicit selector or ask the user to pin an element with Probe.',
-  INJECTION_FAILED: 'Failed to inject the Judex content script. Reload the tab and retry.',
+  INJECTION_FAILED: 'Failed to inject the Inquest content script. Reload the tab and retry.',
   EXECUTION_FAILED: 'Verify the tool arguments and current page state, then retry.',
   TIMEOUT:
     'The extension did not respond before the timeout expired. Confirm Chrome is responsive and the tab is not paused in DevTools.',
 };
 
 const UPGRADE_EXTENSION_HINT =
-  'Your connected Judex Chrome extension appears to be an older version (for example 0.1.0) that does not support this method or rule group. Upgrade and reload the Judex Chrome extension to match @judexlabs/browser-extension-mcp.';
+  'Your connected Inquest Chrome extension appears to be an older version (for example 0.1.0) that does not support this method or rule group. Upgrade and reload the Inquest Chrome extension to match @judexlabs/inquest-mcp.';
 
 function resolveErrorHint(error: McpRpcError) {
   if (/unknown mcp method|invalid rulegroups parameter/i.test(error.message)) {
@@ -62,7 +62,7 @@ function resolveErrorHint(error: McpRpcError) {
 
 export function formatTabsMarkdown(tabs: readonly McpTabSummary[]) {
   if (tabs.length === 0) {
-    return '## Authorized Tabs (0)\n- None. Open a `localhost` dev page or enable "Allow Agent on this site" in the Judex Popup/Side Panel.';
+    return '## Authorized Tabs (0)\n- None. Open a `localhost` dev page or enable "Allow Agent on this site" in the Inquest Popup/Side Panel.';
   }
 
   const lines = [`## Authorized Tabs (${tabs.length})`];

@@ -2,7 +2,7 @@ import type {
   DesignSpecRpcResult,
   McpResolvedTab,
   ReviewNotesRpcResult,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
@@ -20,7 +20,7 @@ import { outputFormatSchema, setDesignSpecSchema, tabIdSchema } from './schemas.
 
 export function registerDesignReviewTools(server: McpServer, transport: RpcInvoker) {
   server.registerTool(
-    'judex_get_design_spec',
+    'inquest_get_design_spec',
     {
       description:
         'Retrieve the bound DesignSpec contract for the target tab origin (or report auto :root baseline mode).',
@@ -40,7 +40,7 @@ export function registerDesignReviewTools(server: McpServer, transport: RpcInvok
   );
 
   server.registerTool(
-    'judex_set_design_spec',
+    'inquest_set_design_spec',
     {
       description:
         'Bind, parse from DESIGN.md/CSS tokens, lock from current page, or clear the DesignSpec contract for the target tab origin (provide exactly one mode).',
@@ -64,7 +64,7 @@ export function registerDesignReviewTools(server: McpServer, transport: RpcInvok
   );
 
   server.registerTool(
-    'judex_get_review_notes',
+    'inquest_get_review_notes',
     {
       description:
         'List pinned Review Notes left on the target tab route filtered by status (open, resolved, or all).',
@@ -85,7 +85,7 @@ export function registerDesignReviewTools(server: McpServer, transport: RpcInvok
   );
 
   server.registerTool(
-    'judex_resolve_review_notes',
+    'inquest_resolve_review_notes',
     {
       description:
         'Mark one or more Review Notes on the target tab route as resolved or reopened with an optional resolution note.',

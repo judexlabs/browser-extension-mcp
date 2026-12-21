@@ -5,7 +5,7 @@ import {
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpRpcMethod,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import WebSocket from 'ws';
 import { parseMcpWireFrame, sendMcpWireFrame } from './auth.ts';
 import { runConfigStoreOp } from './config-guard.ts';
@@ -359,7 +359,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
         return;
       }
 
-      process.stderr.write('[judex-mcp] Bridge failover bind failed; retrying.\n');
+      process.stderr.write('[inquest-mcp] Bridge failover bind failed; retrying.\n');
 
       scheduleFailover(onSettled);
     }

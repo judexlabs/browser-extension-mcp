@@ -3,7 +3,7 @@ import {
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PAIRING_LOCKED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import type WebSocket from 'ws';
 import { type parseMcpWireFrame, sendMcpWireFrame, verifyTokenTimingSafe } from './auth.ts';
 import { runConfigStoreOp } from './config-guard.ts';

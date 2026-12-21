@@ -6,7 +6,7 @@ import {
   type McpResolvedTab,
   type ReviewNotesRpcResult,
   type VerdictDiff,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 
 export function formatTabHeader(resolvedTab: McpResolvedTab) {
   const activeTag = resolvedTab.active ? 'active' : 'background';

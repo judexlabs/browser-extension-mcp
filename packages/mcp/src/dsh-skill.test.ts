@@ -5,10 +5,21 @@ import { describe, expect, it } from 'vite-plus/test';
 import { parseSkillFrontmatter } from './dsh-skill.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
-const SOURCE_SKILL_DIR = path.join(REPO_ROOT, 'plugins', 'judex', 'skills', 'judex');
+const SOURCE_SKILL_DIR = path.join(REPO_ROOT, 'plugins', 'inquest', 'skills', 'inquest');
 const SOURCE_SKILL_MD = path.join(SOURCE_SKILL_DIR, 'SKILL.md');
 const SOURCE_REFS_DIR = path.join(SOURCE_SKILL_DIR, 'references');
 const BUILT_DSH_SKILL_PATH = path.resolve(import.meta.dirname, '..', 'dist', 'dsh-skill.js');
+
+const BUILT_SKILL_MD_PATH = path.resolve(
+  import.meta.dirname,
+  '..',
+  'dist',
+  'skills',
+  'inquest',
+  'SKILL.md',
+);
+
+const BUILT_ICON_PATH = path.resolve(import.meta.dirname, '..', 'dist', 'icon.svg');
 
 const REFERENCE_FILES = [
   'audit-loop.md',
@@ -56,7 +67,7 @@ describe('parseSkillFrontmatter', () => {
   it('parses folded scalar (>-) and strips frontmatter', () => {
     const raw = [
       '---',
-      'name: judex',
+      'name: inquest',
       'description: >-',
       '  First line of',
       '  folded text.',
@@ -74,7 +85,7 @@ describe('parseSkillFrontmatter', () => {
   it('parses literal scalar (|) while preserving line breaks', () => {
     const raw = [
       '---',
-      'name: judex',
+      'name: inquest',
       'description: |',
       '  Line one.',
       '  Line two.',
@@ -91,21 +102,21 @@ describe('parseSkillFrontmatter', () => {
 
   it('parses single-line quoted and unquoted description values', () => {
     expect(
-      parseSkillFrontmatter('---\nname: judex\ndescription: "Quoted \\"value\\""\n---\nBody'),
+      parseSkillFrontmatter('---\nname: inquest\ndescription: "Quoted \\"value\\""\n---\nBody'),
     ).toEqual({
       description: 'Quoted "value"',
       content: 'Body',
     });
 
     expect(
-      parseSkillFrontmatter("---\nname: judex\ndescription: 'Single ''quoted'''\n---\nBody"),
+      parseSkillFrontmatter("---\nname: inquest\ndescription: 'Single ''quoted'''\n---\nBody"),
     ).toEqual({
       description: "Single 'quoted'",
       content: 'Body',
     });
 
     expect(
-      parseSkillFrontmatter('---\nname: judex\ndescription: Plain description\n---\nBody'),
+      parseSkillFrontmatter('---\nname: inquest\ndescription: Plain description\n---\nBody'),
     ).toEqual({
       description: 'Plain description',
       content: 'Body',
@@ -115,7 +126,7 @@ describe('parseSkillFrontmatter', () => {
   it('handles CRLF line endings and ignores extra frontmatter keys', () => {
     const raw = [
       '---',
-      'name: judex',
+      'name: inquest',
       'license: MIT',
       'description: >-',
       '  CRLF folded',
@@ -125,13 +136,13 @@ describe('parseSkillFrontmatter', () => {
       '  - audit',
       '---',
       '',
-      '# Judex',
+      '# Inquest',
       'Body line',
     ].join('\r\n');
 
     expect(parseSkillFrontmatter(raw)).toEqual({
       description: 'CRLF folded description.',
-      content: '# Judex\r\nBody line',
+      content: '# Inquest\r\nBody line',
     });
   });
 
@@ -146,10 +157,10 @@ describe('parseSkillFrontmatter', () => {
 });
 
 describe('built dist/dsh-skill.js Cordis plugin', () => {
-  it('registers the bundled judex skill provider matching the DSH 0.3.0-rc.4 contract', async () => {
+  it('registers the bundled inquest skill provider matching the DSH 0.3.0-rc.4 contract', async () => {
     const mod = (await import(pathToFileURL(BUILT_DSH_SKILL_PATH).href)) as BuiltDshSkillModule;
 
-    expect(mod.name).toBe('judex-skill');
+    expect(mod.name).toBe('inquest-skill');
     expect(mod.inject).toEqual(['skills']);
 
     const registeredFactories: Array<() => BuiltSkillProvider> = [];
@@ -166,7 +177,7 @@ describe('built dist/dsh-skill.js Cordis plugin', () => {
 
     const provider = registeredFactories[0]!();
 
-    expect(provider.name).toBe('judex');
+    expect(provider.name).toBe('inquest');
 
     const candidates = await provider.list();
 
@@ -174,12 +185,19 @@ describe('built dist/dsh-skill.js Cordis plugin', () => {
 
     const candidate = candidates[0]!;
 
-    const sourceRaw = await fs.readFile(SOURCE_SKILL_MD, 'utf8');
+    const [sourceRaw, bundledSkillRaw, iconRaw] = await Promise.all([
+      fs.readFile(SOURCE_SKILL_MD, 'utf8'),
+      fs.readFile(BUILT_SKILL_MD_PATH, 'utf8'),
+      fs.readFile(BUILT_ICON_PATH, 'utf8'),
+    ]);
+
+    expect(bundledSkillRaw).toBe(sourceRaw);
+    expect(iconRaw).toContain('<svg');
 
     const expectedParsed = parseSkillFrontmatter(sourceRaw);
 
-    expect(candidate.name).toBe('judex');
-    expect(candidate.provider).toBe('judex');
+    expect(candidate.name).toBe('inquest');
+    expect(candidate.provider).toBe('inquest');
     expect(candidate.source).toBe('bundled');
     expect(candidate.rank).toBe(600);
     expect(candidate.invocation).toEqual({ modelInvocable: true, userInvocable: true });
@@ -191,10 +209,10 @@ describe('built dist/dsh-skill.js Cordis plugin', () => {
     const doc = await provider.get(candidate);
 
     expect(doc).toEqual({
-      name: 'judex',
+      name: 'inquest',
       description: expectedParsed.description,
       invocation: { modelInvocable: true, userInvocable: true },
-      provider: 'judex',
+      provider: 'inquest',
       source: 'bundled',
       resourceBase: candidate.resourceBase,
       content: expectedParsed.content,

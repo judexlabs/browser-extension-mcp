@@ -8,7 +8,7 @@ import {
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpWireFrame,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import WebSocket, { WebSocketServer } from 'ws';
 import {
@@ -496,7 +496,7 @@ describe('createBridgeTransport', () => {
   });
 
   it('reloads rotated token from file-backed store when relay fails over to hub', async () => {
-    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-mcp-election-'));
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'inquest-mcp-election-'));
 
     tempDirs.push(homeDir);
 

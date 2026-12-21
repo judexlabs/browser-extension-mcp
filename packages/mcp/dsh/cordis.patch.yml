@@ -1,14 +1,14 @@
 - insert:
-    - id: mcp-judex
+    - id: mcp-inquest
       name: '@deepseek-ai/dsh-mcp-client'
       config:
-        serverName: judex
+        serverName: inquest
         transport: stdio
         command: npx
         args:
           - '-y'
-          - '@judexlabs/browser-extension-mcp'
+          - '@judexlabs/inquest-mcp'
         env: {}
 
-    - id: skill-judex
-      name: '@judexlabs/browser-extension-mcp/dsh-skill'
+    - id: skill-inquest
+      name: '@judexlabs/inquest-mcp/dsh-skill'

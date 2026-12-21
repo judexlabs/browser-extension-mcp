@@ -41,8 +41,8 @@ interface DshSkillContext {
 
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 const BUNDLED_SKILL_RANK = 600;
-const SKILL_BODY_URL = new URL('./skills/judex/SKILL.md', import.meta.url);
-const SKILL_RESOURCE_DIR = fileURLToPath(new URL('./skills/judex/', import.meta.url));
+const SKILL_BODY_URL = new URL('./skills/inquest/SKILL.md', import.meta.url);
+const SKILL_RESOURCE_DIR = fileURLToPath(new URL('./skills/inquest/', import.meta.url));
 
 function collectBlockScalarLines(lines: readonly string[], startIndex: number) {
   const block: string[] = [];
@@ -178,13 +178,13 @@ export function parseSkillFrontmatter(raw: string) {
   return { description, content };
 }
 
-export const name = 'judex-skill';
+export const name = 'inquest-skill';
 
 export const inject = ['skills'];
 
 export function apply(ctx: DshSkillContext) {
   const provider: DshSkillProvider = {
-    name: 'judex',
+    name: 'inquest',
     async list() {
       const raw = await readFile(SKILL_BODY_URL, 'utf8');
 
@@ -192,10 +192,10 @@ export function apply(ctx: DshSkillContext) {
 
       return [
         {
-          name: 'judex',
+          name: 'inquest',
           description,
           invocation: { modelInvocable: true, userInvocable: true },
-          provider: 'judex',
+          provider: 'inquest',
           source: 'bundled',
           rank: BUNDLED_SKILL_RANK,
           resourceBase: { kind: 'directory', path: SKILL_RESOURCE_DIR },

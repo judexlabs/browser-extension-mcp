@@ -229,7 +229,7 @@ function createSampleProbe(ruleId: string) {
   } satisfies ElementProbe;
 }
 
-describe('@judexlabs/browser-extension-protocol pure agent formatters', () => {
+describe('@judexlabs/inquest-protocol pure agent formatters', () => {
   it('serializes ThemePatch CSS verbatim without WCAG normalization and guards property names', () => {
     const patch = createLowContrastPatch();
     const css = serializeThemePatchCss(patch, [{ name: '--page-bg', role: 'canvas' }]);

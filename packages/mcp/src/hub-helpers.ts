@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { MCP_WS_CLOSE_AUTH_FAILED, type McpRpcMethod } from '@judexlabs/browser-extension-protocol';
+import { MCP_WS_CLOSE_AUTH_FAILED, type McpRpcMethod } from '@judexlabs/inquest-protocol';
 import WebSocket, { type WebSocketServer } from 'ws';
 import { isAllowedClientOrigin, isAllowedExtensionOrigin, sendMcpWireFrame } from './auth.ts';
 import type { BridgeRpcResult } from './hub.ts';
@@ -16,9 +16,9 @@ interface PendingRequest {
 }
 
 export const HUB_MESSAGES = {
-  pairingReset: 'Bridge pairing was reset on the host. Click Re-pair in Judex Options #mcp.',
+  pairingReset: 'Bridge pairing was reset on the host. Click Re-pair in Inquest Options #mcp.',
   pairingLocked:
-    'Bridge is already paired. Unpair in the paired browser or run npx -y @judexlabs/browser-extension-mcp --reset-pairing.',
+    'Bridge is already paired. Unpair in the paired browser or run npx -y @judexlabs/inquest-mcp --reset-pairing.',
   clientPairingForbidden: 'Pairing commands are only permitted from an extension connection.',
   configUnavailable: 'Bridge config unavailable.',
 } as const;

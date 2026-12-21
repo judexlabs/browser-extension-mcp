@@ -6,7 +6,7 @@ import {
   resetBridgePairing,
 } from './config.ts';
 import { createBridgeTransport, type BridgeTransport } from './election.ts';
-import { createJudexMcpServer } from './server.ts';
+import { createInquestMcpServer } from './server.ts';
 
 function formatSafeErrorReason(error: unknown) {
   if (typeof error === 'object' && error !== null && 'code' in error) {
@@ -28,7 +28,7 @@ function createInitFailedTransport() {
       ok: false,
       error: {
         code: 'EXECUTION_FAILED',
-        message: 'Failed to initialize ~/.judex/mcp-bridge.json.',
+        message: 'Failed to initialize ~/.inquest/mcp-bridge.json.',
       },
     }),
     close: async () => {},
@@ -42,7 +42,7 @@ async function main() {
     const result = resetBridgePairing({ argv, env: process.env });
 
     process.stderr.write(
-      `[judex-mcp] Pairing reset for 127.0.0.1:${result.data.port}. Enable MCP Bridge (or click Re-pair) in the Judex Chrome extension to pair.\n`,
+      `[inquest-mcp] Pairing reset for 127.0.0.1:${result.data.port}. Enable MCP Bridge (or click Re-pair) in the Inquest Chrome extension to pair.\n`,
     );
 
     return;
@@ -56,7 +56,7 @@ async function main() {
     bridgeTransport = createBridgeTransport({ configStore });
   } catch (error: unknown) {
     process.stderr.write(
-      `[judex-mcp] Warning: Failed to initialize ~/.judex/mcp-bridge.json (${formatSafeErrorReason(error)}). Tools will report EXECUTION_FAILED until resolved.\n`,
+      `[inquest-mcp] Warning: Failed to initialize ~/.inquest/mcp-bridge.json (${formatSafeErrorReason(error)}). Tools will report EXECUTION_FAILED until resolved.\n`,
     );
 
     bridgeTransport = createInitFailedTransport();
@@ -64,7 +64,7 @@ async function main() {
 
   await bridgeTransport.start();
 
-  const server = createJudexMcpServer(bridgeTransport);
+  const server = createInquestMcpServer(bridgeTransport);
   const stdioTransport = new StdioServerTransport();
 
   let shuttingDown = false;
@@ -93,7 +93,7 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write(`[judex-mcp] Fatal error: ${formatSafeErrorReason(error)}\n`);
+  process.stderr.write(`[inquest-mcp] Fatal error: ${formatSafeErrorReason(error)}\n`);
 
   process.exitCode = 1;
 });

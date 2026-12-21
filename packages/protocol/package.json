@@ -1,24 +1,24 @@
 {
-  "name": "@judexlabs/browser-extension-protocol",
-  "version": "0.2.0",
-  "description": "Shared TypeScript contracts, rule catalog, MCP bridge wire types, and pure Markdown/CSS agent formatters for Judex.",
+  "name": "@judexlabs/inquest-protocol",
+  "version": "0.1.0",
+  "description": "Shared TypeScript contracts, rule catalog, MCP bridge wire types, and pure Markdown/CSS agent formatters for Inquest.",
   "keywords": [
     "accessibility",
     "css",
-    "judex",
+    "inquest",
     "mcp",
     "protocol",
     "ui-audit",
     "wcag"
   ],
-  "homepage": "https://github.com/judexlabs/browser-extension-mcp",
+  "homepage": "https://github.com/judexlabs/inquest-mcp",
   "bugs": {
-    "url": "https://github.com/judexlabs/browser-extension-mcp/issues"
+    "url": "https://github.com/judexlabs/inquest-mcp/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/judexlabs/browser-extension-mcp.git",
+    "url": "git+https://github.com/judexlabs/inquest-mcp.git",
     "directory": "packages/protocol"
   },
   "files": [

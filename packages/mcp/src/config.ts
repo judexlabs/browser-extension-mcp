@@ -1,4 +1,4 @@
-import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/browser-extension-protocol';
+import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/inquest-protocol';
 import {
   ensureBridgeConfig,
   generateBridgeToken,

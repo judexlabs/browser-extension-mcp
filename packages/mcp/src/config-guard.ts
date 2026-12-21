@@ -19,7 +19,7 @@ export function runConfigStoreOp<T>(operation: string, fn: () => T) {
     return fn();
   } catch (error: unknown) {
     process.stderr.write(
-      `[judex-mcp] Bridge config ${operation} failed (${getSanitizedErrorReason(error)}).\n`,
+      `[inquest-mcp] Bridge config ${operation} failed (${getSanitizedErrorReason(error)}).\n`,
     );
 
     return null;

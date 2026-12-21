@@ -1,28 +1,28 @@
 {
-  "name": "@judexlabs/browser-extension-mcp",
-  "version": "0.2.0",
-  "description": "MCP server and DeepSeek Harness plugin for Judex live Chrome UI auditing, Probe handoff, and WCAG theme preview.",
+  "name": "@judexlabs/inquest-mcp",
+  "version": "0.1.0",
+  "description": "MCP server and DeepSeek Harness plugin for Inquest live Chrome UI auditing, Probe handoff, and WCAG theme preview.",
   "keywords": [
     "accessibility",
     "css",
     "dsh",
-    "judex",
+    "inquest",
     "mcp",
     "ui-audit",
     "wcag"
   ],
-  "homepage": "https://github.com/judexlabs/browser-extension-mcp",
+  "homepage": "https://github.com/judexlabs/inquest-mcp",
   "bugs": {
-    "url": "https://github.com/judexlabs/browser-extension-mcp/issues"
+    "url": "https://github.com/judexlabs/inquest-mcp/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/judexlabs/browser-extension-mcp.git",
+    "url": "git+https://github.com/judexlabs/inquest-mcp.git",
     "directory": "packages/mcp"
   },
   "bin": {
-    "judex-mcp": "./dist/cli.js"
+    "inquest-mcp": "./dist/cli.js"
   },
   "files": [
     "dist",
@@ -50,7 +50,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@judexlabs/browser-extension-protocol": "workspace:*",
+    "@judexlabs/inquest-protocol": "workspace:*",
     "@types/ws": "^8.18.2"
   },
   "icon": "./dist/icon.svg",

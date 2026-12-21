@@ -9,7 +9,7 @@ import {
   type ThemePreviewRpcResult,
   type ThemePreviewState,
   type Verdict,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
@@ -34,9 +34,9 @@ import {
   tabIdSchema,
 } from './tools/schemas.ts';
 
-export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
+export function registerInquestTools(server: McpServer, transport: RpcInvoker) {
   server.registerTool(
-    'judex_list_tabs',
+    'inquest_list_tabs',
     {
       description: 'List authorized inspectable browser tabs (localhost and allowlisted origins).',
       inputSchema: {},
@@ -52,10 +52,10 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_get_page_state',
+    'inquest_get_page_state',
     {
       description:
-        'Read cached Judex state for a tab (probe, verdict summary, dossier readiness, design spec summary, review notes summary, theme preview, optional AI critique).',
+        'Read cached Inquest state for a tab (probe, verdict summary, dossier readiness, design spec summary, review notes summary, theme preview, optional AI critique).',
       inputSchema: {
         tabId: tabIdSchema,
         includeAiCritique: z.boolean().default(true),
@@ -74,10 +74,10 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_run_inquest',
+    'inquest_run',
     {
       description:
-        'Run deterministic Judex visual/layout/contrast/design-drift/slop inquest on a tab and return Verdict (with optional baseline diff and source hints) plus optional PageDossier.',
+        'Run deterministic Inquest visual/layout/contrast/design-drift/slop inquest on a tab and return Verdict (with optional baseline diff and source hints) plus optional PageDossier.',
       inputSchema: {
         tabId: tabIdSchema,
         ruleGroups: z.array(z.enum(ALL_RULE_GROUPS)).optional(),
@@ -130,7 +130,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_get_dossier',
+    'inquest_get_dossier',
     {
       description:
         'Retrieve or extract the structured PageDossier (palette, :root tokens, typography, regions, interaction patterns).',
@@ -159,7 +159,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_probe_element',
+    'inquest_probe_element',
     {
       description:
         'Inspect the live pinned Probe element (when selector is omitted) or a CSS selector, with optional distance measurement, component source hints, and highlight.',
@@ -191,7 +191,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_capture_viewport',
+    'inquest_capture_viewport',
     {
       description:
         'Capture the visible viewport of an active authorized tab as a JPEG image (hiding overlays by default).',
@@ -231,7 +231,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_focus_target',
+    'inquest_focus_target',
     {
       description:
         'Scroll to and highlight a single findingId or CSS selector on the target tab (provide exactly one).',
@@ -261,7 +261,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_clear_overlay',
+    'inquest_clear_overlay',
     {
       description:
         'Clear inquest overlays, selector highlights, active Probe session, and temporary theme preview on a tab (preserves Review Notes unless clearNotes: true).',
@@ -278,7 +278,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
         TOOL_TIMEOUT_MS.fast,
         (data) => ({
           content: [
-            { type: 'text', text: `Cleared Judex overlay on tab \`${data.resolvedTab.tabId}\`.` },
+            { type: 'text', text: `Cleared Inquest overlay on tab \`${data.resolvedTab.tabId}\`.` },
           ],
           structuredContent: data,
         }),
@@ -286,7 +286,7 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_preview_theme',
+    'inquest_preview_theme',
     {
       description:
         'Preview a presetId, partial WCAG-guarded theme patch, or toggle comparingOriginal on a tab and return :root CSS.',
@@ -322,10 +322,10 @@ export function registerJudexTools(server: McpServer, transport: RpcInvoker) {
   );
 
   server.registerTool(
-    'judex_restore_theme',
+    'inquest_restore_theme',
     {
       description:
-        'Remove the active Judex theme preview stylesheet and attributes from the target tab.',
+        'Remove the active Inquest theme preview stylesheet and attributes from the target tab.',
       inputSchema: { tabId: tabIdSchema },
     },
     async ({ tabId }) =>

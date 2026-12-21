@@ -4,11 +4,11 @@ Use this workflow to test palette adjustments, light/dark modes, and WCAG contra
 
 ## 1. Inspect Current Tokens & Palette
 
-- Call `judex_get_dossier` first to read the page's active `:root` CSS custom properties, sampled palette roles, and mode.
+- Call `inquest_get_dossier` first to read the page's active `:root` CSS custom properties, sampled palette roles, and mode.
 
 ## 2. Preview a Preset or Custom Patch
 
-Call `judex_preview_theme` with either:
+Call `inquest_preview_theme` with either:
 
 - **Built-in `presetId`:**
   - `local-fix`
@@ -25,10 +25,10 @@ Call `judex_preview_theme` with either:
 
 ## 3. Check WCAG Guardrails & Compare Original
 
-- Inspect `wcagAdjusted` and `wcagNotes` in the tool response. Judex automatically clamps/adjusts colors that fail WCAG 2.1 contrast thresholds and records what changed.
-- Call `judex_preview_theme({ comparingOriginal: true })` (or `false`) to toggle the live before/after comparison on the tab without losing the active patch.
+- Inspect `wcagAdjusted` and `wcagNotes` in the tool response. Inquest automatically clamps/adjusts colors that fail WCAG 2.1 contrast thresholds and records what changed.
+- Call `inquest_preview_theme({ comparingOriginal: true })` (or `false`) to toggle the live before/after comparison on the tab without losing the active patch.
 
 ## 4. Commit or Restore
 
 - Once the user approves the look, copy/adapt the returned `:root` CSS variables into the project's stylesheet or theme tokens.
-- Call `judex_restore_theme` (or `judex_clear_overlay`) to remove the injected preview stylesheet unless the user wants to keep previewing.
+- Call `inquest_restore_theme` (or `inquest_clear_overlay`) to remove the injected preview stylesheet unless the user wants to keep previewing.

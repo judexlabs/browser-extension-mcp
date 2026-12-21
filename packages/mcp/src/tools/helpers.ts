@@ -1,4 +1,4 @@
-import type { McpRpcMethod } from '@judexlabs/browser-extension-protocol';
+import type { McpRpcMethod } from '@judexlabs/inquest-protocol';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { BridgeTransport } from '../election.ts';
 import { formatRpcError } from '../formatters.ts';

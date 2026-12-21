@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "inquest",
+  "displayName": "Inquest",
+  "version": "0.1.0",
+  "description": "Audit live Chrome pages for layout, overflow, contrast, and interaction defects, inspect pinned Probe elements, and preview WCAG-guarded themes via Inquest MCP.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Run an Inquest audit on my open localhost tab and fix the top defects",
+    "Inspect the element I pinned with Inquest Probe and explain its layout",
+    "Preview a high-contrast theme in place with Inquest before editing CSS"
+  ],
+  "author": {
+    "name": "Judex Labs",
+    "url": "https://github.com/judexlabs/inquest-mcp"
+  },
+  "homepage": "https://github.com/judexlabs/inquest-mcp",
+  "repository": "https://github.com/judexlabs/inquest-mcp",
+  "license": "MIT",
+  "keywords": ["inquest", "ui-audit", "accessibility", "wcag", "css", "mcp"]
+}

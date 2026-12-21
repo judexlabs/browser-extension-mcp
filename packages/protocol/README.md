@@ -1,6 +1,6 @@
-# `@judexlabs/browser-extension-protocol`
+# `@judexlabs/inquest-protocol`
 
-Zero-dependency TypeScript contracts, rule catalog (`W3C` / `WCAG` / `MDN` / `WAI-ARIA` references), MCP bridge wire protocol types, and pure Markdown/CSS agent formatters for Judex.
+Zero-dependency TypeScript contracts, rule catalog (`W3C` / `WCAG` / `MDN` / `WAI-ARIA` references), MCP bridge wire protocol types, and pure Markdown/CSS agent formatters for Inquest.
 
 ## Exports
 

@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { McpErrorCode } from '@judexlabs/browser-extension-protocol';
+import type { McpErrorCode } from '@judexlabs/inquest-protocol';
 import { describe, expect, it } from 'vite-plus/test';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
-const PLUGIN_ROOT = path.join(REPO_ROOT, 'plugins', 'judex');
-const SKILL_DIR = path.join(PLUGIN_ROOT, 'skills', 'judex');
+const PLUGIN_ROOT = path.join(REPO_ROOT, 'plugins', 'inquest');
+const SKILL_DIR = path.join(PLUGIN_ROOT, 'skills', 'inquest');
 const REFERENCES_DIR = path.join(SKILL_DIR, 'references');
 
 const ALL_MCP_ERROR_CODES = Object.keys({
@@ -27,20 +27,20 @@ const ALL_MCP_ERROR_CODES = Object.keys({
 } satisfies Record<McpErrorCode, true>) as McpErrorCode[];
 
 const ALL_TOOL_NAMES = [
-  'judex_list_tabs',
-  'judex_get_page_state',
-  'judex_run_inquest',
-  'judex_get_dossier',
-  'judex_probe_element',
-  'judex_capture_viewport',
-  'judex_focus_target',
-  'judex_clear_overlay',
-  'judex_preview_theme',
-  'judex_restore_theme',
-  'judex_get_design_spec',
-  'judex_set_design_spec',
-  'judex_get_review_notes',
-  'judex_resolve_review_notes',
+  'inquest_list_tabs',
+  'inquest_get_page_state',
+  'inquest_run',
+  'inquest_get_dossier',
+  'inquest_probe_element',
+  'inquest_capture_viewport',
+  'inquest_focus_target',
+  'inquest_clear_overlay',
+  'inquest_preview_theme',
+  'inquest_restore_theme',
+  'inquest_get_design_spec',
+  'inquest_set_design_spec',
+  'inquest_get_review_notes',
+  'inquest_resolve_review_notes',
 ] as const;
 
 const ALL_REFERENCE_PATHS = [
@@ -82,15 +82,15 @@ function parseFrontmatterBlock(content: string) {
   return match?.[1] ?? null;
 }
 
-describe('plugins/judex canonical skill, rule, brand assets, and README', () => {
+describe('plugins/inquest canonical skill, rule, brand assets, and README', () => {
   it('defines SKILL.md with valid frontmatter, <= 120 lines, 5 reference routes, and all 14 tools', () => {
     const skillPath = path.join(SKILL_DIR, 'SKILL.md');
     const raw = fs.readFileSync(skillPath, 'utf8');
     const frontmatter = parseFrontmatterBlock(raw);
 
     expect(frontmatter).not.toBeNull();
-    expect(frontmatter).toMatch(/^name:\s*judex\s*$/m);
-    expect(path.basename(SKILL_DIR)).toBe('judex');
+    expect(frontmatter).toMatch(/^name:\s*inquest\s*$/m);
+    expect(path.basename(SKILL_DIR)).toBe('inquest');
 
     const descMatch = /^description:\s*(.+)$/m.exec(frontmatter ?? '');
 
@@ -185,16 +185,16 @@ describe('plugins/judex canonical skill, rule, brand assets, and README', () => 
     expect(pluginReadme).toContain('./assets/logo.svg');
   });
 
-  it('includes a pre-install README mentioning Chrome extension, Node 22.18, and ~/.judex/mcp-bridge.json', () => {
+  it('includes a pre-install README mentioning Chrome extension, Node 22.18, and ~/.inquest/mcp-bridge.json', () => {
     const readme = fs.readFileSync(path.join(PLUGIN_ROOT, 'README.md'), 'utf8');
 
     expect(readme).toMatch(/Chrome/i);
-    expect(readme).toMatch(/Judex/i);
+    expect(readme).toMatch(/Inquest/i);
     expect(readme).toContain('22.18');
-    expect(readme).toContain('~/.judex/mcp-bridge.json');
+    expect(readme).toContain('~/.inquest/mcp-bridge.json');
   });
 
-  it('never leaks placeholders, raw pairing tokens, or unsafe config.json edit instructions under plugins/judex', () => {
+  it('never leaks placeholders, raw pairing tokens, or unsafe config.json edit instructions under plugins/inquest', () => {
     const files = collectFilesRecursively(PLUGIN_ROOT).filter(
       (filePath) => !filePath.endsWith('.png'),
     );
@@ -204,7 +204,9 @@ describe('plugins/judex canonical skill, rule, brand assets, and README', () => 
     for (const filePath of files) {
       const content = fs.readFileSync(filePath, 'utf8');
 
+      expect(content).not.toContain('<path-to-inquest>');
       expect(content).not.toContain('<path-to-judex>');
+      expect(content).not.toMatch(/INQUEST_MCP_TOKEN\s*[:=]\s*["']?[a-zA-Z0-9_-]{16,}/);
       expect(content).not.toMatch(/JUDEX_MCP_TOKEN\s*[:=]\s*["']?[a-zA-Z0-9_-]{16,}/);
       expect(content).not.toMatch(/"token"\s*:\s*"[a-f0-9]{16,}"/i);
 
@@ -223,11 +225,11 @@ describe('plugins/judex canonical skill, rule, brand assets, and README', () => 
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 const MANIFEST_JSON_PATHS = [
-  'plugins/judex/.antigravity-plugin/plugin.json',
-  'plugins/judex/mcp_config.json',
-  'plugins/judex/.claude-plugin/plugin.json',
-  'plugins/judex/.codex-plugin/plugin.json',
-  'plugins/judex/.mcp.json',
+  'plugins/inquest/.antigravity-plugin/plugin.json',
+  'plugins/inquest/mcp_config.json',
+  'plugins/inquest/.claude-plugin/plugin.json',
+  'plugins/inquest/.codex-plugin/plugin.json',
+  'plugins/inquest/.mcp.json',
   '.claude-plugin/marketplace.json',
   '.agents/plugins/marketplace.json',
 ] as const;
@@ -258,45 +260,55 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
       const fullPath = path.join(REPO_ROOT, relPath);
       const raw = fs.readFileSync(fullPath, 'utf8');
 
+      expect(raw).not.toContain('<path-to-inquest>');
       expect(raw).not.toContain('<path-to-judex>');
+      expect(raw).not.toMatch(/INQUEST_MCP_TOKEN/i);
       expect(raw).not.toMatch(/JUDEX_MCP_TOKEN/i);
       expect(raw).not.toMatch(/"token"\s*:\s*"[a-f0-9]{16,}"/i);
       expect(() => JSON.parse(raw)).not.toThrow();
     }
 
     const mcpPkg = readJson('packages/mcp/package.json');
-    const agyManifest = readJson('plugins/judex/.antigravity-plugin/plugin.json');
-    const claudeManifest = readJson('plugins/judex/.claude-plugin/plugin.json');
-    const codexManifest = readJson('plugins/judex/.codex-plugin/plugin.json');
+    const agyManifest = readJson('plugins/inquest/.antigravity-plugin/plugin.json');
+    const claudeManifest = readJson('plugins/inquest/.claude-plugin/plugin.json');
+    const codexManifest = readJson('plugins/inquest/.codex-plugin/plugin.json');
     const claudeMarketplace = readJson('.claude-plugin/marketplace.json');
     const codexMarketplace = readJson('.agents/plugins/marketplace.json');
 
+    expect(mcpPkg.version).toBe('0.1.0');
     expect(mcpPkg.version).toMatch(SEMVER_PATTERN);
 
     for (const manifest of [agyManifest, claudeManifest, codexManifest]) {
-      expect(manifest.name).toBe('judex');
+      expect(manifest.name).toBe('inquest');
+      expect(manifest.version).toBe('0.1.0');
       expect(manifest.version).toBe(mcpPkg.version);
+      expect(manifest.homepage).toBe('https://github.com/judexlabs/inquest-mcp');
+      expect(manifest.repository).toBe('https://github.com/judexlabs/inquest-mcp');
       expect(manifest.license).toBe('MIT');
     }
 
-    expect(claudeMarketplace.name).toBe('judex');
-    expect(codexMarketplace.name).toBe('judex');
+    expect(claudeMarketplace.name).toBe('inquest');
+    expect(codexMarketplace.name).toBe('inquest');
 
     const claudePlugins = claudeMarketplace.plugins as Array<Record<string, unknown>>;
 
     expect(claudePlugins).toHaveLength(1);
-    expect(claudePlugins[0]?.name).toBe('judex');
+    expect(claudePlugins[0]?.name).toBe('inquest');
+    expect(claudePlugins[0]?.version).toBe('0.1.0');
     expect(claudePlugins[0]?.version).toBe(mcpPkg.version);
+    expect(claudePlugins[0]?.source).toBe('./plugins/inquest');
+    expect(claudePlugins[0]?.homepage).toBe('https://github.com/judexlabs/inquest-mcp');
 
     const codexPlugins = codexMarketplace.plugins as Array<Record<string, unknown>>;
 
     expect(codexPlugins).toHaveLength(1);
-    expect(codexPlugins[0]?.name).toBe('judex');
+    expect(codexPlugins[0]?.name).toBe('inquest');
+    expect((codexPlugins[0]?.source as Record<string, unknown>)?.path).toBe('./plugins/inquest');
   });
 
   it('defines exactly 3 non-empty starter prompts in Antigravity and Codex manifests', () => {
-    const agyManifest = readJson('plugins/judex/.antigravity-plugin/plugin.json');
-    const codexManifest = readJson('plugins/judex/.codex-plugin/plugin.json');
+    const agyManifest = readJson('plugins/inquest/.antigravity-plugin/plugin.json');
+    const codexManifest = readJson('plugins/inquest/.codex-plugin/plugin.json');
     const codexInterface = codexManifest.interface as Record<string, unknown>;
 
     assertNonEmptyStringArrayOfLength(agyManifest.suggestedPrompts, 3);
@@ -305,8 +317,8 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
   });
 
   it('resolves every relative logo, skills, mcpServers, source, and path reference to an existing file or directory', () => {
-    const agyManifest = readJson('plugins/judex/.antigravity-plugin/plugin.json');
-    const codexManifest = readJson('plugins/judex/.codex-plugin/plugin.json');
+    const agyManifest = readJson('plugins/inquest/.antigravity-plugin/plugin.json');
+    const codexManifest = readJson('plugins/inquest/.codex-plugin/plugin.json');
     const codexInterface = codexManifest.interface as Record<string, unknown>;
     const claudeMarketplace = readJson('.claude-plugin/marketplace.json');
     const codexMarketplace = readJson('.agents/plugins/marketplace.json');
@@ -343,18 +355,18 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     expect(fs.statSync(resolvedCodexSource).isDirectory()).toBe(true);
   });
 
-  it('configures npx -y @judexlabs/browser-extension-mcp without an env secret block in mcp_config.json and .mcp.json', () => {
-    for (const relPath of ['plugins/judex/mcp_config.json', 'plugins/judex/.mcp.json']) {
+  it('configures npx -y @judexlabs/inquest-mcp without an env secret block in mcp_config.json and .mcp.json', () => {
+    for (const relPath of ['plugins/inquest/mcp_config.json', 'plugins/inquest/.mcp.json']) {
       const config = readJson(relPath);
       const mcpServers = config.mcpServers as Record<string, Record<string, unknown>>;
-      const judexServer = mcpServers?.judex;
+      const inquestServer = mcpServers?.inquest;
 
-      expect(judexServer).toEqual({
+      expect(inquestServer).toEqual({
         command: 'npx',
-        args: ['-y', '@judexlabs/browser-extension-mcp'],
+        args: ['-y', '@judexlabs/inquest-mcp'],
       });
 
-      expect(judexServer?.env).toBeUndefined();
+      expect(inquestServer?.env).toBeUndefined();
     }
   });
 
@@ -400,7 +412,7 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
   });
 });
 
-describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and README', () => {
+describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () => {
   it('configures publishable package metadata with zero workspace runtime deps or DSH pins', () => {
     const pkg = readJson('packages/mcp/package.json');
     const deps = pkg.dependencies as Record<string, string>;
@@ -411,18 +423,19 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
     const dsh = pkg.dsh as { bundle?: { patch?: string } };
     const exportsMap = pkg.exports as Record<string, string>;
 
-    expect(pkg.name).toBe('@judexlabs/browser-extension-mcp');
+    expect(pkg.name).toBe('@judexlabs/inquest-mcp');
     expect(pkg.private).toBeUndefined();
     expect(pkg.publishConfig).toEqual({ access: 'public' });
     expect(pkg.license).toBe('MIT');
+    expect(pkg.version).toBe('0.1.0');
     expect(pkg.version).toMatch(SEMVER_PATTERN);
     expect(pkg.icon).toBe('./dist/icon.svg');
-    expect(pkg.bin).toEqual({ 'judex-mcp': './dist/cli.js' });
-    expect(Object.keys(pkg.bin as Record<string, string>)).toEqual(['judex-mcp']);
+    expect(pkg.bin).toEqual({ 'inquest-mcp': './dist/cli.js' });
+    expect(Object.keys(pkg.bin as Record<string, string>)).toEqual(['inquest-mcp']);
     expect(Object.keys(deps).sort()).toEqual(['@modelcontextprotocol/sdk', 'ws', 'zod']);
     expect(Object.values(deps).some((version) => version.startsWith('workspace:'))).toBe(false);
     expect(devDeps['@judexlabs/core']).toBeUndefined();
-    expect(devDeps['@judexlabs/browser-extension-protocol']).toBe('workspace:*');
+    expect(devDeps['@judexlabs/inquest-protocol']).toBe('workspace:*');
     expect(engines.dsh).toBeUndefined();
     expect(Object.keys(peerDeps).some((name) => name.startsWith('@deepseek-ai/'))).toBe(false);
     expect(Object.keys(deps).some((name) => name.startsWith('@deepseek-ai/'))).toBe(false);
@@ -435,22 +448,22 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
     expect(scripts.postinstall).toBeUndefined();
   });
 
-  it('declares mcp-judex and skill-judex entries in packages/mcp/dsh/cordis.patch.yml', () => {
+  it('declares mcp-inquest and skill-inquest entries in packages/mcp/dsh/cordis.patch.yml', () => {
     const patch = fs.readFileSync(
       path.join(REPO_ROOT, 'packages', 'mcp', 'dsh', 'cordis.patch.yml'),
       'utf8',
     );
 
     const expectedSnippets = [
-      'id: mcp-judex',
+      'id: mcp-inquest',
       "name: '@deepseek-ai/dsh-mcp-client'",
-      'serverName: judex',
+      'serverName: inquest',
       'transport: stdio',
       'command: npx',
       "'-y'",
-      "'@judexlabs/browser-extension-mcp'",
-      'id: skill-judex',
-      "name: '@judexlabs/browser-extension-mcp/dsh-skill'",
+      "'@judexlabs/inquest-mcp'",
+      'id: skill-inquest',
+      "name: '@judexlabs/inquest-mcp/dsh-skill'",
     ];
 
     for (const snippet of expectedSnippets) {
@@ -458,11 +471,11 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
     }
   });
 
-  it('documents @judexlabs/browser-extension-mcp, all 4 harnesses, and INSTALL.md in packages/mcp/README.md', () => {
+  it('documents @judexlabs/inquest-mcp, all 4 harnesses, and INSTALL.md in packages/mcp/README.md', () => {
     const readme = fs.readFileSync(path.join(REPO_ROOT, 'packages', 'mcp', 'README.md'), 'utf8');
 
     for (const term of [
-      '@judexlabs/browser-extension-mcp',
+      '@judexlabs/inquest-mcp',
       'Antigravity',
       'Claude Code',
       'Codex',
@@ -473,7 +486,7 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
     }
   });
 
-  it('prevents @judexlabs/core leakage, validates @judexlabs/browser-extension-protocol metadata, and eliminates stale repo URLs', () => {
+  it('prevents core leakage, validates @judexlabs/inquest-protocol metadata, and eliminates stale repo URLs', () => {
     const mcpPkgRaw = fs.readFileSync(
       path.join(REPO_ROOT, 'packages', 'mcp', 'package.json'),
       'utf8',
@@ -491,10 +504,11 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
     const protocolDeps = (protocolPkg.dependencies ?? {}) as Record<string, string>;
     const protocolScripts = (protocolPkg.scripts ?? {}) as Record<string, string>;
 
-    expect(protocolPkg.name).toBe('@judexlabs/browser-extension-protocol');
+    expect(protocolPkg.name).toBe('@judexlabs/inquest-protocol');
     expect(protocolPkg.private).toBeUndefined();
     expect(protocolPkg.publishConfig).toEqual({ access: 'public' });
     expect(protocolPkg.license).toBe('MIT');
+    expect(protocolPkg.version).toBe('0.1.0');
     expect(protocolPkg.version).toMatch(SEMVER_PATTERN);
     expect(protocolPkg.files).toEqual(['dist', 'CHANGELOG.md', 'LICENSE', 'README.md']);
     expect(Object.keys(protocolDeps)).toEqual([]);
@@ -537,7 +551,7 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
       'README.md',
       'packages/mcp/README.md',
       'packages/protocol/README.md',
-      'plugins/judex/README.md',
+      'plugins/inquest/README.md',
       'packages/mcp/src/server.ts',
     ];
 
@@ -547,6 +561,8 @@ describe('@judexlabs/browser-extension-mcp package metadata, DSH patch, and READ
       expect(content).not.toContain('litingyes/judex');
       expect(content).not.toContain('browser-extension-mcp/blob/main/');
       expect(content).not.toContain('browser-extension-mcp/tree/main/');
+      expect(content).not.toContain('inquest-mcp/blob/main/');
+      expect(content).not.toContain('inquest-mcp/tree/main/');
     }
   });
 });

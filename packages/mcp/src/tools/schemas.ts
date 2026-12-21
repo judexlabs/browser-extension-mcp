@@ -1,7 +1,4 @@
-import {
-  DESIGN_SPEC_SCHEMA_VERSION,
-  FORBIDDEN_PATTERN_IDS,
-} from '@judexlabs/browser-extension-protocol';
+import { DESIGN_SPEC_SCHEMA_VERSION, FORBIDDEN_PATTERN_IDS } from '@judexlabs/inquest-protocol';
 import { z } from 'zod';
 
 export const tabIdSchema = z.number().int().positive().optional();

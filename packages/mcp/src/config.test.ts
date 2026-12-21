@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/browser-extension-protocol';
+import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/inquest-protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import * as configFileModule from './config-file.ts';
 import * as configModule from './config.ts';
@@ -34,7 +34,7 @@ const unitTempDirs: string[] = [];
 const subprocessTempDirs: string[] = [];
 
 function createTempHome(targetList: string[]) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'judex-mcp-config-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inquest-mcp-config-test-'));
 
   targetList.push(dir);
 
@@ -42,7 +42,7 @@ function createTempHome(targetList: string[]) {
 }
 
 function getConfigPath(homeDir: string) {
-  return path.join(homeDir, '.judex', 'mcp-bridge.json');
+  return path.join(homeDir, '.inquest', 'mcp-bridge.json');
 }
 
 function readDiskConfig(homeDir: string) {
@@ -136,16 +136,22 @@ describe('config lifecycle', () => {
     const result = configFileModule.ensureBridgeConfig({
       homeDir,
       argv: ['--token', 'ignored-flag-token'],
-      env: { JUDEX_MCP_TOKEN: 'ignored-env-token' },
+      env: {
+        INQUEST_MCP_TOKEN: 'ignored-inquest-env-token',
+        JUDEX_MCP_TOKEN: 'ignored-env-token',
+      },
     });
 
     const configDir = path.dirname(result.configPath);
     const disk = readDiskConfig(homeDir);
 
     expect(result.configPath).toBe(getConfigPath(homeDir));
+    expect(result.configPath.endsWith(path.join('.inquest', 'mcp-bridge.json'))).toBe(true);
+    expect(fs.existsSync(path.join(homeDir, '.judex'))).toBe(false);
     expect(result.data.port).toBe(DEFAULT_MCP_BRIDGE_PORT);
     expect(result.data.token).toMatch(TOKEN_PATTERN);
     expect(result.data.token).not.toBe('ignored-flag-token');
+    expect(result.data.token).not.toBe('ignored-inquest-env-token');
     expect(result.data.token).not.toBe('ignored-env-token');
     expect(result.data.pairedExtensionOrigin).toBeNull();
     expect(disk).toEqual(result.data);
@@ -153,18 +159,23 @@ describe('config lifecycle', () => {
     expect(process.platform === 'win32' || getFileMode(result.configPath) === 0o600).toBe(true);
   });
 
-  it('resolves port precedence as JUDEX_MCP_PORT > --port > filePort > 17395', () => {
+  it('resolves port precedence as INQUEST_MCP_PORT > --port > filePort > 17395 and ignores JUDEX_MCP_PORT', () => {
     expect(
-      configFileModule.resolveBridgePort(['--port', '18002'], { JUDEX_MCP_PORT: '18003' }, 18001),
+      configFileModule.resolveBridgePort(['--port', '18002'], { INQUEST_MCP_PORT: '18003' }, 18001),
     ).toBe(18003);
 
+    expect(configFileModule.resolveBridgePort([], { JUDEX_MCP_PORT: '18009' }, 18001)).toBe(18001);
     expect(configFileModule.resolveBridgePort(['--port', '18002'], {}, 18001)).toBe(18002);
     expect(configFileModule.resolveBridgePort(['--port=18004'], {}, 18001)).toBe(18004);
     expect(configFileModule.resolveBridgePort([], {}, 18001)).toBe(18001);
     expect(configFileModule.resolveBridgePort([], {}, undefined)).toBe(DEFAULT_MCP_BRIDGE_PORT);
 
     expect(
-      configFileModule.resolveBridgePort(['--port', 'not-a-port'], { JUDEX_MCP_PORT: '70000' }, 0),
+      configFileModule.resolveBridgePort(
+        ['--port', 'not-a-port'],
+        { INQUEST_MCP_PORT: '70000' },
+        0,
+      ),
     ).toBe(DEFAULT_MCP_BRIDGE_PORT);
   });
 
@@ -256,7 +267,7 @@ describe('config lifecycle', () => {
     const envStore = configModule.createFileBridgeConfigStore({
       homeDir,
       argv: [],
-      env: { JUDEX_MCP_PORT: '18003' },
+      env: { INQUEST_MCP_PORT: '18003' },
     });
 
     const envLocked = envStore.lockPairing('chrome-extension://legacyenv');
@@ -301,7 +312,7 @@ describe('config lifecycle', () => {
     const resetWithEnv = configModule.resetBridgePairing({
       homeDir,
       argv: ['--port', '18006'],
-      env: { JUDEX_MCP_PORT: '18007' },
+      env: { INQUEST_MCP_PORT: '18007' },
     });
 
     expect(resetWithEnv.data.port).toBe(18007);
@@ -426,7 +437,7 @@ describe('config subprocess lifecycle', () => {
     const disk = readDiskConfig(corruptHome);
 
     expect(corruptResult.exitCode).toBe(0);
-    expect(corruptResult.stderr).toContain('~/.judex/mcp-bridge.json');
+    expect(corruptResult.stderr).toContain('~/.inquest/mcp-bridge.json');
     expect(corruptResult.stderr).not.toContain(corruptHome);
     expect(corruptResult.stderr).not.toContain(parsed.data.token);
     expect(parsed.data.port).toBe(DEFAULT_MCP_BRIDGE_PORT);
@@ -444,7 +455,7 @@ describe('config subprocess lifecycle', () => {
     const disk = readDiskConfig(emptyTokenHome);
 
     expect(emptyTokenResult.exitCode).toBe(0);
-    expect(emptyTokenResult.stderr).toContain('~/.judex/mcp-bridge.json');
+    expect(emptyTokenResult.stderr).toContain('~/.inquest/mcp-bridge.json');
     expect(emptyTokenResult.stderr).not.toContain(emptyTokenHome);
     expect(emptyTokenResult.stderr).not.toContain(parsed.data.token);
     expect(parsed.data.port).toBe(18000);
@@ -462,7 +473,7 @@ describe('config subprocess lifecycle', () => {
     const disk = readDiskConfig(badOriginHome);
 
     expect(badOriginResult.exitCode).toBe(0);
-    expect(badOriginResult.stderr).toContain('~/.judex/mcp-bridge.json');
+    expect(badOriginResult.stderr).toContain('~/.inquest/mcp-bridge.json');
     expect(badOriginResult.stderr).not.toContain(badOriginHome);
     expect(badOriginResult.stderr).not.toContain(OLD_BAD_ORIGIN_TOKEN);
     expect(badOriginResult.stderr).not.toContain(parsed.data.token);

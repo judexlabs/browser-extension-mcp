@@ -5,7 +5,7 @@ import {
   MCP_WS_CLOSE_AUTH_FAILED,
   type McpRpcError,
   type McpRpcMethod,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import WebSocket, { WebSocketServer } from 'ws';
 import { parseMcpWireFrame, sendMcpWireFrame, verifyTokenTimingSafe } from './auth.ts';
 import { runConfigStoreOp } from './config-guard.ts';

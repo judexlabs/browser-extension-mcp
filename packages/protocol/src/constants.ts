@@ -1,6 +1,6 @@
-export const JUDEX_OVERLAY_ATTR = 'data-judex-overlay';
+export const INQUEST_OVERLAY_ATTR = 'data-inquest-overlay';
 
-export const JUDEX_THEME_PREVIEW_ATTR = 'data-judex-theme-preview';
+export const INQUEST_THEME_PREVIEW_ATTR = 'data-inquest-theme-preview';
 
 export const VERDICT_SCHEMA_VERSION = 1 as const;
 

@@ -8,7 +8,7 @@ import {
   MCP_WS_CLOSE_PAIRING_LOCKED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpWireFrame,
-} from '@judexlabs/browser-extension-protocol';
+} from '@judexlabs/inquest-protocol';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import WebSocket from 'ws';
 import {
@@ -678,9 +678,10 @@ describe('createBridgeHub', () => {
     const diffMessage =
       diffOriginAttempt.reply.type === 'pair_error' ? diffOriginAttempt.reply.message : '';
 
-    expect(diffMessage).toContain('npx -y @judexlabs/browser-extension-mcp --reset-pairing');
+    expect(diffMessage).toContain('npx -y @judexlabs/inquest-mcp --reset-pairing');
 
     expect(diffMessage).not.toContain('judex-mcp --reset-pairing');
+    expect(diffMessage).not.toContain('run inquest-mcp --reset-pairing');
 
     expect(Buffer.byteLength(diffMessage, 'utf8')).toBeLessThanOrEqual(123);
 
@@ -696,9 +697,10 @@ describe('createBridgeHub', () => {
     const sameMessage =
       sameOriginAttempt.reply.type === 'pair_error' ? sameOriginAttempt.reply.message : '';
 
-    expect(sameMessage).toContain('npx -y @judexlabs/browser-extension-mcp --reset-pairing');
+    expect(sameMessage).toContain('npx -y @judexlabs/inquest-mcp --reset-pairing');
 
     expect(sameMessage).not.toContain('judex-mcp --reset-pairing');
+    expect(sameMessage).not.toContain('run inquest-mcp --reset-pairing');
 
     expect(Buffer.byteLength(sameMessage, 'utf8')).toBeLessThanOrEqual(123);
 
@@ -816,7 +818,7 @@ describe('createBridgeHub', () => {
   });
 
   it('actively revokes a connected extension on heartbeat when backing config file is deleted', async () => {
-    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-mcp-revoke-'));
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'inquest-mcp-revoke-'));
 
     tempDirs.push(homeDir);
 

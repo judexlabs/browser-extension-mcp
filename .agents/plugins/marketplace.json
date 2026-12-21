@@ -1,14 +1,14 @@
 {
-  "name": "judex",
+  "name": "inquest",
   "interface": {
-    "displayName": "Judex"
+    "displayName": "Inquest"
   },
   "plugins": [
     {
-      "name": "judex",
+      "name": "inquest",
       "source": {
         "source": "local",
-        "path": "./plugins/judex"
+        "path": "./plugins/inquest"
       },
       "policy": {
         "installation": "AVAILABLE"

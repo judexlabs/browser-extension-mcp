@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/browser-extension-protocol';
+import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/inquest-protocol';
 import type { BridgeConfigFileData } from './config.ts';
 
 interface BridgeConfigOptions {
@@ -75,7 +75,7 @@ function parseFlagValue(argv: readonly string[], flag: string) {
 }
 
 function resolveConfigPath(homeDir?: string) {
-  return path.join(homeDir ?? os.homedir(), '.judex', 'mcp-bridge.json');
+  return path.join(homeDir ?? os.homedir(), '.inquest', 'mcp-bridge.json');
 }
 
 function getErrnoCode(error: unknown) {
@@ -116,7 +116,7 @@ function removeTempFile(tmpPath: string) {
     fs.unlinkSync(tmpPath);
   } catch (error: unknown) {
     if (getErrnoCode(error) !== 'ENOENT') {
-      process.stderr.write('[judex-mcp] Warning: Failed to clean up temporary bridge config.\n');
+      process.stderr.write('[inquest-mcp] Warning: Failed to clean up temporary bridge config.\n');
     }
   }
 }
@@ -237,7 +237,7 @@ function readConfigStateWithRetry(configPath: string) {
 
 function warnCorruptConfig() {
   process.stderr.write(
-    '[judex-mcp] Warning: Existing MCP bridge config at ~/.judex/mcp-bridge.json was invalid; regenerated pairing credentials.\n',
+    '[inquest-mcp] Warning: Existing MCP bridge config at ~/.inquest/mcp-bridge.json was invalid; regenerated pairing credentials.\n',
   );
 }
 
@@ -255,7 +255,7 @@ export function resolveBridgePort(
   filePort?: unknown,
 ) {
   return (
-    parsePort(env.JUDEX_MCP_PORT) ??
+    parsePort(env.INQUEST_MCP_PORT) ??
     parsePort(parseFlagValue(argv, '--port')) ??
     parsePort(filePort) ??
     DEFAULT_MCP_BRIDGE_PORT
@@ -336,5 +336,5 @@ export function ensureBridgeConfig(options: BridgeConfigOptions = {}) {
     }
   }
 
-  throw new Error('Failed to initialize MCP bridge config at ~/.judex/mcp-bridge.json.');
+  throw new Error('Failed to initialize MCP bridge config at ~/.inquest/mcp-bridge.json.');
 }

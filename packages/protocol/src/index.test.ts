@@ -8,8 +8,8 @@ import {
   DESIGN_SPEC_SCHEMA_VERSION,
   DOSSIER_SCHEMA_VERSION,
   FORBIDDEN_PATTERN_IDS,
-  JUDEX_OVERLAY_ATTR,
-  JUDEX_THEME_PREVIEW_ATTR,
+  INQUEST_OVERLAY_ATTR,
+  INQUEST_THEME_PREVIEW_ATTR,
   KNOWN_RULE_IDS,
   MCP_BRIDGE_PROTOCOL_VERSION,
   MCP_CAPABILITIES,
@@ -102,9 +102,9 @@ import type {
   VerdictDiffEntry,
 } from './index.ts';
 
-describe('@judexlabs/browser-extension-protocol', () => {
+describe('@judexlabs/inquest-protocol', () => {
   it('exposes stable overlay attribute and schema version constants', () => {
-    expect(JUDEX_OVERLAY_ATTR).toBe('data-judex-overlay');
+    expect(INQUEST_OVERLAY_ATTR).toBe('data-inquest-overlay');
     expect(VERDICT_SCHEMA_VERSION).toBe(1);
   });
 
@@ -662,7 +662,7 @@ describe('@judexlabs/browser-extension-protocol', () => {
   });
 
   it('exposes theme preview constants, palette roles, idle state, and round-trips ThemePatch and ThemePreviewState', () => {
-    expect(JUDEX_THEME_PREVIEW_ATTR).toBe('data-judex-theme-preview');
+    expect(INQUEST_THEME_PREVIEW_ATTR).toBe('data-inquest-theme-preview');
     expect(THEME_PATCH_SCHEMA_VERSION).toBe(1);
 
     expect(ALL_PALETTE_ROLES).toEqual([
@@ -1232,7 +1232,7 @@ describe('@judexlabs/browser-extension-protocol', () => {
 
     const spec: DesignSpec = {
       schemaVersion: DESIGN_SPEC_SCHEMA_VERSION,
-      name: 'Judex Docs',
+      name: 'Inquest Docs',
       source: 'design-md',
       path: 'DESIGN.md',
       colors: {
@@ -1261,7 +1261,7 @@ describe('@judexlabs/browser-extension-protocol', () => {
 
     const specSummary: DesignSpecSummary = {
       origin: 'http://localhost:4321',
-      name: 'Judex Docs',
+      name: 'Inquest Docs',
       source: 'design-md',
       path: 'DESIGN.md',
       tokenCount: 6,
@@ -1284,7 +1284,7 @@ describe('@judexlabs/browser-extension-protocol', () => {
     };
 
     expect(specEntry.origin).toBe('http://localhost:4321');
-    expect(specRpcResult.spec?.name).toBe('Judex Docs');
+    expect(specRpcResult.spec?.name).toBe('Inquest Docs');
 
     const emptyNotesSummary: ReviewNotesSummary = createEmptyReviewNotesSummary();
 
@@ -1488,7 +1488,7 @@ describe('@judexlabs/browser-extension-protocol', () => {
     const dossierMd = formatDossierForAgent(dossier, verdict);
 
     expect(emptySpecMd).toContain('Design Spec');
-    expect(specMd).toContain('Judex Docs');
+    expect(specMd).toContain('Inquest Docs');
     expect(specMd).toContain('DESIGN.md');
     expect(specMd).toContain('#faf9f6');
     expect(specMd).toContain('gradient-text');

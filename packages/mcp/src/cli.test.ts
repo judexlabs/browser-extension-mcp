@@ -157,7 +157,7 @@ async function runCliSession(options: { env: NodeJS.ProcessEnv; sendToolCall?: b
     params: {
       protocolVersion: '2025-03-26',
       capabilities: {},
-      clientInfo: { name: 'judex-cli-test', version: '0.1.0' },
+      clientInfo: { name: 'inquest-cli-test', version: '0.1.0' },
     },
   });
 
@@ -176,7 +176,7 @@ async function runCliSession(options: { env: NodeJS.ProcessEnv; sendToolCall?: b
       jsonrpc: '2.0',
       id: 3,
       method: 'tools/call',
-      params: { name: 'judex_list_tabs', arguments: {} },
+      params: { name: 'inquest_list_tabs', arguments: {} },
     });
 
     toolCallResponse = await waitForJsonId(3);
@@ -254,15 +254,15 @@ async function runResetPairingCli(env: NodeJS.ProcessEnv) {
 }
 
 beforeAll(async () => {
-  cleanHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-clean-'));
+  cleanHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'inquest-cli-clean-'));
 
-  resetHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-reset-'));
+  resetHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'inquest-cli-reset-'));
 
-  unwritableHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-unwritable-'));
+  unwritableHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'inquest-cli-unwritable-'));
 
   tempDirs.push(cleanHomeDir, resetHomeDir, unwritableHomeDir);
 
-  await fs.writeFile(path.join(unwritableHomeDir, '.judex'), 'blocking file', 'utf8');
+  await fs.writeFile(path.join(unwritableHomeDir, '.inquest'), 'blocking file', 'utf8');
 
   let unwritablePort: number;
 
@@ -272,7 +272,7 @@ beforeAll(async () => {
     getFreePort(),
   ]);
 
-  const resetConfigDir = path.join(resetHomeDir, '.judex');
+  const resetConfigDir = path.join(resetHomeDir, '.inquest');
 
   await fs.mkdir(resetConfigDir, { recursive: true, mode: 0o700 });
 
@@ -291,7 +291,7 @@ beforeAll(async () => {
       env: {
         ...process.env,
         HOME: cleanHomeDir,
-        JUDEX_MCP_PORT: String(cleanHomePort),
+        INQUEST_MCP_PORT: String(cleanHomePort),
       },
       sendToolCall: true,
     }),
@@ -303,7 +303,7 @@ beforeAll(async () => {
       env: {
         ...process.env,
         HOME: unwritableHomeDir,
-        JUDEX_MCP_PORT: String(unwritablePort),
+        INQUEST_MCP_PORT: String(unwritablePort),
       },
       sendToolCall: true,
     }),
@@ -320,7 +320,7 @@ afterAll(async () => {
   }
 });
 
-describe('judex-mcp CLI bundle', () => {
+describe('inquest-mcp CLI bundle', () => {
   it('outputs an executable ESM bundle starting with #!/usr/bin/env node', async () => {
     const stat = await fs.stat(CLI_PATH);
 
@@ -338,7 +338,7 @@ describe('judex-mcp CLI bundle', () => {
       expect(() => JSON.parse(line)).not.toThrow();
     }
 
-    const configPath = path.join(cleanHomeDir, '.judex', 'mcp-bridge.json');
+    const configPath = path.join(cleanHomeDir, '.inquest', 'mcp-bridge.json');
 
     const [configStat, dirStat, configRaw] = await Promise.all([
       fs.stat(configPath),
@@ -366,20 +366,20 @@ describe('judex-mcp CLI bundle', () => {
     const listResult = cleanSession.listResponse.result as { tools: Array<{ name: string }> };
 
     expect(listResult.tools.map((tool) => tool.name).sort()).toEqual([
-      'judex_capture_viewport',
-      'judex_clear_overlay',
-      'judex_focus_target',
-      'judex_get_design_spec',
-      'judex_get_dossier',
-      'judex_get_page_state',
-      'judex_get_review_notes',
-      'judex_list_tabs',
-      'judex_preview_theme',
-      'judex_probe_element',
-      'judex_resolve_review_notes',
-      'judex_restore_theme',
-      'judex_run_inquest',
-      'judex_set_design_spec',
+      'inquest_capture_viewport',
+      'inquest_clear_overlay',
+      'inquest_focus_target',
+      'inquest_get_design_spec',
+      'inquest_get_dossier',
+      'inquest_get_page_state',
+      'inquest_get_review_notes',
+      'inquest_list_tabs',
+      'inquest_preview_theme',
+      'inquest_probe_element',
+      'inquest_resolve_review_notes',
+      'inquest_restore_theme',
+      'inquest_run',
+      'inquest_set_design_spec',
     ]);
 
     const callResult = cleanSession.toolCallResponse?.result as {
@@ -401,9 +401,10 @@ describe('judex-mcp CLI bundle', () => {
       };
     };
 
-    expect(initResult.serverInfo?.name).toBe('judex');
+    expect(initResult.serverInfo?.name).toBe('inquest');
+    expect(initResult.serverInfo?.version).toBe('0.1.0');
     expect(initResult.serverInfo?.version).toBe(mcpPackageJson.version);
-    expect(initResult.serverInfo?.title).toBe('Judex');
+    expect(initResult.serverInfo?.title).toBe('Inquest');
 
     const serverIcon = initResult.serverInfo?.icons?.[0];
 
@@ -429,8 +430,9 @@ describe('judex-mcp CLI bundle', () => {
 
     expect(instructions.trim().length).toBeGreaterThan(0);
     expect(Buffer.byteLength(instructions, 'utf8')).toBeLessThanOrEqual(500);
-    expect(instructions).toContain('judex_run_inquest');
+    expect(instructions).toContain('inquest_run');
     expect(instructions).toContain('showOverlay');
+    expect(instructions).not.toContain('.judex/');
   });
 
   it('rotates token, clears pairedExtensionOrigin, prints non-secret guidance to stderr, and exits 0 on --reset-pairing', async () => {
@@ -438,12 +440,12 @@ describe('judex-mcp CLI bundle', () => {
     expect(resetResult.stdoutText).toBe('');
 
     expect(resetResult.stderrText).toContain(
-      `[judex-mcp] Pairing reset for 127.0.0.1:${resetHomePort}.`,
+      `[inquest-mcp] Pairing reset for 127.0.0.1:${resetHomePort}.`,
     );
 
     expect(resetResult.stderrText).toContain('Re-pair');
 
-    const configPath = path.join(resetHomeDir, '.judex', 'mcp-bridge.json');
+    const configPath = path.join(resetHomeDir, '.inquest', 'mcp-bridge.json');
 
     const [configStat, updatedRaw] = await Promise.all([
       fs.stat(configPath),
@@ -467,7 +469,7 @@ describe('judex-mcp CLI bundle', () => {
     expect(resetResult.stderrText).not.toContain(updated.token);
   });
 
-  it('keeps stdout JSON-RPC clean, logs a diagnostic to stderr, and returns EXECUTION_FAILED when HOME/.judex is unwritable', () => {
+  it('keeps stdout JSON-RPC clean, logs a diagnostic to stderr, and returns EXECUTION_FAILED when HOME/.inquest is unwritable', () => {
     expect(unwritableHomeSession.exitCode).toBe(0);
     expect(unwritableHomeSession.stdoutLines.length).toBeGreaterThanOrEqual(3);
 
@@ -475,7 +477,7 @@ describe('judex-mcp CLI bundle', () => {
       expect(() => JSON.parse(line)).not.toThrow();
     }
 
-    expect(unwritableHomeSession.stderrText).toContain('~/.judex/mcp-bridge.json');
+    expect(unwritableHomeSession.stderrText).toContain('~/.inquest/mcp-bridge.json');
     expect(unwritableHomeSession.stderrText).toMatch(/\([A-Za-z0-9_ ]+\)/);
     expect(unwritableHomeSession.stderrText).not.toContain(unwritableHomeDir);
 

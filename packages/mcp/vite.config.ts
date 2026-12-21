@@ -4,9 +4,9 @@ import { defineConfig } from 'vite-plus';
 
 const PACKAGE_ROOT = import.meta.dirname;
 const REPO_ROOT = path.resolve(PACKAGE_ROOT, '..', '..');
-const SKILL_SOURCE_DIR = path.join(REPO_ROOT, 'plugins', 'judex', 'skills', 'judex');
-const SKILL_DEST_DIR = path.join(PACKAGE_ROOT, 'dist', 'skills', 'judex');
-const LOGO_SOURCE_PATH = path.join(REPO_ROOT, 'plugins', 'judex', 'assets', 'logo.svg');
+const SKILL_SOURCE_DIR = path.join(REPO_ROOT, 'plugins', 'inquest', 'skills', 'inquest');
+const SKILL_DEST_DIR = path.join(PACKAGE_ROOT, 'dist', 'skills', 'inquest');
+const LOGO_SOURCE_PATH = path.join(REPO_ROOT, 'plugins', 'inquest', 'assets', 'logo.svg');
 const LOGO_DEST_PATH = path.join(PACKAGE_ROOT, 'dist', 'icon.svg');
 
 function assertSourceExists(targetPath: string, expectedType: 'directory' | 'file') {
@@ -51,7 +51,7 @@ export default defineConfig({
     clean: true,
     fixedExtension: false,
     deps: {
-      alwaysBundle: ['@judexlabs/browser-extension-protocol'],
+      alwaysBundle: ['@judexlabs/inquest-protocol'],
     },
     hooks: {
       'build:done'() {
