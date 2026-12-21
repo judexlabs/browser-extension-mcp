@@ -15,9 +15,11 @@ import {
 
 const ERROR_HINTS: Record<McpErrorCode, string> = {
   EXTENSION_NOT_CONNECTED:
-    'Ensure Chrome is running with the Judex extension loaded, open Options #mcp, enable MCP Bridge, and wait until it connects.',
+    'Ensure Chrome is running with the Judex extension loaded, then turn on MCP Bridge in Judex (Popup, Side Panel, or Options #mcp) to auto-pair.',
   AUTH_FAILED:
-    'Token mismatch or missing token. Copy the updated ~/.judex/mcp-bridge.json config from Judex Options #mcp (or set JUDEX_MCP_TOKEN) and restart the MCP client.',
+    'Bridge pairing is out of sync. Open Judex Options #mcp and click Re-pair (or run `npx -y @judexlabs/browser-extension-mcp --reset-pairing`).',
+  PAIRING_LOCKED:
+    'Bridge is already paired with another extension. Unpair the original browser or run `npx -y @judexlabs/browser-extension-mcp --reset-pairing`, then retry pairing.',
   PROTOCOL_MISMATCH:
     'Protocol version mismatch between @judexlabs/browser-extension-mcp and the Chrome extension. Rebuild and reload both to matching versions.',
   ORIGIN_NOT_ALLOWED:

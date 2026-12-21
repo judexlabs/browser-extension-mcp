@@ -50,10 +50,12 @@ Fetch https://raw.githubusercontent.com/judexlabs/browser-extension-mcp/release/
 
 ## Pairing
 
-Open the Judex Chrome extension **Options** page (`#mcp`), enable the MCP bridge, save the generated `{ "port": ..., "token": "..." }` JSON to `~/.judex/mcp-bridge.json`, and run:
+On first boot, `@judexlabs/browser-extension-mcp` automatically creates `~/.judex/mcp-bridge.json` with `0600` permissions. Open the Judex Chrome extension **Popup**, **Side Panel**, or **Options `#mcp`** and toggle **MCP Bridge** on for one-click auto-pairing — no file copying or agent restart required.
+
+Pairing uses a strict first-pair lock. To switch browsers or Chrome profiles (or recover after reinstalling the extension), click **Unpair** in the paired browser or run:
 
 ```bash
-chmod 600 ~/.judex/mcp-bridge.json
+npx -y @judexlabs/browser-extension-mcp --reset-pairing
 ```
 
 `localhost`, `127.0.0.1`, and `[::1]` origins are authorized automatically. Never print, log, or commit the pairing token.

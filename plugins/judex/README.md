@@ -8,7 +8,7 @@ Connect your coding agent to live Chrome tabs via the Judex MCP bridge (`@judexl
 
 - **Google Chrome** with the **Judex** extension installed
 - **Node.js `>=22.18.0`** (for `npx -y @judexlabs/browser-extension-mcp`)
-- Local bridge pairing configured in **`~/.judex/mcp-bridge.json`** (via Judex Extension Options `#mcp`, recommended permissions `chmod 600 ~/.judex/mcp-bridge.json`)
+- Local bridge pairing auto-managed in **`~/.judex/mcp-bridge.json`** (`0600` permissions, created automatically by `@judexlabs/browser-extension-mcp` on first boot; toggle **MCP Bridge** on in the Judex Popup, Side Panel, or Options `#mcp` to pair)
 
 ## Capabilities
 

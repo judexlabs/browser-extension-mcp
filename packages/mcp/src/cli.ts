@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { resolveMcpBridgeConfig } from './config.ts';
+import {
+  createFileBridgeConfigStore,
+  parseResetPairingFlag,
+  resetBridgePairing,
+} from './config.ts';
 import { createBridgeTransport, type BridgeTransport } from './election.ts';
 import { createJudexMcpServer } from './server.ts';
 
-function createUnconfiguredTransport() {
+function createInitFailedTransport() {
   return {
     start: async () => {},
     getRole: () => 'stopped',
     invoke: async () => ({
       ok: false,
       error: {
-        code: 'AUTH_FAILED',
-        message: 'MCP bridge token is not configured.',
+        code: 'EXECUTION_FAILED',
+        message: 'Failed to initialize ~/.judex/mcp-bridge.json.',
       },
     }),
     close: async () => {},
@@ -20,24 +24,35 @@ function createUnconfiguredTransport() {
 }
 
 async function main() {
-  const config = resolveMcpBridgeConfig(process.argv.slice(2), process.env);
+  const argv = process.argv.slice(2);
+
+  if (parseResetPairingFlag(argv)) {
+    const result = resetBridgePairing({ argv, env: process.env });
+
+    process.stderr.write(
+      `[judex-mcp] Pairing reset for 127.0.0.1:${result.data.port}. Enable MCP Bridge (or click Re-pair) in the Judex Chrome extension to pair.\n`,
+    );
+
+    return;
+  }
 
   let bridgeTransport: BridgeTransport;
 
-  if (config.token.length === 0) {
+  try {
+    const configStore = createFileBridgeConfigStore({ argv, env: process.env });
+
+    bridgeTransport = createBridgeTransport({ configStore });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+
     process.stderr.write(
-      `[judex-mcp] Warning: No MCP bridge token found in JUDEX_MCP_TOKEN, --token, or ${config.configPath}. Tools will report AUTH_FAILED until configured.\n`,
+      `[judex-mcp] Warning: Failed to initialize ~/.judex/mcp-bridge.json (${message}). Tools will report EXECUTION_FAILED until resolved.\n`,
     );
 
-    bridgeTransport = createUnconfiguredTransport();
-  } else {
-    bridgeTransport = createBridgeTransport({
-      port: config.port,
-      token: config.token,
-    });
-
-    await bridgeTransport.start();
+    bridgeTransport = createInitFailedTransport();
   }
+
+  await bridgeTransport.start();
 
   const server = createJudexMcpServer(bridgeTransport);
   const stdioTransport = new StdioServerTransport();

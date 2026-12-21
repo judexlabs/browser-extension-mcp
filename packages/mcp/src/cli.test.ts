@@ -8,7 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import mcpPackageJson from '../package.json' with { type: 'json' };
 
 const CLI_PATH = path.resolve(import.meta.dirname, '..', 'dist', 'cli.js');
-const FAKE_TOKEN = 'test-fake-token-never-print-this-987654';
+const OLD_FAKE_TOKEN = 'test-old-token-never-print-987654';
+const PAIRED_ORIGIN = 'chrome-extension://abcdefghijklmnop';
 
 interface CliSessionResult {
   initResponse: Record<string, unknown>;
@@ -19,9 +20,20 @@ interface CliSessionResult {
   exitCode: number | null;
 }
 
+interface ResetCommandResult {
+  stdoutText: string;
+  stderrText: string;
+  exitCode: number | null;
+}
+
 const tempDirs: string[] = [];
-let fakeTokenSession: CliSessionResult;
-let emptyTokenSession: CliSessionResult;
+let cleanHomeDir: string;
+let cleanHomePort: number;
+let resetHomeDir: string;
+let resetHomePort: number;
+let cleanSession: CliSessionResult;
+let resetResult: ResetCommandResult;
+let unwritableHomeSession: CliSessionResult;
 
 async function getFreePort() {
   return await new Promise<number>((resolve, reject) => {
@@ -197,30 +209,100 @@ async function runCliSession(options: { env: NodeJS.ProcessEnv; sendToolCall?: b
   } satisfies CliSessionResult;
 }
 
+async function runResetPairingCli(env: NodeJS.ProcessEnv) {
+  return await new Promise<ResetCommandResult>((resolve, reject) => {
+    const child = spawn(process.execPath, [CLI_PATH, '--reset-pairing'], {
+      cwd: os.tmpdir(),
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    let stdoutText = '';
+    let stderrText = '';
+
+    child.stdout.setEncoding('utf8');
+
+    child.stdout.on('data', (chunk: string) => {
+      stdoutText += chunk;
+    });
+
+    child.stderr.setEncoding('utf8');
+
+    child.stderr.on('data', (chunk: string) => {
+      stderrText += chunk;
+    });
+
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+
+      reject(new Error(`--reset-pairing CLI timed out. stderr=${stderrText}`));
+    }, 10_000);
+
+    child.once('error', (error) => {
+      clearTimeout(timer);
+
+      reject(error);
+    });
+
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+
+      resolve({ stdoutText, stderrText, exitCode: code });
+    });
+  });
+}
+
 beforeAll(async () => {
-  const fakeHome = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-fake-'));
+  cleanHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-clean-'));
 
-  const emptyHome = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-empty-'));
+  resetHomeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-reset-'));
 
-  tempDirs.push(fakeHome, emptyHome);
+  const unwritableHome = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-cli-unwritable-'));
 
-  const [fakePort, emptyPort] = await Promise.all([getFreePort(), getFreePort()]);
+  tempDirs.push(cleanHomeDir, resetHomeDir, unwritableHome);
 
-  [fakeTokenSession, emptyTokenSession] = await Promise.all([
+  await fs.writeFile(path.join(unwritableHome, '.judex'), 'blocking file', 'utf8');
+
+  let unwritablePort: number;
+
+  [cleanHomePort, resetHomePort, unwritablePort] = await Promise.all([
+    getFreePort(),
+    getFreePort(),
+    getFreePort(),
+  ]);
+
+  const resetConfigDir = path.join(resetHomeDir, '.judex');
+
+  await fs.mkdir(resetConfigDir, { recursive: true, mode: 0o700 });
+
+  await fs.writeFile(
+    path.join(resetConfigDir, 'mcp-bridge.json'),
+    JSON.stringify({
+      port: resetHomePort,
+      token: OLD_FAKE_TOKEN,
+      pairedExtensionOrigin: PAIRED_ORIGIN,
+    }),
+    { encoding: 'utf8', mode: 0o600 },
+  );
+
+  [cleanSession, resetResult, unwritableHomeSession] = await Promise.all([
     runCliSession({
       env: {
         ...process.env,
-        HOME: fakeHome,
-        JUDEX_MCP_PORT: String(fakePort),
-        JUDEX_MCP_TOKEN: FAKE_TOKEN,
+        HOME: cleanHomeDir,
+        JUDEX_MCP_PORT: String(cleanHomePort),
       },
+      sendToolCall: true,
+    }),
+    runResetPairingCli({
+      ...process.env,
+      HOME: resetHomeDir,
     }),
     runCliSession({
       env: {
         ...process.env,
-        HOME: emptyHome,
-        JUDEX_MCP_PORT: String(emptyPort),
-        JUDEX_MCP_TOKEN: '',
+        HOME: unwritableHome,
+        JUDEX_MCP_PORT: String(unwritablePort),
       },
       sendToolCall: true,
     }),
@@ -247,15 +329,40 @@ describe('judex-mcp CLI bundle', () => {
     expect((stat.mode & 0o111) !== 0).toBe(true);
   });
 
-  it('serves initialize and tools/list over stdio with valid JSON-RPC only (fake token)', () => {
-    expect(fakeTokenSession.exitCode).toBe(0);
-    expect(fakeTokenSession.stdoutLines.length).toBeGreaterThanOrEqual(2);
+  it('auto-creates 0600 bridge config on clean HOME, serves 10 tools, never prints token, and returns EXTENSION_NOT_CONNECTED', async () => {
+    expect(cleanSession.exitCode).toBe(0);
+    expect(cleanSession.stdoutLines.length).toBeGreaterThanOrEqual(3);
 
-    for (const line of fakeTokenSession.stdoutLines) {
+    for (const line of cleanSession.stdoutLines) {
       expect(() => JSON.parse(line)).not.toThrow();
     }
 
-    const listResult = fakeTokenSession.listResponse.result as { tools: Array<{ name: string }> };
+    const configPath = path.join(cleanHomeDir, '.judex', 'mcp-bridge.json');
+
+    const [configStat, dirStat, configRaw] = await Promise.all([
+      fs.stat(configPath),
+      fs.stat(path.dirname(configPath)),
+      fs.readFile(configPath, 'utf8'),
+    ]);
+
+    expect(process.platform === 'win32' || (dirStat.mode & 0o777) === 0o700).toBe(true);
+    expect(process.platform === 'win32' || (configStat.mode & 0o777) === 0o600).toBe(true);
+
+    const configData = JSON.parse(configRaw) as {
+      port: number;
+      token: string;
+      pairedExtensionOrigin: string | null;
+    };
+
+    expect(configData.port).toBe(cleanHomePort);
+    expect(typeof configData.token).toBe('string');
+    expect(configData.token.length).toBeGreaterThan(0);
+    expect(configData.pairedExtensionOrigin).toBeNull();
+
+    expect(cleanSession.stdoutLines.join('\n')).not.toContain(configData.token);
+    expect(cleanSession.stderrText).not.toContain(configData.token);
+
+    const listResult = cleanSession.listResponse.result as { tools: Array<{ name: string }> };
 
     expect(listResult.tools.map((tool) => tool.name).sort()).toEqual([
       'judex_capture_viewport',
@@ -270,10 +377,16 @@ describe('judex-mcp CLI bundle', () => {
       'judex_run_inquest',
     ]);
 
-    expect(fakeTokenSession.stdoutLines.join('\n')).not.toContain(FAKE_TOKEN);
-    expect(fakeTokenSession.stderrText).not.toContain(FAKE_TOKEN);
+    const callResult = cleanSession.toolCallResponse?.result as {
+      isError?: boolean;
+      content: Array<{ text?: string }>;
+    };
 
-    const initResult = fakeTokenSession.initResponse.result as {
+    expect(callResult.isError).toBe(true);
+    expect(callResult.content[0]?.text).toContain('EXTENSION_NOT_CONNECTED');
+    expect(callResult.content[0]?.text).not.toContain('AUTH_FAILED');
+
+    const initResult = cleanSession.initResponse.result as {
       instructions?: unknown;
       serverInfo?: {
         name?: string;
@@ -315,19 +428,56 @@ describe('judex-mcp CLI bundle', () => {
     expect(instructions).toContain('showOverlay');
   });
 
-  it('starts cleanly with empty token, returns AUTH_FAILED on tool call, and exits on stdin EOF', () => {
-    expect(emptyTokenSession.exitCode).toBe(0);
+  it('rotates token, clears pairedExtensionOrigin, prints non-secret guidance to stderr, and exits 0 on --reset-pairing', async () => {
+    expect(resetResult.exitCode).toBe(0);
+    expect(resetResult.stdoutText).toBe('');
 
-    for (const line of emptyTokenSession.stdoutLines) {
+    expect(resetResult.stderrText).toContain(
+      `[judex-mcp] Pairing reset for 127.0.0.1:${resetHomePort}.`,
+    );
+
+    expect(resetResult.stderrText).toContain('Re-pair');
+
+    const configPath = path.join(resetHomeDir, '.judex', 'mcp-bridge.json');
+
+    const [configStat, updatedRaw] = await Promise.all([
+      fs.stat(configPath),
+      fs.readFile(configPath, 'utf8'),
+    ]);
+
+    expect(process.platform === 'win32' || (configStat.mode & 0o777) === 0o600).toBe(true);
+
+    const updated = JSON.parse(updatedRaw) as {
+      port: number;
+      token: string;
+      pairedExtensionOrigin: string | null;
+    };
+
+    expect(updated.port).toBe(resetHomePort);
+    expect(updated.pairedExtensionOrigin).toBeNull();
+    expect(updated.token.length).toBeGreaterThan(0);
+    expect(updated.token).not.toBe(OLD_FAKE_TOKEN);
+
+    expect(resetResult.stderrText).not.toContain(OLD_FAKE_TOKEN);
+    expect(resetResult.stderrText).not.toContain(updated.token);
+  });
+
+  it('keeps stdout JSON-RPC clean, logs a diagnostic to stderr, and returns EXECUTION_FAILED when HOME/.judex is unwritable', () => {
+    expect(unwritableHomeSession.exitCode).toBe(0);
+    expect(unwritableHomeSession.stdoutLines.length).toBeGreaterThanOrEqual(3);
+
+    for (const line of unwritableHomeSession.stdoutLines) {
       expect(() => JSON.parse(line)).not.toThrow();
     }
 
-    const callResult = emptyTokenSession.toolCallResponse?.result as {
+    expect(unwritableHomeSession.stderrText).toContain('~/.judex/mcp-bridge.json');
+
+    const callResult = unwritableHomeSession.toolCallResponse?.result as {
       isError?: boolean;
       content: Array<{ text?: string }>;
     };
 
     expect(callResult.isError).toBe(true);
-    expect(callResult.content[0]?.text).toContain('AUTH_FAILED');
+    expect(callResult.content[0]?.text).toContain('EXECUTION_FAILED');
   });
 });

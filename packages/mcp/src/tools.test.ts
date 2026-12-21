@@ -518,7 +518,11 @@ describe('Judex MCP tools', () => {
   });
 
   it('maps RPC errors to actionable isError results without leaking secrets', async () => {
-    const cases: Array<{ error: McpRpcError; expectedTexts: string[] }> = [
+    const cases: Array<{
+      error: McpRpcError;
+      expectedTexts: string[];
+      forbiddenTexts?: string[];
+    }> = [
       {
         error: {
           code: 'AMBIGUOUS_TARGET_TAB',
@@ -541,7 +545,18 @@ describe('Judex MCP tools', () => {
       },
       {
         error: { code: 'EXTENSION_NOT_CONNECTED', message: 'Extension offline.' },
-        expectedTexts: ['EXTENSION_NOT_CONNECTED', '#mcp'],
+        expectedTexts: ['EXTENSION_NOT_CONNECTED', '#mcp', 'auto-pair'],
+        forbiddenTexts: ['~/.judex/mcp-bridge.json', 'Copy'],
+      },
+      {
+        error: { code: 'AUTH_FAILED', message: 'Token mismatch.' },
+        expectedTexts: ['AUTH_FAILED', 'Re-pair', '--reset-pairing'],
+        forbiddenTexts: ['~/.judex/mcp-bridge.json', 'Copy', 'JUDEX_MCP_TOKEN'],
+      },
+      {
+        error: { code: 'PAIRING_LOCKED', message: 'Already paired.' },
+        expectedTexts: ['PAIRING_LOCKED', '--reset-pairing'],
+        forbiddenTexts: ['~/.judex/mcp-bridge.json'],
       },
     ];
 
@@ -564,6 +579,10 @@ describe('Judex MCP tools', () => {
 
       for (const expected of item.expectedTexts) {
         expect(text).toContain(expected);
+      }
+
+      for (const forbidden of item.forbiddenTexts ?? []) {
+        expect(text).not.toContain(forbidden);
       }
     }
   });

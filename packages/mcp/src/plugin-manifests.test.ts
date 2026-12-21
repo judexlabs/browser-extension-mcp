@@ -11,6 +11,7 @@ const REFERENCES_DIR = path.join(SKILL_DIR, 'references');
 const ALL_MCP_ERROR_CODES = Object.keys({
   EXTENSION_NOT_CONNECTED: true,
   AUTH_FAILED: true,
+  PAIRING_LOCKED: true,
   PROTOCOL_MISMATCH: true,
   ORIGIN_NOT_ALLOWED: true,
   RESTRICTED_PAGE: true,
@@ -105,10 +106,10 @@ describe('plugins/judex canonical skill, rule, brand assets, and README', () => 
     }
   });
 
-  it('covers all 14 McpErrorCode values in references/setup-troubleshooting.md', () => {
+  it('covers all 15 McpErrorCode values in references/setup-troubleshooting.md', () => {
     const doc = fs.readFileSync(path.join(REFERENCES_DIR, 'setup-troubleshooting.md'), 'utf8');
 
-    expect(ALL_MCP_ERROR_CODES).toHaveLength(14);
+    expect(ALL_MCP_ERROR_CODES).toHaveLength(15);
 
     for (const code of ALL_MCP_ERROR_CODES) {
       expect(doc).toContain(code);
@@ -365,7 +366,8 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
       'dsh plugin --profile web add @judexlabs/browser-extension-mcp',
       'npx -y skills add https://github.com/judexlabs/browser-extension-mcp/tree/release/plugins/judex --skill judex',
       '--full-depth',
-      'chmod 600 ~/.judex/mcp-bridge.json',
+      '--reset-pairing',
+      '~/.judex/mcp-bridge.json',
       'judex_list_tabs',
       'browser-extension-mcp/packages/mcp/dist/cli.js',
       'dsh plugin --profile web add link:/absolute/path/to/browser-extension-mcp/packages/mcp',
@@ -375,6 +377,11 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     for (const snippet of requiredSnippets) {
       expect(installDoc).toContain(snippet);
     }
+
+    expect(installDoc).not.toContain('chmod 600 ~/.judex/mcp-bridge.json');
+    expect(installDoc).not.toMatch(/save the generated/i);
+    expect(installDoc).toMatch(/one-click|auto-pair/i);
+    expect(installDoc).toMatch(/automatically creat|auto-?creat/i);
 
     const unsafeGeminiLines = installDoc
       .split(/\r?\n/)

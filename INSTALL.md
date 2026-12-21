@@ -73,17 +73,19 @@ dsh plugin --profile web add @judexlabs/browser-extension-mcp
 
 ---
 
-## 2. Zero-Secret Bridge Pairing
+## 2. Zero-Copy One-Click Bridge Pairing
 
-`@judexlabs/browser-extension-mcp` reads pairing credentials directly from `~/.judex/mcp-bridge.json` at runtime, so no secrets belong in plugin or MCP client configuration.
+`@judexlabs/browser-extension-mcp` automatically creates `~/.judex/mcp-bridge.json` (with `0600` file permissions inside a `0700` `~/.judex/` directory) on first boot, so no file copying, manual `chmod`, or secrets in plugin/MCP client configs are needed.
 
-1. Open the **Judex** Chrome extension **Options** page (`#mcp` section) and enable the MCP bridge.
-2. Save the generated `{ "port": ..., "token": "..." }` JSON to `~/.judex/mcp-bridge.json`.
-3. Lock down permissions on the pairing file:
+1. Start or restart your agent harness so `@judexlabs/browser-extension-mcp` initializes `~/.judex/mcp-bridge.json` (starting the extension first also works — it auto-pairs as soon as the MCP server starts).
+2. Open the **Judex** Chrome extension **Popup**, **Side Panel**, or **Options `#mcp`** and toggle **MCP Bridge** on to complete one-click auto-pairing.
+3. Pairing uses a **strict first-pair lock**: once paired, subsequent `pair` attempts from other extensions or Chrome profiles are rejected with `PAIRING_LOCKED`. To switch browsers/profiles or recover after reinstalling the extension, click **Unpair** in the paired browser or run:
 
    ```bash
-   chmod 600 ~/.judex/mcp-bridge.json
+   npx -y @judexlabs/browser-extension-mcp --reset-pairing
    ```
+
+   Running MCP hubs detect the reset automatically without restarting your agent.
 
 4. `localhost`, `127.0.0.1`, and `[::1]` origins are authorized automatically. For non-local URLs, enable **Allow Agent on this site** in the Judex Popup or Side Panel.
 
@@ -92,7 +94,7 @@ dsh plugin --profile web add @judexlabs/browser-extension-mcp
 ## 3. Safety Rules
 
 - **Do NOT directly edit `~/.gemini/config/config.json`** or other protected harness-managed configuration files when native plugin/CLI installers exist.
-- **Never print, log, echo, commit, or expose the pairing token** from `~/.judex/mcp-bridge.json` (and never embed `JUDEX_MCP_TOKEN` or raw tokens in `.mcp.json`, `mcp_config.json`, or repository files).
+- **Never print, log, echo, commit, or expose the pairing token** from `~/.judex/mcp-bridge.json` (and never embed raw tokens in environment variables, `.mcp.json`, `mcp_config.json`, or repository files).
 
 ---
 
@@ -138,4 +140,4 @@ After restarting or reloading your harness so the MCP server and skill are activ
 judex_list_tabs
 ```
 
-Confirm that the bridge connects without `EXTENSION_NOT_CONNECTED` or `AUTH_FAILED` and returns your authorized open Chrome tabs (such as `localhost`).
+Confirm that the bridge connects without `EXTENSION_NOT_CONNECTED`, `AUTH_FAILED`, or `PAIRING_LOCKED` and returns your authorized open Chrome tabs (such as `localhost`).
