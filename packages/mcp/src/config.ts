@@ -68,9 +68,29 @@ export function resetBridgePairing(options: BridgeConfigOptions = {}) {
   return { configPath: snapshot.configPath, data };
 }
 
-export function createFileBridgeConfigStore(options: BridgeConfigOptions = {}) {
+function updatePairingFile(
+  options: BridgeConfigOptions,
+  configPath: string,
+  nextPairing: (
+    previousToken: string | undefined,
+  ) => Pick<BridgeConfigFileData, 'token' | 'pairedExtensionOrigin'>,
+) {
   const argv = options.argv ?? [];
   const env = options.env ?? process.env;
+  const snapshot = readBridgeConfigForUpdate(options.homeDir);
+  const diskPort = snapshot.filePort ?? DEFAULT_MCP_BRIDGE_PORT;
+
+  const persisted: BridgeConfigFileData = {
+    port: diskPort,
+    ...nextPairing(snapshot.data?.token),
+  };
+
+  writeBridgeConfigAtomic(configPath, persisted);
+
+  return { ...persisted, port: resolveBridgePort(argv, env, diskPort) };
+}
+
+export function createFileBridgeConfigStore(options: BridgeConfigOptions = {}) {
   const initial = ensureBridgeConfig(options);
   const { configPath } = initial;
   const port = initial.data.port;
@@ -82,34 +102,16 @@ export function createFileBridgeConfigStore(options: BridgeConfigOptions = {}) {
     lockPairing: (origin: string) => {
       assertValidExtensionOrigin(origin);
 
-      const ensured = ensureBridgeConfig(options);
-      const snapshot = readBridgeConfigForUpdate(options.homeDir);
-      const diskPort = snapshot.filePort ?? ensured.data.port;
-
-      const persisted: BridgeConfigFileData = {
-        port: diskPort,
-        token: snapshot.data?.token ?? ensured.data.token,
+      return updatePairingFile(options, configPath, (previousToken) => ({
+        token: previousToken ?? generateBridgeToken(),
         pairedExtensionOrigin: origin,
-      };
-
-      writeBridgeConfigAtomic(configPath, persisted);
-
-      return { ...persisted, port: resolveBridgePort(argv, env, diskPort) };
+      }));
     },
-    unpairAndRotate: () => {
-      const snapshot = readBridgeConfigForUpdate(options.homeDir);
-      const diskPort = snapshot.filePort ?? DEFAULT_MCP_BRIDGE_PORT;
-
-      const persisted: BridgeConfigFileData = {
-        port: diskPort,
-        token: generateDistinctToken(snapshot.data?.token),
+    unpairAndRotate: () =>
+      updatePairingFile(options, configPath, (previousToken) => ({
+        token: generateDistinctToken(previousToken),
         pairedExtensionOrigin: null,
-      };
-
-      writeBridgeConfigAtomic(configPath, persisted);
-
-      return { ...persisted, port: resolveBridgePort(argv, env, diskPort) };
-    },
+      })),
   } satisfies BridgeConfigStore;
 }
 

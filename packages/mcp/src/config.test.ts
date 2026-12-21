@@ -224,6 +224,49 @@ describe('config lifecycle', () => {
     expect(readDiskConfig(homeDir).port).toBe(18001);
   });
 
+  it('does not persist ephemeral port overrides when lockPairing or unpairAndRotate updates a portless file', () => {
+    const homeDir = createTempHome(unitTempDirs);
+    const legacyToken = configFileModule.generateBridgeToken();
+
+    writeRawConfig(homeDir, JSON.stringify({ token: legacyToken }));
+
+    const flagStore = configModule.createFileBridgeConfigStore({
+      homeDir,
+      argv: ['--port', '18002'],
+      env: {},
+    });
+
+    const flagLocked = flagStore.lockPairing('chrome-extension://legacyflag');
+
+    expect(flagStore.port).toBe(18002);
+    expect(flagLocked.port).toBe(18002);
+    expect(flagLocked.token).toBe(legacyToken);
+    expect(flagLocked.pairedExtensionOrigin).toBe('chrome-extension://legacyflag');
+    expect(readDiskConfig(homeDir).port).toBe(DEFAULT_MCP_BRIDGE_PORT);
+
+    const flagRotated = flagStore.unpairAndRotate();
+
+    expect(flagRotated.port).toBe(18002);
+    expect(flagRotated.pairedExtensionOrigin).toBeNull();
+    expect(flagRotated.token).not.toBe(legacyToken);
+    expect(readDiskConfig(homeDir).port).toBe(DEFAULT_MCP_BRIDGE_PORT);
+
+    writeRawConfig(homeDir, JSON.stringify({ token: legacyToken }));
+
+    const envStore = configModule.createFileBridgeConfigStore({
+      homeDir,
+      argv: [],
+      env: { JUDEX_MCP_PORT: '18003' },
+    });
+
+    const envLocked = envStore.lockPairing('chrome-extension://legacyenv');
+
+    expect(envStore.port).toBe(18003);
+    expect(envLocked.port).toBe(18003);
+    expect(envLocked.token).toBe(legacyToken);
+    expect(readDiskConfig(homeDir).port).toBe(DEFAULT_MCP_BRIDGE_PORT);
+  });
+
   it('resets pairing while preserving custom file port or respecting overrides', () => {
     const homeDir = createTempHome(unitTempDirs);
 
