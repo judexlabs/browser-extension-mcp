@@ -1,6 +1,18 @@
+import type { ComponentSourceHint } from '../component-source.ts';
 import type { BoxEdges, ElementProbe } from '../probe.ts';
 import { getRuleCatalogEntry, type RuleStandardRef } from '../rules.ts';
 import type { Finding } from '../verdict.ts';
+
+function formatSourceHintLine(hint: ComponentSourceHint) {
+  if (hint.filePath === undefined || hint.filePath.length === 0) {
+    return `${hint.componentName} (${hint.framework}, ${hint.sourceConfidence})`;
+  }
+
+  const linePart = hint.line !== undefined ? `:${hint.line}` : '';
+  const columnPart = hint.line !== undefined && hint.column !== undefined ? `:${hint.column}` : '';
+
+  return `${hint.componentName} · \`${hint.filePath}${linePart}${columnPart}\` (${hint.framework}, ${hint.sourceConfidence})`;
+}
 
 export interface FormatProbeForAgentOptions {
   url?: string;
@@ -59,6 +71,14 @@ function formatHeaderSection(probe: ElementProbe, options?: FormatProbeForAgentO
     );
 
     lines.push(`- **Ancestors:** \`${chain}\``);
+  }
+
+  if (probe.sourceHint !== undefined) {
+    lines.push(`- **Source:** ${formatSourceHintLine(probe.sourceHint)}`);
+
+    if (probe.sourceHint.componentChain.length > 1) {
+      lines.push(`- **Component Chain:** \`${probe.sourceHint.componentChain.join(' → ')}\``);
+    }
   }
 
   return lines.join('\n');
@@ -157,6 +177,10 @@ function formatDiagnosticLines(finding: Finding) {
 
   if (finding.fixHint !== undefined && finding.fixHint.length > 0) {
     lines.push(`  - Fix: ${finding.fixHint}`);
+  }
+
+  if (finding.sourceHint !== undefined) {
+    lines.push(`  - Source: ${formatSourceHintLine(finding.sourceHint)}`);
   }
 
   const catalogEntry = getRuleCatalogEntry(finding.ruleId);

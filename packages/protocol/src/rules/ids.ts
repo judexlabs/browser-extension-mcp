@@ -13,6 +13,14 @@ export const KNOWN_RULE_IDS = [
   'layout/stacking-z-index',
   'interaction/missing-state-feedback',
   'interaction/form-usability',
+  'design-drift/color-token-bypass',
+  'design-drift/typography-drift',
+  'design-drift/radius-scale-drift',
+  'design-drift/forbidden-pattern',
+  'slop/placeholder-or-dead-affordance',
+  'slop/fake-live-telemetry',
+  'slop/eyebrow-pill-spam',
+  'slop/heavy-ai-decoration',
 ] as const;
 
 export type KnownRuleId = (typeof KNOWN_RULE_IDS)[number];

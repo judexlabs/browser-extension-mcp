@@ -3,8 +3,10 @@ import {
   type AiCritiqueResult,
   type AiCritiqueStatus,
 } from './ai-critique.ts';
+import type { DesignSpecSummary } from './design-spec.ts';
 import type { PageDossier } from './dossier.ts';
 import { createIdleProbeState, type ProbeState } from './probe.ts';
+import { createEmptyReviewNotesSummary, type ReviewNotesSummary } from './review-notes.ts';
 import { createIdleThemePreviewState, type ThemePreviewState } from './theme-patch.ts';
 import type { Verdict } from './verdict.ts';
 
@@ -26,6 +28,8 @@ export interface PageJudgeState {
   themePreview: ThemePreviewState;
   aiCritique: AiCritiqueResult | null;
   aiStatus: AiCritiqueStatus;
+  designSpecSummary?: DesignSpecSummary | null;
+  reviewNotesSummary?: ReviewNotesSummary;
 }
 
 export function createIdleToolbarState() {
@@ -45,5 +49,7 @@ export function createIdlePageJudgeState() {
     themePreview: createIdleThemePreviewState(),
     aiCritique: null,
     aiStatus: createIdleAiCritiqueStatus(),
+    designSpecSummary: null,
+    reviewNotesSummary: createEmptyReviewNotesSummary(),
   } satisfies PageJudgeState;
 }

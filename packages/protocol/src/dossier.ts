@@ -6,8 +6,11 @@ import type {
   DossierRegion,
   DossierTablePattern,
 } from './dossier/patterns.ts';
+import type { DesignSpecRef } from './future.ts';
 import type { TechStackSnapshot } from './probe/tech-stack.ts';
 import type { ViewportSnapshot } from './verdict.ts';
+
+export * from './design-spec.ts';
 
 export * from './dossier/palette.ts';
 
@@ -66,4 +69,7 @@ export interface PageDossier {
     warnCount: number;
     countsByRule: Record<string, number>;
   };
+  rootTypographyTokens?: Array<{ name: string; rawValue: string }>;
+  rootRadiusTokens?: Array<{ name: string; rawValue: string }>;
+  designSpecRef?: DesignSpecRef;
 }

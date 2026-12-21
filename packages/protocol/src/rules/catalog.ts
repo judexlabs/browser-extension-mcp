@@ -1,3 +1,4 @@
+import { DESIGN_DRIFT_AND_SLOP_RULES } from './catalog-design-slop.ts';
 import type { RuleGroup } from './groups.ts';
 import type { KnownRuleId, RuleCategory, Severity } from './ids.ts';
 
@@ -357,6 +358,7 @@ export const RULE_CATALOG: readonly RuleCatalogEntry[] = [
       },
     ],
   },
+  ...DESIGN_DRIFT_AND_SLOP_RULES,
 ];
 
 const RULE_CATALOG_BY_ID = new Map<string, RuleCatalogEntry>(

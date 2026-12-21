@@ -1,3 +1,4 @@
+import type { ComponentSourceHint } from '../component-source.ts';
 import type { Finding } from '../verdict.ts';
 import type { AuthoredStylesSnapshot } from './authored.ts';
 import type { BoxModelSnapshot } from './box.ts';
@@ -42,4 +43,5 @@ export interface ElementProbe {
   children?: DomNodeRef[];
   authored?: AuthoredStylesSnapshot;
   techStack?: TechStackItem[];
+  sourceHint?: ComponentSourceHint;
 }

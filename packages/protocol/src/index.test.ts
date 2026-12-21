@@ -5,25 +5,34 @@ import {
   ALL_PALETTE_ROLES,
   ALL_RULE_GROUPS,
   DEFAULT_MCP_BRIDGE_PORT,
+  DESIGN_SPEC_SCHEMA_VERSION,
   DOSSIER_SCHEMA_VERSION,
+  FORBIDDEN_PATTERN_IDS,
   JUDEX_OVERLAY_ATTR,
   JUDEX_THEME_PREVIEW_ATTR,
   KNOWN_RULE_IDS,
   MCP_BRIDGE_PROTOCOL_VERSION,
+  MCP_CAPABILITIES,
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PAIRING_LOCKED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   PROBE_SCHEMA_VERSION,
+  REVIEW_NOTES_SCHEMA_VERSION,
   RULE_CATALOG,
   THEME_PATCH_SCHEMA_VERSION,
   VERDICT_SCHEMA_VERSION,
   createDisabledMcpBridgeStatus,
+  createEmptyReviewNotesSummary,
   createEmptyVerdictSummary,
   createIdleAiCritiqueStatus,
   createIdlePageJudgeState,
   createIdleProbeState,
   createIdleThemePreviewState,
   createIdleToolbarState,
+  formatDesignSpecForAgent,
+  formatDossierForAgent,
+  formatProbeForAgent,
+  formatReviewNotesForAgent,
   getRuleCatalogEntry,
   isLocale,
   isRuleGroup,
@@ -35,11 +44,17 @@ import type {
   AiCritiqueResult,
   AiCritiqueStatus,
   AiProviderKind,
+  ComponentFramework,
+  ComponentSourceHint,
   ComputeBackend,
   CritiqueDimension,
   CritiqueImpact,
   CritiqueItem,
+  DesignSpec,
+  DesignSpecEntry,
   DesignSpecRef,
+  DesignSpecRpcResult,
+  DesignSpecSummary,
   DimensionAssessment,
   DimensionCritiqueSection,
   DossierCaptureFinding,
@@ -47,9 +62,11 @@ import type {
   ElementDistance,
   ElementProbe,
   ElementProbeRpcResult,
+  ForbiddenPatternId,
   KnownRuleId,
   McpBridgeConnectionState,
   McpBridgeStatusSummary,
+  McpCapability,
   McpCaptureViewportResult,
   McpErrorCode,
   McpPayloadVersion,
@@ -64,6 +81,10 @@ import type {
   PartialAiCritique,
   PartialThemePatchInput,
   ProbeState,
+  ReviewNote,
+  ReviewNoteStatus,
+  ReviewNotesRpcResult,
+  ReviewNotesSummary,
   RuleCatalogEntry,
   RuleGroup,
   RuleId,
@@ -76,6 +97,9 @@ import type {
   ThemePreviewState,
   ThemeTrackSummary,
   ToolbarState,
+  Verdict,
+  VerdictDiff,
+  VerdictDiffEntry,
 } from './index.ts';
 
 describe('@judexlabs/browser-extension-protocol', () => {
@@ -302,14 +326,21 @@ describe('@judexlabs/browser-extension-protocol', () => {
     expect(newRules).toHaveLength(4);
   });
 
-  it('exposes RULE_CATALOG covering all 14 KNOWN_RULE_IDS with valid groups, scopes, standards, and lookup helper', () => {
-    const validGroups: readonly RuleGroup[] = ['hard-defects', 'visual-order', 'interaction-craft'];
+  it('exposes RULE_CATALOG covering all 22 KNOWN_RULE_IDS across 5 groups with valid scopes, standards, and lookup helper', () => {
+    const validGroups: readonly RuleGroup[] = [
+      'hard-defects',
+      'visual-order',
+      'interaction-craft',
+      'design-drift',
+      'slop',
+    ];
+
     const validScopes: readonly RuleScope[] = ['inquest-and-probe', 'inquest-only', 'probe-only'];
     const validSources: readonly RuleStandardSource[] = ['W3C', 'WCAG', 'MDN', 'WAI-ARIA'];
 
     expect(ALL_RULE_GROUPS).toEqual(validGroups);
-    expect(KNOWN_RULE_IDS).toHaveLength(14);
-    expect(RULE_CATALOG).toHaveLength(14);
+    expect(KNOWN_RULE_IDS).toHaveLength(22);
+    expect(RULE_CATALOG).toHaveLength(22);
     expect(RULE_CATALOG.map((entry: RuleCatalogEntry) => entry.id)).toEqual([...KNOWN_RULE_IDS]);
 
     expect(
@@ -401,6 +432,46 @@ describe('@judexlabs/browser-extension-protocol', () => {
         defaultSeverity: 'warn',
         scope: 'inquest-and-probe',
       },
+      'design-drift/color-token-bypass': {
+        group: 'design-drift',
+        defaultSeverity: 'warn',
+        scope: 'inquest-and-probe',
+      },
+      'design-drift/typography-drift': {
+        group: 'design-drift',
+        defaultSeverity: 'warn',
+        scope: 'inquest-and-probe',
+      },
+      'design-drift/radius-scale-drift': {
+        group: 'design-drift',
+        defaultSeverity: 'warn',
+        scope: 'inquest-only',
+      },
+      'design-drift/forbidden-pattern': {
+        group: 'design-drift',
+        defaultSeverity: 'warn',
+        scope: 'inquest-only',
+      },
+      'slop/placeholder-or-dead-affordance': {
+        group: 'slop',
+        defaultSeverity: 'warn',
+        scope: 'inquest-and-probe',
+      },
+      'slop/fake-live-telemetry': {
+        group: 'slop',
+        defaultSeverity: 'warn',
+        scope: 'inquest-and-probe',
+      },
+      'slop/eyebrow-pill-spam': {
+        group: 'slop',
+        defaultSeverity: 'warn',
+        scope: 'inquest-only',
+      },
+      'slop/heavy-ai-decoration': {
+        group: 'slop',
+        defaultSeverity: 'warn',
+        scope: 'inquest-and-probe',
+      },
     };
 
     for (const ruleId of KNOWN_RULE_IDS) {
@@ -427,6 +498,8 @@ describe('@judexlabs/browser-extension-protocol', () => {
     expect(isRuleGroup('hard-defects')).toBe(true);
     expect(isRuleGroup('visual-order')).toBe(true);
     expect(isRuleGroup('interaction-craft')).toBe(true);
+    expect(isRuleGroup('design-drift')).toBe(true);
+    expect(isRuleGroup('slop')).toBe(true);
     expect(isRuleGroup('other')).toBe(false);
     expect(isRuleGroup(null)).toBe(false);
     expect(isRuleGroup(42)).toBe(false);
@@ -583,6 +656,8 @@ describe('@judexlabs/browser-extension-protocol', () => {
       themePreview: createIdleThemePreviewState(),
       aiCritique: null,
       aiStatus: createIdleAiCritiqueStatus(),
+      designSpecSummary: null,
+      reviewNotesSummary: createEmptyReviewNotesSummary(),
     });
   });
 
@@ -1076,5 +1151,359 @@ describe('@judexlabs/browser-extension-protocol', () => {
     expect(JSON.parse(JSON.stringify(partialThemeInput))).toEqual(partialThemeInput);
     expect(JSON.parse(JSON.stringify(themePreviewResult))).toEqual(themePreviewResult);
     expect(JSON.parse(JSON.stringify(captureResult))).toEqual(captureResult);
+  });
+
+  it('exposes design-spec, review-notes, source-hint, verdict-diff, capabilities, and formatter contracts', () => {
+    expect(MCP_BRIDGE_PROTOCOL_VERSION).toBe(2);
+    expect(MCP_CAPABILITIES).toEqual(['design-spec', 'review-notes', 'verdict-diff', 'shadow-dom']);
+    expect(DESIGN_SPEC_SCHEMA_VERSION).toBe(1);
+    expect(REVIEW_NOTES_SCHEMA_VERSION).toBe(1);
+
+    expect(FORBIDDEN_PATTERN_IDS).toEqual([
+      'gradient-text',
+      'heavy-backdrop-blur',
+      'native-select',
+      'three-col-icon-cards',
+      'inline-hardcoded-style',
+      'drop-shadow-glow',
+    ]);
+
+    const cap: McpCapability = 'design-spec';
+    const forbiddenId: ForbiddenPatternId = 'native-select';
+    const framework: ComponentFramework = 'react';
+    const noteStatus: ReviewNoteStatus = 'open';
+
+    const rpcMethods: readonly McpRpcMethod[] = [
+      'get_design_spec',
+      'set_design_spec',
+      'get_review_notes',
+      'resolve_review_notes',
+    ];
+
+    expect(cap).toBe('design-spec');
+    expect(forbiddenId).toBe('native-select');
+    expect(rpcMethods).toHaveLength(4);
+
+    const authWithCaps: McpWireFrame = {
+      type: 'auth',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      token: 'tok',
+      role: 'extension',
+      capabilities: [...MCP_CAPABILITIES],
+    };
+
+    const authOkWithCaps: McpWireFrame = {
+      type: 'auth_ok',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      hubId: 'hub-1',
+      extensionConnected: true,
+      capabilities: [...MCP_CAPABILITIES],
+    };
+
+    const pairWithCaps: McpWireFrame = {
+      type: 'pair',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      capabilities: [...MCP_CAPABILITIES],
+    };
+
+    const pairOkWithCaps: McpWireFrame = {
+      type: 'pair_ok',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      token: 'tok',
+      hubId: 'hub-1',
+      extensionConnected: true,
+      capabilities: [...MCP_CAPABILITIES],
+    };
+
+    expect(authWithCaps.capabilities).toEqual([...MCP_CAPABILITIES]);
+    expect(authOkWithCaps.capabilities).toEqual([...MCP_CAPABILITIES]);
+    expect(pairWithCaps.capabilities).toEqual([...MCP_CAPABILITIES]);
+    expect(pairOkWithCaps.capabilities).toEqual([...MCP_CAPABILITIES]);
+
+    const sourceHint: ComponentSourceHint = {
+      framework,
+      componentName: 'PricingCard',
+      componentChain: ['PricingCard', 'PricingSection'],
+      filePath: 'src/components/PricingCard.tsx',
+      line: 42,
+      column: 6,
+      sourceConfidence: 'exact',
+    };
+
+    const spec: DesignSpec = {
+      schemaVersion: DESIGN_SPEC_SCHEMA_VERSION,
+      name: 'Judex Docs',
+      source: 'design-md',
+      path: 'DESIGN.md',
+      colors: {
+        allowed: ['#faf9f6', '#0f1013'],
+        light: ['#faf9f6'],
+        dark: ['#0f1013'],
+        oklchTolerance: 0.045,
+      },
+      typography: {
+        allowedFonts: ['inter', 'jetbrains mono'],
+        allowedSizesPx: [14, 16, 24],
+        bodySizeRangePx: { min: 14, max: 16 },
+      },
+      radii: {
+        allowedPx: [4, 8],
+      },
+      forbidden: ['gradient-text', 'native-select'],
+      notes: ['Keep neutral surfaces calm.'],
+    };
+
+    const baselineRef: DesignSpecRef = { source: 'page-baseline', tokenCount: 6 };
+    const manualRef: DesignSpecRef = { source: 'manual-json', tokenCount: 4 };
+
+    expect(baselineRef.source).toBe('page-baseline');
+    expect(manualRef.source).toBe('manual-json');
+
+    const specSummary: DesignSpecSummary = {
+      origin: 'http://localhost:4321',
+      name: 'Judex Docs',
+      source: 'design-md',
+      path: 'DESIGN.md',
+      tokenCount: 6,
+      forbiddenCount: 2,
+      updatedAt: 1700000000000,
+    };
+
+    const specEntry: DesignSpecEntry = {
+      origin: 'http://localhost:4321',
+      spec,
+      summary: specSummary,
+      updatedAt: 1700000000000,
+    };
+
+    const specRpcResult: DesignSpecRpcResult = {
+      origin: 'http://localhost:4321',
+      spec,
+      summary: specSummary,
+      warnings: [],
+    };
+
+    expect(specEntry.origin).toBe('http://localhost:4321');
+    expect(specRpcResult.spec?.name).toBe('Judex Docs');
+
+    const emptyNotesSummary: ReviewNotesSummary = createEmptyReviewNotesSummary();
+
+    expect(emptyNotesSummary).toEqual({ total: 0, openCount: 0, resolvedCount: 0 });
+
+    const noteRect = { top: 10, left: 20, width: 120, height: 36, right: 140, bottom: 46 };
+
+    const reviewNote: ReviewNote = {
+      id: 'rn-1',
+      index: 1,
+      status: noteStatus,
+      routeKey: 'http://localhost:4321/pricing',
+      selector: 'section.pricing >>> button.cta',
+      elementTag: 'button',
+      textPreview: 'Upgrade',
+      note: 'Increase vertical padding to match sibling buttons.',
+      rect: noteRect,
+      detached: false,
+      createdAt: 1700000000000,
+      sourceHint,
+    };
+
+    const notesRpcResult: ReviewNotesRpcResult = {
+      routeKey: 'http://localhost:4321/pricing',
+      notes: [reviewNote],
+      summary: { total: 1, openCount: 1, resolvedCount: 0 },
+    };
+
+    expect(notesRpcResult.notes).toHaveLength(1);
+
+    const diffEntry: VerdictDiffEntry = {
+      fingerprint: '0123456789abcdef',
+      ruleId: 'design-drift/color-token-bypass',
+      selector: '.card',
+      severity: 'warn',
+      message: 'Bypassed declared color token.',
+      findingId: 'f-1',
+    };
+
+    const diff: VerdictDiff = {
+      baselineTimestamp: 1700000000000,
+      comparedRuleCount: 20,
+      skippedRuleCount: 2,
+      viewportChanged: false,
+      designSpecChanged: true,
+      fixedCount: 1,
+      persistedCount: 0,
+      regressedCount: 1,
+      fixed: [
+        {
+          fingerprint: 'fedcba9876543210',
+          ruleId: 'slop/fake-live-telemetry',
+          selector: '.dot',
+          severity: 'warn',
+          message: 'Decorative pulsing dot removed.',
+        },
+      ],
+      persisted: [],
+      regressed: [diffEntry],
+    };
+
+    const verdict: Verdict = {
+      schemaVersion: VERDICT_SCHEMA_VERSION,
+      url: 'http://localhost:4321/pricing',
+      title: 'Pricing',
+      timestamp: 1700000001000,
+      durationMs: 14,
+      viewport: { width: 1280, height: 800, scrollX: 0, scrollY: 0, devicePixelRatio: 2 },
+      summary: { total: 1, vetoCount: 0, warnCount: 1 },
+      rulesExecuted: ['design-drift/color-token-bypass'],
+      designSpecRef: baselineRef,
+      diff,
+      findings: [
+        {
+          id: 'f-1',
+          ruleId: 'design-drift/color-token-bypass',
+          category: 'design-drift',
+          severity: 'warn',
+          selector: '.card',
+          elementTag: 'div',
+          message: 'Bypassed declared color token.',
+          evidence: { offendingHex: '#ff00aa' },
+          rect: noteRect,
+          sourceHint,
+        },
+      ],
+    };
+
+    const dossier: PageDossier = {
+      schemaVersion: DOSSIER_SCHEMA_VERSION,
+      timestamp: 1700000001000,
+      durationMs: 9,
+      meta: {
+        url: 'http://localhost:4321/pricing',
+        title: 'Pricing',
+        lang: 'en',
+        viewport: { width: 1280, height: 800, scrollX: 0, scrollY: 0, devicePixelRatio: 2 },
+        documentHeight: 1400,
+      },
+      contentCues: { navItems: [], primaryHeadings: [], textExcerpt: '' },
+      palette: {
+        mode: 'light',
+        roles: [],
+        rootColorTokens: [],
+        distinctNeutralCount: 2,
+        distinctAccentCount: 1,
+      },
+      typography: { bodyFont: 'Inter', bodySizePx: 14, headingFont: 'Inter', levels: [] },
+      regions: [],
+      interactionPatterns: {
+        forms: [],
+        tables: [],
+        lists: [],
+        dialogCount: 0,
+        openDialogCount: 0,
+        primaryCtas: [],
+      },
+      rootTypographyTokens: [{ name: '--font-sans', rawValue: 'Inter, sans-serif' }],
+      rootRadiusTokens: [{ name: '--radius-md', rawValue: '8px' }],
+      designSpecRef: baselineRef,
+    };
+
+    const color = {
+      raw: 'rgb(17, 24, 39)',
+      hex: '#111827',
+      oklch: 'oklch(0.21 0.03 264)',
+      alpha: 1,
+      transparent: false,
+    };
+
+    const probe: ElementProbe = {
+      schemaVersion: PROBE_SCHEMA_VERSION,
+      detail: 'summary',
+      timestamp: 1700000001000,
+      durationMs: 2,
+      identity: {
+        tag: 'button',
+        id: 'buy',
+        classes: ['cta'],
+        selector: '#buy',
+        role: 'button',
+        accessibleName: 'Buy',
+        textPreview: 'Buy',
+      },
+      boxModel: {
+        rect: noteRect,
+        contentRect: noteRect,
+        paddingRect: noteRect,
+        marginRect: noteRect,
+        margin: { top: 0, right: 0, bottom: 0, left: 0 },
+        border: { top: 0, right: 0, bottom: 0, left: 0 },
+        padding: { top: 8, right: 12, bottom: 8, left: 12 },
+        boxSizing: 'border-box',
+        scrollWidth: 120,
+        scrollHeight: 36,
+        clientWidth: 120,
+        clientHeight: 36,
+      },
+      layout: {
+        display: 'inline-flex',
+        position: 'static',
+        zIndex: 'auto',
+        createsStackingContext: false,
+        overflowX: 'visible',
+        overflowY: 'visible',
+      },
+      typography: {
+        fontFamily: 'Inter, sans-serif',
+        activeFont: 'Inter',
+        fontSize: '14px',
+        fontSizePx: 14,
+        fontWeight: '600',
+        lineHeight: '20px',
+        lineHeightPx: 20,
+        hasVisibleText: true,
+        letterSpacing: '0px',
+        textAlign: 'center',
+        color,
+        contrast: null,
+      },
+      surface: {
+        backgroundColor: color,
+        backgroundImage: 'none',
+        borderRadius: '8px',
+        border: 'none',
+        boxShadow: 'none',
+        opacity: 1,
+        backdropFilter: 'none',
+        transform: 'none',
+        cursor: 'pointer',
+      },
+      diagnostics: [],
+      sourceHint,
+    };
+
+    const emptySpecMd = formatDesignSpecForAgent(null);
+    const specMd = formatDesignSpecForAgent(spec, specSummary);
+    const emptyNotesMd = formatReviewNotesForAgent([]);
+    const notesMd = formatReviewNotesForAgent([reviewNote]);
+    const probeMd = formatProbeForAgent(probe);
+    const dossierMd = formatDossierForAgent(dossier, verdict);
+
+    expect(emptySpecMd).toContain('Design Spec');
+    expect(specMd).toContain('Judex Docs');
+    expect(specMd).toContain('DESIGN.md');
+    expect(specMd).toContain('#faf9f6');
+    expect(specMd).toContain('gradient-text');
+    expect(emptyNotesMd).toContain('Review Notes (0)');
+    expect(notesMd).toContain('#1');
+    expect(notesMd).toContain('src/components/PricingCard.tsx:42');
+    expect(notesMd).toContain('Increase vertical padding');
+    expect(probeMd).toContain('src/components/PricingCard.tsx:42');
+    expect(probeMd).toContain('PricingCard');
+    expect(dossierMd).toContain('fixed: 1');
+    expect(dossierMd).toContain('persisted: 0');
+    expect(dossierMd).toContain('regressed: 1');
+    expect(dossierMd).toContain('design spec changed');
+    expect(dossierMd).toContain('--font-sans');
+    expect(dossierMd).toContain('--radius-md');
+    expect(dossierMd).toContain('src/components/PricingCard.tsx:42');
   });
 });

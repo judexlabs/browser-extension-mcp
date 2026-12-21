@@ -1,5 +1,5 @@
 export interface DesignSpecRef {
-  source: 'design-md' | 'tailwind-theme';
+  source: 'design-md' | 'tailwind-theme' | 'page-baseline' | 'manual-json';
   path?: string;
   tokenCount?: number;
 }

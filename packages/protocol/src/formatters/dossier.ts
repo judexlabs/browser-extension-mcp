@@ -1,5 +1,17 @@
+import type { ComponentSourceHint } from '../component-source.ts';
 import type { PageDossier } from '../dossier.ts';
-import type { Verdict } from '../verdict.ts';
+import type { Verdict, VerdictDiff } from '../verdict.ts';
+
+function formatSourceHintCompact(hint: ComponentSourceHint) {
+  if (hint.filePath === undefined || hint.filePath.length === 0) {
+    return `${hint.componentName} (${hint.framework}, ${hint.sourceConfidence})`;
+  }
+
+  const linePart = hint.line !== undefined ? `:${hint.line}` : '';
+  const columnPart = hint.line !== undefined && hint.column !== undefined ? `:${hint.column}` : '';
+
+  return `${hint.componentName} · \`${hint.filePath}${linePart}${columnPart}\``;
+}
 
 function formatPercent(ratio: number) {
   return `${Math.round(ratio * 1000) / 10}%`;
@@ -22,6 +34,18 @@ function formatMetaSection(dossier: PageDossier) {
       .join(', ');
 
     lines.push(`- **Tech Stack:** ${summary}`);
+  }
+
+  if (dossier.designSpecRef !== undefined) {
+    const pathPart =
+      dossier.designSpecRef.path !== undefined ? ` (\`${dossier.designSpecRef.path}\`)` : '';
+
+    const tokenPart =
+      dossier.designSpecRef.tokenCount !== undefined
+        ? `, ${dossier.designSpecRef.tokenCount} token(s)`
+        : '';
+
+    lines.push(`- **Design Spec:** \`${dossier.designSpecRef.source}\`${pathPart}${tokenPart}`);
   }
 
   return lines.join('\n');
@@ -78,6 +102,14 @@ function formatPaletteSection(dossier: PageDossier) {
     }
   }
 
+  if (dossier.rootRadiusTokens !== undefined && dossier.rootRadiusTokens.length > 0) {
+    lines.push('- **`:root` Radius Tokens:**');
+
+    for (const token of dossier.rootRadiusTokens) {
+      lines.push(`  - \`${token.name}\`: \`${token.rawValue}\``);
+    }
+  }
+
   return lines.join('\n');
 }
 
@@ -99,6 +131,14 @@ function formatTypographySection(dossier: PageDossier) {
       lines.push(
         `  - \`<${level.tag}>\`: ${level.sizePx}px${lh}, weight ${level.weight} (×${level.count})`,
       );
+    }
+  }
+
+  if (dossier.rootTypographyTokens !== undefined && dossier.rootTypographyTokens.length > 0) {
+    lines.push('- **`:root` Typography Tokens:**');
+
+    for (const token of dossier.rootTypographyTokens) {
+      lines.push(`  - \`${token.name}\`: \`${token.rawValue}\``);
     }
   }
 
@@ -196,6 +236,35 @@ function formatPatternsSection(dossier: PageDossier) {
   return lines.join('\n');
 }
 
+function formatVerdictDiffLines(diff: VerdictDiff) {
+  const flags = [
+    diff.viewportChanged ? 'viewport changed' : null,
+    diff.designSpecChanged ? 'design spec changed' : null,
+  ]
+    .filter((flag): flag is string => flag !== null)
+    .join(', ');
+
+  const flagsSuffix = flags.length > 0 ? ` — ${flags}` : '';
+
+  const lines = [
+    `- **Diff:** fixed: ${diff.fixedCount}, persisted: ${diff.persistedCount}, regressed: ${diff.regressedCount} (compared ${diff.comparedRuleCount} rule(s), skipped ${diff.skippedRuleCount})${flagsSuffix}`,
+  ];
+
+  if (diff.regressed.length > 0) {
+    lines.push(
+      `  - Regressed: ${diff.regressed.map((entry) => `\`${entry.ruleId}\` (\`${entry.selector}\`)`).join(', ')}`,
+    );
+  }
+
+  if (diff.fixed.length > 0) {
+    lines.push(
+      `  - Fixed: ${diff.fixed.map((entry) => `\`${entry.ruleId}\` (\`${entry.selector}\`)`).join(', ')}`,
+    );
+  }
+
+  return lines;
+}
+
 function formatDeterministicSection(dossier: PageDossier, verdict?: Verdict | null) {
   if (verdict !== undefined && verdict !== null) {
     const lines = [
@@ -203,10 +272,23 @@ function formatDeterministicSection(dossier: PageDossier, verdict?: Verdict | nu
       `- **Counts:** veto: ${verdict.summary.vetoCount}, warn: ${verdict.summary.warnCount}, total: ${verdict.summary.total}`,
     ];
 
+    if (verdict.diff !== undefined) {
+      lines.push(...formatVerdictDiffLines(verdict.diff));
+    }
+
     for (const finding of verdict.findings) {
+      const fingerprintPart =
+        finding.fingerprint !== undefined && finding.fingerprint.length > 0
+          ? ` \`#${finding.fingerprint.slice(0, 8)}\``
+          : '';
+
       lines.push(
-        `- **[${finding.severity.toUpperCase()}] \`${finding.ruleId}\`** (\`${finding.selector}\`): ${finding.message}`,
+        `- **[${finding.severity.toUpperCase()}] \`${finding.ruleId}\`**${fingerprintPart} (\`${finding.selector}\`): ${finding.message}`,
       );
+
+      if (finding.sourceHint !== undefined) {
+        lines.push(`  - Source: ${formatSourceHintCompact(finding.sourceHint)}`);
+      }
     }
 
     return lines.join('\n');

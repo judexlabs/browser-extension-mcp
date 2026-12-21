@@ -1,5 +1,14 @@
 import type { MCP_BRIDGE_PROTOCOL_VERSION } from './constants.ts';
 
+export const MCP_CAPABILITIES = [
+  'design-spec',
+  'review-notes',
+  'verdict-diff',
+  'shadow-dom',
+] as const;
+
+export type McpCapability = (typeof MCP_CAPABILITIES)[number];
+
 export type McpErrorCode =
   | 'EXTENSION_NOT_CONNECTED'
   | 'AUTH_FAILED'
@@ -27,7 +36,11 @@ export type McpRpcMethod =
   | 'focus_target'
   | 'clear_overlay'
   | 'preview_theme'
-  | 'restore_theme';
+  | 'restore_theme'
+  | 'get_design_spec'
+  | 'set_design_spec'
+  | 'get_review_notes'
+  | 'resolve_review_notes';
 
 export interface McpRpcError {
   code: McpErrorCode;
@@ -42,18 +55,21 @@ export type McpWireFrame =
       token: string;
       role: 'extension' | 'client';
       clientVersion?: string;
+      capabilities?: string[];
     }
   | {
       type: 'auth_ok';
       protocolVersion: typeof MCP_BRIDGE_PROTOCOL_VERSION;
       hubId: string;
       extensionConnected: boolean;
+      capabilities?: string[];
     }
   | { type: 'auth_error'; code: 'AUTH_FAILED' | 'PROTOCOL_MISMATCH'; message: string }
   | {
       type: 'pair';
       protocolVersion: typeof MCP_BRIDGE_PROTOCOL_VERSION;
       clientVersion?: string;
+      capabilities?: string[];
     }
   | {
       type: 'pair_ok';
@@ -61,6 +77,7 @@ export type McpWireFrame =
       token: string;
       hubId: string;
       extensionConnected: boolean;
+      capabilities?: string[];
     }
   | { type: 'pair_error'; code: 'PAIRING_LOCKED' | 'PROTOCOL_MISMATCH'; message: string }
   | { type: 'unpair' }
