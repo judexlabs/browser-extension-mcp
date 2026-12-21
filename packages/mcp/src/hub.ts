@@ -1,21 +1,24 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import {
   MCP_BRIDGE_PROTOCOL_VERSION,
   MCP_WS_CLOSE_AUTH_FAILED,
+  MCP_WS_CLOSE_PAIRING_LOCKED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
   type McpRpcError,
   type McpRpcMethod,
 } from '@judexlabs/browser-extension-protocol';
 import WebSocket, { WebSocketServer } from 'ws';
+import { parseMcpWireFrame, sendMcpWireFrame, verifyTokenTimingSafe } from './auth.ts';
+import type { BridgeConfigStore } from './config.ts';
 import {
-  isAllowedClientOrigin,
-  isAllowedExtensionOrigin,
-  parseMcpWireFrame,
-  sendMcpWireFrame,
-  verifyTokenTimingSafe,
-} from './auth.ts';
+  attachUpgradeHandler,
+  closeServerWithSockets,
+  createPendingTracker,
+  createSocketControls,
+  HUB_MESSAGES,
+  listenOnLoopback,
+} from './hub-helpers.ts';
 
 const DEFAULT_AUTH_TIMEOUT_MS = 5_000;
 const DEFAULT_HEARTBEAT_MS = 20_000;
@@ -26,8 +29,8 @@ const CLOSE_GRACE_MS = 250;
 export type BridgeRpcResult = { ok: true; data: unknown } | { ok: false; error: McpRpcError };
 
 export interface BridgeHubOptions {
-  port: number;
-  token: string;
+  configStore: BridgeConfigStore;
+  port?: number;
   authTimeoutMs?: number;
   heartbeatMs?: number;
 }
@@ -44,49 +47,23 @@ export interface BridgeHub {
   close: () => Promise<void>;
 }
 
-interface PendingRequest {
-  targetExtension: WebSocket;
-  clientSocket?: WebSocket;
-  timer: ReturnType<typeof setTimeout>;
-  resolve: (result: BridgeRpcResult) => void;
-}
-
-type SocketTimer = ReturnType<typeof setTimeout>;
-
-function rejectUpgrade(
-  socket: { write: (data: string) => void; destroy: () => void },
-  status: string,
-) {
-  socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
-
-  socket.destroy();
-}
-
-function clearTimer(
-  timers: Map<WebSocket, SocketTimer>,
-  ws: WebSocket,
-  stop: (t: SocketTimer) => void,
-) {
-  const timer = timers.get(ws);
-
-  if (timer !== undefined) {
-    stop(timer);
-
-    timers.delete(ws);
-  }
+interface ExtensionAuthState {
+  origin: string;
+  token: string;
 }
 
 export async function createBridgeHub(options: BridgeHubOptions) {
   const authTimeoutMs = options.authTimeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS;
   const heartbeatMs = options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
+  const listenPort = options.port ?? options.configStore.port;
   const hubId = crypto.randomUUID();
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD_BYTES });
   const allSockets = new Set<WebSocket>();
-  const authTimers = new Map<WebSocket, SocketTimer>();
-  const heartbeatTimers = new Map<WebSocket, SocketTimer>();
-  const pending = new Map<string, PendingRequest>();
+  const socketControls = createSocketControls(authTimeoutMs, heartbeatMs);
+  const pendingTracker = createPendingTracker(DEFAULT_RPC_TIMEOUT_MS);
 
   let extensionSocket: WebSocket | null = null;
+  let extensionAuth: ExtensionAuthState | null = null;
   let closed = false;
   let closePromise: Promise<void> | null = null;
 
@@ -99,72 +76,57 @@ export async function createBridgeHub(options: BridgeHubOptions) {
   const isExtensionConnected = () =>
     extensionSocket !== null && extensionSocket.readyState === WebSocket.OPEN;
 
-  function settlePending(wireRequestId: string, result: BridgeRpcResult) {
-    const entry = pending.get(wireRequestId);
+  function revokeActiveExtension() {
+    const staleSocket = extensionSocket;
 
-    if (entry === undefined) {
+    extensionSocket = null;
+
+    extensionAuth = null;
+
+    if (staleSocket === null) {
       return;
     }
 
-    pending.delete(wireRequestId);
+    socketControls.clearHeartbeatTimer(staleSocket);
 
-    clearTimeout(entry.timer);
+    pendingTracker.failForExtension(staleSocket, HUB_MESSAGES.pairingReset);
 
-    entry.resolve(result);
+    sendMcpWireFrame(staleSocket, {
+      type: 'auth_error',
+      code: 'AUTH_FAILED',
+      message: HUB_MESSAGES.pairingReset,
+    });
+
+    staleSocket.close(MCP_WS_CLOSE_AUTH_FAILED, HUB_MESSAGES.pairingReset);
   }
 
-  function failPendingForExtension(targetExtension: WebSocket | null, message: string) {
-    const errorResult: BridgeRpcResult = {
-      ok: false,
-      error: { code: 'EXTENSION_NOT_CONNECTED', message },
-    };
-
-    for (const [id, entry] of pending) {
-      if (targetExtension === null || entry.targetExtension === targetExtension) {
-        settlePending(id, errorResult);
-      }
+  function ensureActiveExtensionStillAuthorized() {
+    if (extensionSocket === null) {
+      return false;
     }
-  }
 
-  function clearPendingForClient(clientSocket: WebSocket) {
-    for (const [id, entry] of pending) {
-      if (entry.clientSocket === clientSocket) {
-        clearTimeout(entry.timer);
+    const current = options.configStore.load();
 
-        pending.delete(id);
-      }
+    if (
+      extensionAuth === null ||
+      !verifyTokenTimingSafe(current.token, extensionAuth.token) ||
+      current.pairedExtensionOrigin !== extensionAuth.origin
+    ) {
+      revokeActiveExtension();
+
+      return false;
     }
+
+    return true;
   }
 
-  function startHeartbeat(ws: WebSocket) {
-    clearTimer(heartbeatTimers, ws, clearInterval);
-
-    const timer = setInterval(() => {
-      if (closed || ws.readyState !== WebSocket.OPEN) {
-        clearTimer(heartbeatTimers, ws, clearInterval);
-
-        return;
-      }
-
-      sendMcpWireFrame(ws, { type: 'ping', ts: Date.now() });
-    }, heartbeatMs);
-
-    timer.unref();
-
-    heartbeatTimers.set(ws, timer);
-  }
-
-  function failAuth(
-    ws: WebSocket,
-    code: 'AUTH_FAILED' | 'PROTOCOL_MISMATCH',
-    closeCode: number,
-    message: string,
-  ) {
-    clearTimer(authTimers, ws, clearTimeout);
-
-    sendMcpWireFrame(ws, { type: 'auth_error', code, message });
-
-    ws.close(closeCode, message);
+  function startHeartbeat(ws: WebSocket, role: 'extension' | 'client') {
+    socketControls.startHeartbeat(
+      ws,
+      () =>
+        !closed &&
+        (role !== 'extension' || ws !== extensionSocket || ensureActiveExtensionStillAuthorized()),
+    );
   }
 
   function dispatchToExtension(
@@ -174,9 +136,12 @@ export async function createBridgeHub(options: BridgeHubOptions) {
     resolve: (result: BridgeRpcResult) => void,
     clientSocket?: WebSocket,
   ) {
-    const targetExtension = extensionSocket;
-
-    if (closed || targetExtension === null || targetExtension.readyState !== WebSocket.OPEN) {
+    if (
+      closed ||
+      extensionSocket === null ||
+      extensionSocket.readyState !== WebSocket.OPEN ||
+      !ensureActiveExtensionStillAuthorized()
+    ) {
       resolve({
         ok: false,
         error: { code: 'EXTENSION_NOT_CONNECTED', message: 'Extension is not connected.' },
@@ -185,36 +150,7 @@ export async function createBridgeHub(options: BridgeHubOptions) {
       return;
     }
 
-    const effectiveTimeoutMs =
-      Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_RPC_TIMEOUT_MS;
-
-    const wireRequestId = crypto.randomUUID();
-
-    const timer = setTimeout(() => {
-      settlePending(wireRequestId, {
-        ok: false,
-        error: { code: 'TIMEOUT', message: `RPC ${method} timed out.` },
-      });
-    }, effectiveTimeoutMs);
-
-    timer.unref();
-
-    pending.set(wireRequestId, { targetExtension, clientSocket, timer, resolve });
-
-    const sent = sendMcpWireFrame(targetExtension, {
-      type: 'request',
-      requestId: wireRequestId,
-      method,
-      ...(params === undefined ? {} : { params }),
-      timeoutMs: effectiveTimeoutMs,
-    });
-
-    if (!sent) {
-      settlePending(wireRequestId, {
-        ok: false,
-        error: { code: 'EXTENSION_NOT_CONNECTED', message: 'Extension socket is unavailable.' },
-      });
-    }
+    pendingTracker.dispatch(extensionSocket, method, params, timeoutMs, resolve, clientSocket);
   }
 
   function invokeExtension(
@@ -227,24 +163,34 @@ export async function createBridgeHub(options: BridgeHubOptions) {
     });
   }
 
-  function completeAuth(ws: WebSocket, role: 'extension' | 'client') {
-    clearTimer(authTimers, ws, clearTimeout);
+  function promoteExtensionSocket(ws: WebSocket, nextAuth: ExtensionAuthState) {
+    const previous = extensionSocket;
 
-    if (role === 'extension') {
-      const previous = extensionSocket;
+    extensionSocket = ws;
 
-      extensionSocket = ws;
+    extensionAuth = nextAuth;
 
-      if (previous !== null && previous !== ws) {
-        clearTimer(heartbeatTimers, previous, clearInterval);
+    if (previous !== null && previous !== ws) {
+      socketControls.clearHeartbeatTimer(previous);
 
-        failPendingForExtension(previous, 'Extension replaced by newer connection.');
+      pendingTracker.failForExtension(previous, 'Extension replaced by newer connection.');
 
-        previous.close(1000, 'Replaced by new extension connection');
-      }
+      previous.close(1000, 'Replaced by new extension connection');
+    }
+  }
+
+  function completeAuth(
+    ws: WebSocket,
+    role: 'extension' | 'client',
+    nextExtensionAuth?: ExtensionAuthState,
+  ) {
+    socketControls.clearAuthTimer(ws);
+
+    if (role === 'extension' && nextExtensionAuth !== undefined) {
+      promoteExtensionSocket(ws, nextExtensionAuth);
     }
 
-    startHeartbeat(ws);
+    startHeartbeat(ws, role);
 
     sendMcpWireFrame(ws, {
       type: 'auth_ok',
@@ -254,19 +200,25 @@ export async function createBridgeHub(options: BridgeHubOptions) {
     });
   }
 
-  function handleUnauthenticated(
+  function handlePairFrame(
     ws: WebSocket,
     role: 'extension' | 'client',
-    frame: ReturnType<typeof parseMcpWireFrame>,
+    origin: string | undefined,
+    protocolVersion: unknown,
   ) {
-    if (frame === null || frame.type !== 'auth') {
-      failAuth(ws, 'AUTH_FAILED', MCP_WS_CLOSE_AUTH_FAILED, 'Authentication required.');
+    if (role !== 'extension' || origin === undefined) {
+      socketControls.failAuth(
+        ws,
+        'AUTH_FAILED',
+        MCP_WS_CLOSE_AUTH_FAILED,
+        'Pairing is only permitted from an extension connection.',
+      );
 
       return false;
     }
 
-    if (frame.protocolVersion !== MCP_BRIDGE_PROTOCOL_VERSION) {
-      failAuth(
+    if (protocolVersion !== MCP_BRIDGE_PROTOCOL_VERSION) {
+      socketControls.failPair(
         ws,
         'PROTOCOL_MISMATCH',
         MCP_WS_CLOSE_PROTOCOL_MISMATCH,
@@ -276,13 +228,113 @@ export async function createBridgeHub(options: BridgeHubOptions) {
       return false;
     }
 
-    if (frame.role !== role || !verifyTokenTimingSafe(options.token, frame.token)) {
-      failAuth(ws, 'AUTH_FAILED', MCP_WS_CLOSE_AUTH_FAILED, 'Authentication failed.');
+    const current = options.configStore.load();
+
+    if (current.pairedExtensionOrigin !== null) {
+      socketControls.failPair(
+        ws,
+        'PAIRING_LOCKED',
+        MCP_WS_CLOSE_PAIRING_LOCKED,
+        HUB_MESSAGES.pairingLocked,
+      );
 
       return false;
     }
 
-    completeAuth(ws, role);
+    if (extensionSocket !== null) {
+      revokeActiveExtension();
+    }
+
+    const locked = options.configStore.lockPairing(origin);
+
+    socketControls.clearAuthTimer(ws);
+
+    promoteExtensionSocket(ws, { origin, token: locked.token });
+
+    startHeartbeat(ws, 'extension');
+
+    sendMcpWireFrame(ws, {
+      type: 'pair_ok',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      token: locked.token,
+      hubId,
+      extensionConnected: isExtensionConnected(),
+    });
+
+    return true;
+  }
+
+  function handleUnauthenticated(
+    ws: WebSocket,
+    role: 'extension' | 'client',
+    origin: string | undefined,
+    frame: ReturnType<typeof parseMcpWireFrame>,
+  ) {
+    if (frame !== null && frame.type === 'pair') {
+      return handlePairFrame(ws, role, origin, frame.protocolVersion);
+    }
+
+    if (frame === null || frame.type !== 'auth') {
+      socketControls.failAuth(
+        ws,
+        'AUTH_FAILED',
+        MCP_WS_CLOSE_AUTH_FAILED,
+        'Authentication required.',
+      );
+
+      return false;
+    }
+
+    if (frame.protocolVersion !== MCP_BRIDGE_PROTOCOL_VERSION) {
+      socketControls.failAuth(
+        ws,
+        'PROTOCOL_MISMATCH',
+        MCP_WS_CLOSE_PROTOCOL_MISMATCH,
+        'Protocol version mismatch.',
+      );
+
+      return false;
+    }
+
+    const current = options.configStore.load();
+
+    if (frame.role !== role || !verifyTokenTimingSafe(current.token, frame.token)) {
+      socketControls.failAuth(
+        ws,
+        'AUTH_FAILED',
+        MCP_WS_CLOSE_AUTH_FAILED,
+        'Authentication failed.',
+      );
+
+      return false;
+    }
+
+    if (role === 'extension') {
+      if (
+        origin === undefined ||
+        (current.pairedExtensionOrigin !== null && current.pairedExtensionOrigin !== origin)
+      ) {
+        socketControls.failAuth(
+          ws,
+          'AUTH_FAILED',
+          MCP_WS_CLOSE_AUTH_FAILED,
+          'Authentication failed.',
+        );
+
+        return false;
+      }
+
+      const token =
+        current.pairedExtensionOrigin === null
+          ? options.configStore.lockPairing(origin).token
+          : current.token;
+
+      completeAuth(ws, 'extension', { origin, token });
+
+      return true;
+    }
+
+    completeAuth(ws, 'client');
 
     return true;
   }
@@ -302,12 +354,33 @@ export async function createBridgeHub(options: BridgeHubOptions) {
       return;
     }
 
-    if (role === 'extension' && frame.type === 'response') {
-      const entry = pending.get(frame.requestId);
+    if (role === 'extension' && frame.type === 'unpair') {
+      if (ws !== extensionSocket || !ensureActiveExtensionStillAuthorized()) {
+        return;
+      }
 
-      if (entry !== undefined && entry.targetExtension === ws) {
-        settlePending(
+      options.configStore.unpairAndRotate();
+
+      extensionSocket = null;
+
+      extensionAuth = null;
+
+      socketControls.clearHeartbeatTimer(ws);
+
+      pendingTracker.failForExtension(ws, 'Extension unpaired.');
+
+      sendMcpWireFrame(ws, { type: 'unpair_ok' });
+
+      ws.close(1000, 'Unpaired');
+
+      return;
+    }
+
+    if (role === 'extension' && frame.type === 'response') {
+      if (ws === extensionSocket) {
+        pendingTracker.settleIfOwner(
           frame.requestId,
+          ws,
           frame.ok ? { ok: true, data: frame.data } : { ok: false, error: frame.error },
         );
       }
@@ -334,43 +407,44 @@ export async function createBridgeHub(options: BridgeHubOptions) {
     }
   }
 
-  function handleConnection(ws: WebSocket, role: 'extension' | 'client') {
+  function handleConnection(
+    ws: WebSocket,
+    role: 'extension' | 'client',
+    origin: string | undefined,
+  ) {
     allSockets.add(ws);
 
     let authenticated = false;
 
-    const authTimer = setTimeout(() => {
-      if (!authenticated) {
-        ws.close(MCP_WS_CLOSE_AUTH_FAILED, 'Authentication timeout');
-      }
-    }, authTimeoutMs);
-
-    authTimer.unref();
-
-    authTimers.set(ws, authTimer);
+    socketControls.startAuthTimeout(ws, () => authenticated);
 
     ws.on('error', () => ws.terminate());
 
     ws.on('close', () => {
-      clearTimer(authTimers, ws, clearTimeout);
-
-      clearTimer(heartbeatTimers, ws, clearInterval);
+      socketControls.clearSocketTimers(ws);
 
       allSockets.delete(ws);
 
       if (role === 'client') {
-        clearPendingForClient(ws);
+        pendingTracker.clearForClient(ws);
       } else if (extensionSocket === ws) {
         extensionSocket = null;
 
-        failPendingForExtension(ws, 'Extension disconnected.');
+        extensionAuth = null;
+
+        pendingTracker.failForExtension(ws, 'Extension disconnected.');
       }
     });
 
     ws.on('message', (raw, isBinary) => {
       if (isBinary) {
         if (!authenticated) {
-          failAuth(ws, 'AUTH_FAILED', MCP_WS_CLOSE_AUTH_FAILED, 'Binary auth frame rejected.');
+          socketControls.failAuth(
+            ws,
+            'AUTH_FAILED',
+            MCP_WS_CLOSE_AUTH_FAILED,
+            'Binary auth frame rejected.',
+          );
         }
 
         return;
@@ -379,7 +453,7 @@ export async function createBridgeHub(options: BridgeHubOptions) {
       const frame = parseMcpWireFrame(raw);
 
       if (!authenticated) {
-        authenticated = handleUnauthenticated(ws, role, frame);
+        authenticated = handleUnauthenticated(ws, role, origin, frame);
 
         return;
       }
@@ -388,53 +462,9 @@ export async function createBridgeHub(options: BridgeHubOptions) {
     });
   }
 
-  server.on('upgrade', (req, socket, head) => {
-    let pathname: string;
+  attachUpgradeHandler(server, wss, handleConnection);
 
-    try {
-      pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
-    } catch {
-      rejectUpgrade(socket, '400 Bad Request');
-
-      return;
-    }
-
-    const origin = req.headers.origin;
-    const role = pathname === '/extension' ? 'extension' : pathname === '/client' ? 'client' : null;
-
-    if (role === null) {
-      rejectUpgrade(socket, '404 Not Found');
-
-      return;
-    }
-
-    const allowed =
-      role === 'extension' ? isAllowedExtensionOrigin(origin) : isAllowedClientOrigin(origin);
-
-    if (!allowed) {
-      rejectUpgrade(socket, '403 Forbidden');
-
-      return;
-    }
-
-    wss.handleUpgrade(req, socket, head, (ws) => handleConnection(ws, role));
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    const onError = (error: Error) => {
-      server.off('listening', onListening);
-
-      reject(error);
-    };
-
-    const onListening = () => {
-      server.off('error', onError);
-
-      resolve();
-    };
-
-    server.once('error', onError).once('listening', onListening).listen(options.port, '127.0.0.1');
-  });
+  const boundPort = await listenOnLoopback(server, listenPort);
 
   function close() {
     if (closePromise !== null) {
@@ -445,47 +475,19 @@ export async function createBridgeHub(options: BridgeHubOptions) {
 
     extensionSocket = null;
 
-    failPendingForExtension(null, 'Bridge hub closed.');
+    extensionAuth = null;
 
-    for (const timer of authTimers.values()) clearTimeout(timer);
+    pendingTracker.failForExtension(null, 'Bridge hub closed.');
 
-    authTimers.clear();
+    socketControls.clearAll();
 
-    for (const timer of heartbeatTimers.values()) clearInterval(timer);
-
-    heartbeatTimers.clear();
-
-    const socketsToClose = [...allSockets];
-
-    for (const ws of socketsToClose) {
-      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-        ws.close(1001, 'Hub closing');
-      }
-    }
-
-    const forceTimer = setTimeout(() => {
-      for (const ws of socketsToClose) {
-        if (ws.readyState !== WebSocket.CLOSED) ws.terminate();
-      }
-    }, CLOSE_GRACE_MS);
-
-    forceTimer.unref();
-
-    closePromise = new Promise<void>((resolve) => {
-      wss.close(() => {
-        server.close(() => {
-          clearTimeout(forceTimer);
-
-          resolve();
-        });
-      });
-    });
+    closePromise = closeServerWithSockets(server, wss, allSockets, CLOSE_GRACE_MS);
 
     return closePromise;
   }
 
   return {
-    port: (server.address() as AddressInfo).port,
+    port: boundPort,
     hubId,
     isExtensionConnected,
     invokeExtension,

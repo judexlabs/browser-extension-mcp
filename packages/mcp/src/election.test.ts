@@ -1,5 +1,8 @@
+import fs from 'node:fs/promises';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import {
   MCP_BRIDGE_PROTOCOL_VERSION,
   MCP_WS_CLOSE_AUTH_FAILED,
@@ -8,6 +11,11 @@ import {
 } from '@judexlabs/browser-extension-protocol';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import WebSocket, { WebSocketServer } from 'ws';
+import {
+  createFileBridgeConfigStore,
+  createMemoryBridgeConfigStore,
+  type BridgeConfigStore,
+} from './config.ts';
 import { createBridgeTransport, type BridgeTransport } from './election.ts';
 
 const TEST_TOKEN = 'election-secret-token';
@@ -16,6 +24,7 @@ const EXT_ORIGIN = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
 const activeTransports: BridgeTransport[] = [];
 const activeSockets: WebSocket[] = [];
 const activeServers: http.Server[] = [];
+const tempDirs: string[] = [];
 
 function trackTransport(transport: BridgeTransport) {
   activeTransports.push(transport);
@@ -171,24 +180,28 @@ afterEach(async () => {
       server.close(() => resolve());
     });
   }
+
+  for (const dir of tempDirs.splice(0)) {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 });
 
 describe('createBridgeTransport', () => {
   it('elects first instance as hub and second as relay, both invoking extension RPCs', async () => {
     const port = await allocateFreePort();
 
+    const configStore = createMemoryBridgeConfigStore({ port, token: TEST_TOKEN });
+
     const first = trackTransport(
       createBridgeTransport({
-        port,
-        token: TEST_TOKEN,
+        configStore,
         failoverDelayRangeMs: [10, 40],
       }),
     );
 
     const second = trackTransport(
       createBridgeTransport({
-        port,
-        token: TEST_TOKEN,
+        configStore,
         failoverDelayRangeMs: [10, 40],
       }),
     );
@@ -222,18 +235,18 @@ describe('createBridgeTransport', () => {
   it('promotes surviving relay to hub after jitter when first hub closes', async () => {
     const port = await allocateFreePort();
 
+    const configStore = createMemoryBridgeConfigStore({ port, token: TEST_TOKEN });
+
     const first = trackTransport(
       createBridgeTransport({
-        port,
-        token: TEST_TOKEN,
+        configStore,
         failoverDelayRangeMs: [10, 40],
       }),
     );
 
     const second = trackTransport(
       createBridgeTransport({
-        port,
-        token: TEST_TOKEN,
+        configStore,
         failoverDelayRangeMs: [10, 40],
       }),
     );
@@ -346,8 +359,7 @@ describe('createBridgeTransport', () => {
 
     const relay = trackTransport(
       createBridgeTransport({
-        port,
-        token: 'wrong-token',
+        configStore: createMemoryBridgeConfigStore({ port, token: 'wrong-token' }),
         failoverDelayRangeMs: [10, 20],
       }),
     );
@@ -386,8 +398,7 @@ describe('createBridgeTransport', () => {
 
     const relay = trackTransport(
       createBridgeTransport({
-        port,
-        token: 'mismatch-token',
+        configStore: createMemoryBridgeConfigStore({ port, token: 'mismatch-token' }),
         failoverDelayRangeMs: [10, 20],
       }),
     );
@@ -442,8 +453,7 @@ describe('createBridgeTransport', () => {
 
     const transport = trackTransport(
       createBridgeTransport({
-        port,
-        token: TEST_TOKEN,
+        configStore: createMemoryBridgeConfigStore({ port, token: TEST_TOKEN }),
         failoverDelayRangeMs: [60_000, 120_000],
       }),
     );
@@ -483,5 +493,118 @@ describe('createBridgeTransport', () => {
     expect(transport.getRole()).toBe('stopped');
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('reloads rotated token from file-backed store when relay fails over to hub', async () => {
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'judex-mcp-election-'));
+
+    tempDirs.push(homeDir);
+
+    const port = await allocateFreePort();
+
+    const configStore = createFileBridgeConfigStore({ homeDir });
+
+    const initialToken = configStore.load().token;
+
+    const first = trackTransport(
+      createBridgeTransport({ configStore, port, failoverDelayRangeMs: [10, 30] }),
+    );
+
+    const second = trackTransport(
+      createBridgeTransport({ configStore, port, failoverDelayRangeMs: [10, 30] }),
+    );
+
+    await first.start();
+
+    await second.start();
+
+    expect(first.getRole()).toBe('hub');
+
+    expect(second.getRole()).toBe('relay');
+
+    const ext = trackSocket(
+      new WebSocket(`ws://127.0.0.1:${port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
+    );
+
+    await waitForOpen(ext);
+
+    const pairReplyPromise = waitForFrame(ext);
+
+    sendJson(ext, { type: 'pair', protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION });
+
+    expect(await pairReplyPromise).toMatchObject({ type: 'pair_ok', token: initialToken });
+
+    const unpairReplyPromise = waitForFrame(ext);
+
+    sendJson(ext, { type: 'unpair' });
+
+    expect(await unpairReplyPromise).toEqual({ type: 'unpair_ok' });
+
+    const rotatedToken = configStore.load().token;
+
+    expect(rotatedToken).not.toBe(initialToken);
+
+    await first.close();
+
+    await expect.poll(() => second.getRole(), { timeout: 2_000, interval: 10 }).toBe('hub');
+
+    const third = trackTransport(
+      createBridgeTransport({ configStore, port, failoverDelayRangeMs: [10, 30] }),
+    );
+
+    await third.start();
+
+    expect(third.getRole()).toBe('relay');
+
+    await connectEchoExtension(port, rotatedToken, 'ext-rotated');
+
+    expect(await third.invoke('list_tabs', undefined, 5_000)).toEqual({
+      ok: true,
+      data: { label: 'ext-rotated', method: 'list_tabs', params: undefined },
+    });
+  });
+
+  it('retries once and authenticates as relay when token rotates mid-auth', async () => {
+    const port = await allocateFreePort();
+
+    const server = await startAuthRejectingServer(
+      port,
+      'AUTH_FAILED',
+      MCP_WS_CLOSE_AUTH_FAILED,
+      'Invalid token.',
+    );
+
+    let loadCount = 0;
+
+    const racyStore: BridgeConfigStore = {
+      configPath: 'memory://racy-mcp-bridge.json',
+      port,
+      load: () => {
+        loadCount += 1;
+
+        return {
+          port,
+          token: loadCount === 1 ? 'stale-token' : TEST_TOKEN,
+          pairedExtensionOrigin: null,
+        };
+      },
+      lockPairing: (origin) => ({ port, token: TEST_TOKEN, pairedExtensionOrigin: origin }),
+      unpairAndRotate: () => ({ port, token: TEST_TOKEN, pairedExtensionOrigin: null }),
+    };
+
+    const relay = trackTransport(
+      createBridgeTransport({
+        configStore: racyStore,
+        failoverDelayRangeMs: [10, 20],
+      }),
+    );
+
+    await relay.start();
+
+    expect(relay.getRole()).toBe('relay');
+
+    expect(server.getClientConnections()).toBe(2);
+
+    expect(loadCount).toBeGreaterThanOrEqual(3);
   });
 });

@@ -7,6 +7,8 @@ import {
 } from '@judexlabs/browser-extension-protocol';
 import WebSocket from 'ws';
 import { parseMcpWireFrame, sendMcpWireFrame } from './auth.ts';
+import type { BridgeConfigStore } from './config.ts';
+import { closeSocketGracefully, isAddrInUse, randomDelayMs } from './election-helpers.ts';
 import { createBridgeHub, type BridgeHub, type BridgeRpcResult } from './hub.ts';
 
 const DEFAULT_FAILOVER_DELAY_RANGE_MS: [number, number] = [100, 400];
@@ -21,8 +23,8 @@ export type BridgeTransportRole =
   | 'stopped';
 
 export interface BridgeTransportOptions {
-  port: number;
-  token: string;
+  configStore: BridgeConfigStore;
+  port?: number;
   authTimeoutMs?: number;
   heartbeatMs?: number;
   failoverDelayRangeMs?: [number, number];
@@ -44,24 +46,8 @@ interface PendingRelayCall {
   resolve: (result: BridgeRpcResult) => void;
 }
 
-function randomDelayMs(range: [number, number]) {
-  const [minMs, maxMs] = range;
-  const low = Math.max(0, Math.min(minMs, maxMs));
-  const high = Math.max(low, Math.max(minMs, maxMs));
-
-  return low + Math.floor(Math.random() * (high - low + 1));
-}
-
-function isAddrInUse(error: unknown) {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as NodeJS.ErrnoException).code === 'EADDRINUSE'
-  );
-}
-
 export function createBridgeTransport(options: BridgeTransportOptions) {
+  const port = options.port ?? options.configStore.port;
   const failoverRange = options.failoverDelayRangeMs ?? DEFAULT_FAILOVER_DELAY_RANGE_MS;
   const pendingRelay = new Map<string, PendingRelayCall>();
 
@@ -71,6 +57,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
   let failoverTimer: ReturnType<typeof setTimeout> | null = null;
   let startPromise: Promise<void> | null = null;
   let pendingStartSettle: (() => void) | null = null;
+  let retriedStaleToken = false;
   let disposed = false;
 
   function flushStartSettle() {
@@ -143,6 +130,16 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
     failoverTimer.unref();
   }
 
+  function tryRetryRotatedToken(attemptToken: string) {
+    if (retriedStaleToken || options.configStore.load().token === attemptToken) {
+      return false;
+    }
+
+    retriedStaleToken = true;
+
+    return true;
+  }
+
   function connectRelay(onSettled?: () => void, onFatal?: (error: unknown) => void) {
     if (disposed || isLatched()) {
       onSettled?.();
@@ -150,6 +147,8 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       return;
     }
 
+    const attemptToken = options.configStore.load().token;
+    let retryingForRotatedToken = false;
     let settled = false;
 
     const finish = () => {
@@ -163,7 +162,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
     let ws: WebSocket;
 
     try {
-      ws = new WebSocket(`ws://127.0.0.1:${options.port}/client`);
+      ws = new WebSocket(`ws://127.0.0.1:${port}/client`);
     } catch (error: unknown) {
       if (onFatal !== undefined) {
         onFatal(error);
@@ -188,7 +187,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       sendMcpWireFrame(ws, {
         type: 'auth',
         protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-        token: options.token,
+        token: attemptToken,
         role: 'client',
       });
     });
@@ -207,6 +206,8 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       if (frame.type === 'auth_ok') {
         authenticated = true;
 
+        retriedStaleToken = false;
+
         role = 'relay';
 
         finish();
@@ -215,6 +216,14 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       }
 
       if (frame.type === 'auth_error') {
+        if (frame.code === 'AUTH_FAILED' && tryRetryRotatedToken(attemptToken)) {
+          retryingForRotatedToken = true;
+
+          ws.close();
+
+          return;
+        }
+
         latchAuthFailure(
           frame.code === 'PROTOCOL_MISMATCH' ? 'protocol_mismatch' : 'auth_mismatch',
           frame.message,
@@ -257,7 +266,16 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       if (code === MCP_WS_CLOSE_PROTOCOL_MISMATCH && !isLatched()) {
         latchAuthFailure('protocol_mismatch', 'Protocol version mismatch.');
       } else if (code === MCP_WS_CLOSE_AUTH_FAILED && !isLatched()) {
-        latchAuthFailure('auth_mismatch', 'Authentication failed.');
+        if (retryingForRotatedToken || tryRetryRotatedToken(attemptToken)) {
+          retryingForRotatedToken = true;
+
+          failAllPendingRelay({
+            ok: false,
+            error: { code: 'EXTENSION_NOT_CONNECTED', message: 'Bridge hub disconnected.' },
+          });
+        } else {
+          latchAuthFailure('auth_mismatch', 'Authentication failed.');
+        }
       } else {
         failAllPendingRelay({
           ok: false,
@@ -288,8 +306,8 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
 
     try {
       const createdHub = await createBridgeHub({
-        port: options.port,
-        token: options.token,
+        configStore: options.configStore,
+        port,
         ...(options.authTimeoutMs === undefined ? {} : { authTimeoutMs: options.authTimeoutMs }),
         ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
       });
@@ -436,23 +454,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
     relaySocket = null;
 
     if (activeRelay !== null && activeRelay.readyState !== WebSocket.CLOSED) {
-      await new Promise<void>((resolve) => {
-        const forceTimer = setTimeout(() => {
-          activeRelay.terminate();
-
-          resolve();
-        }, CLOSE_GRACE_MS);
-
-        forceTimer.unref();
-
-        activeRelay.once('close', () => {
-          clearTimeout(forceTimer);
-
-          resolve();
-        });
-
-        activeRelay.close(1000, 'Transport closing');
-      });
+      await closeSocketGracefully(activeRelay, CLOSE_GRACE_MS);
     }
 
     const activeHub = hub;

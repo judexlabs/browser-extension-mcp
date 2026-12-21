@@ -13,6 +13,14 @@ interface ParsedAuthCandidate {
   clientVersion?: string;
 }
 
+interface ParsedPairCandidate {
+  type: 'pair';
+  protocolVersion: unknown;
+  clientVersion?: string;
+}
+
+const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[a-z0-9-]+$/i;
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -42,7 +50,7 @@ function rawDataToString(raw: WebSocket.RawData) {
 }
 
 export function isAllowedExtensionOrigin(origin: string | undefined) {
-  return origin !== undefined && origin.startsWith('chrome-extension://');
+  return origin !== undefined && EXTENSION_ORIGIN_PATTERN.test(origin);
 }
 
 export function isAllowedClientOrigin(origin: string | undefined) {
@@ -107,6 +115,44 @@ export function parseMcpWireFrame(raw: WebSocket.RawData) {
         typeof parsed.message === 'string'
         ? (parsed as Extract<McpWireFrame, { type: 'auth_error' }>)
         : null;
+    }
+
+    case 'pair': {
+      if (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string') {
+        return null;
+      }
+
+      const candidate: ParsedPairCandidate = {
+        type: 'pair',
+        protocolVersion: parsed.protocolVersion,
+        ...(parsed.clientVersion === undefined ? {} : { clientVersion: parsed.clientVersion }),
+      };
+
+      return candidate;
+    }
+
+    case 'pair_ok': {
+      return parsed.protocolVersion === MCP_BRIDGE_PROTOCOL_VERSION &&
+        isNonEmptyString(parsed.token) &&
+        typeof parsed.hubId === 'string' &&
+        typeof parsed.extensionConnected === 'boolean'
+        ? (parsed as Extract<McpWireFrame, { type: 'pair_ok' }>)
+        : null;
+    }
+
+    case 'pair_error': {
+      return (parsed.code === 'PAIRING_LOCKED' || parsed.code === 'PROTOCOL_MISMATCH') &&
+        typeof parsed.message === 'string'
+        ? (parsed as Extract<McpWireFrame, { type: 'pair_error' }>)
+        : null;
+    }
+
+    case 'unpair': {
+      return { type: 'unpair' } as Extract<McpWireFrame, { type: 'unpair' }>;
+    }
+
+    case 'unpair_ok': {
+      return { type: 'unpair_ok' } as Extract<McpWireFrame, { type: 'unpair_ok' }>;
     }
 
     case 'ping':
