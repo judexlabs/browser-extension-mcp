@@ -19,6 +19,7 @@ export const HUB_MESSAGES = {
   pairingReset: 'Bridge pairing was reset on the host. Click Re-pair in Judex Options #mcp.',
   pairingLocked:
     'Bridge is already paired to another extension instance. Run judex-mcp --reset-pairing to re-pair.',
+  clientPairingForbidden: 'Pairing commands are only permitted from an extension connection.',
 } as const;
 
 function rejectUpgrade(

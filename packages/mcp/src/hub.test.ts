@@ -780,37 +780,50 @@ describe('createBridgeHub', () => {
 
     const pairedExt = await connectPaired(hub.port, EXT_ORIGIN);
 
+    async function expectRejected(ws: WebSocket, payload: unknown) {
+      const replyPromise = waitForFrame(ws);
+      const closePromise = waitForClose(ws);
+
+      sendJson(ws, payload);
+
+      expect(await replyPromise).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
+
+      expect((await closePromise).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
+    }
+
     const unauthExt = trackSocket(
       new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN_B } }),
     );
 
     await waitForOpen(unauthExt);
 
-    const unauthReplyPromise = waitForFrame(unauthExt);
-    const unauthClosePromise = waitForClose(unauthExt);
+    await expectRejected(unauthExt, { type: 'unpair' });
 
-    sendJson(unauthExt, { type: 'unpair' });
+    const unauthClientPair = trackSocket(new WebSocket(`ws://127.0.0.1:${hub.port}/client`));
 
-    expect(await unauthReplyPromise).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
+    await waitForOpen(unauthClientPair);
 
-    expect((await unauthClosePromise).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
+    await expectRejected(unauthClientPair, {
+      type: 'pair',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+    });
 
-    const unauthClient = trackSocket(new WebSocket(`ws://127.0.0.1:${hub.port}/client`));
+    const unauthClientUnpair = trackSocket(new WebSocket(`ws://127.0.0.1:${hub.port}/client`));
 
-    await waitForOpen(unauthClient);
+    await waitForOpen(unauthClientUnpair);
 
-    const clientPairReplyPromise = waitForFrame(unauthClient);
-    const clientPairClosePromise = waitForClose(unauthClient);
+    await expectRejected(unauthClientUnpair, { type: 'unpair' });
 
-    sendJson(unauthClient, { type: 'pair', protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION });
+    const authClientPair = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
 
-    expect(await clientPairReplyPromise).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
+    await expectRejected(authClientPair.ws, {
+      type: 'pair',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+    });
 
-    expect((await clientPairClosePromise).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
+    const authClientUnpair = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
 
-    const client = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
-
-    sendJson(client.ws, { type: 'unpair' });
+    await expectRejected(authClientUnpair.ws, { type: 'unpair' });
 
     const incomingPromise = waitForFrame(pairedExt.ws);
     const rpcPromise = hub.invokeExtension('list_tabs', undefined, 5_000);
