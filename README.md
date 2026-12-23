@@ -5,7 +5,7 @@ Public protocol contracts, MCP server, and multi-harness agent plugin for connec
 ## What's Included
 
 - **`@judexlabs/inquest-protocol`** (`packages/protocol`) — Zero-dependency TypeScript contracts, rule catalog, MCP wire frames, and pure Markdown/CSS agent formatters.
-- **`@judexlabs/inquest-mcp`** (`packages/mcp`) — Local `stdio` MCP server with an auto-electing loopback WebSocket hub (`127.0.0.1`), 14 UI-audit and design-review tools, and a DeepSeek Harness (`dsh`) bundle.
+- **`@judexlabs/inquest-mcp`** (`packages/mcp`) — Local `stdio` MCP server with an auto-electing loopback WebSocket hub (`127.0.0.1`), 16 UI-audit, design-review, and SEO/GEO tools, and a DeepSeek Harness (`dsh`) bundle.
 - **`plugins/inquest`** — Canonical `inquest` agent skill, lightweight `AGENTS.md` rule, and native manifests for Antigravity, Claude Code, and Codex.
 
 ## Quick Start

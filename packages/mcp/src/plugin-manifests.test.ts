@@ -278,12 +278,10 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     const claudeMarketplace = readJson('.claude-plugin/marketplace.json');
     const codexMarketplace = readJson('.agents/plugins/marketplace.json');
 
-    expect(mcpPkg.version).toBe('0.1.0');
     expect(mcpPkg.version).toMatch(SEMVER_PATTERN);
 
     for (const manifest of [agyManifest, claudeManifest, codexManifest]) {
       expect(manifest.name).toBe('inquest');
-      expect(manifest.version).toBe('0.1.0');
       expect(manifest.version).toBe(mcpPkg.version);
       expect(manifest.homepage).toBe('https://github.com/judexlabs/inquest-mcp');
       expect(manifest.repository).toBe('https://github.com/judexlabs/inquest-mcp');
@@ -297,7 +295,6 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
 
     expect(claudePlugins).toHaveLength(1);
     expect(claudePlugins[0]?.name).toBe('inquest');
-    expect(claudePlugins[0]?.version).toBe('0.1.0');
     expect(claudePlugins[0]?.version).toBe(mcpPkg.version);
     expect(claudePlugins[0]?.source).toBe('./plugins/inquest');
     expect(claudePlugins[0]?.homepage).toBe('https://github.com/judexlabs/inquest-mcp');
@@ -430,7 +427,6 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
     expect(pkg.private).toBeUndefined();
     expect(pkg.publishConfig).toEqual({ access: 'public' });
     expect(pkg.license).toBe('MIT');
-    expect(pkg.version).toBe('0.1.0');
     expect(pkg.version).toMatch(SEMVER_PATTERN);
     expect(pkg.icon).toBe('./dist/icon.svg');
     expect(pkg.bin).toEqual({ 'inquest-mcp': './dist/cli.js' });
@@ -511,7 +507,6 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
     expect(protocolPkg.private).toBeUndefined();
     expect(protocolPkg.publishConfig).toEqual({ access: 'public' });
     expect(protocolPkg.license).toBe('MIT');
-    expect(protocolPkg.version).toBe('0.1.0');
     expect(protocolPkg.version).toMatch(SEMVER_PATTERN);
     expect(protocolPkg.files).toEqual(['dist', 'CHANGELOG.md', 'LICENSE', 'README.md']);
     expect(Object.keys(protocolDeps)).toEqual([]);

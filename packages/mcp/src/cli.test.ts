@@ -404,7 +404,6 @@ describe('inquest-mcp CLI bundle', () => {
     };
 
     expect(initResult.serverInfo?.name).toBe('inquest');
-    expect(initResult.serverInfo?.version).toBe('0.1.0');
     expect(initResult.serverInfo?.version).toBe(mcpPackageJson.version);
     expect(initResult.serverInfo?.title).toBe('Inquest');
 
