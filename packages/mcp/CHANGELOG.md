@@ -2,6 +2,17 @@
 
 All notable changes to this package will be documented in this file.
 
+## [0.2.0](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.2.0) - 2026-12-23
+
+### Features
+
+- **mcp,plugin:** Add SEO/GEO tools, compat guidance, skill docs, and anti-leak guards ([a5d2d84](https://github.com/judexlabs/inquest-mcp/commit/a5d2d8409db443765e34a6c336a7b8896cfcc128))
+- **protocol:** Add SEO/GEO audit contracts, public catalog, and formatters ([5fe1d0c](https://github.com/judexlabs/inquest-mcp/commit/5fe1d0c9f94e735505eba625dec3f8d9e8841930))
+
+### Dependencies
+
+- Updated bundled @judexlabs/inquest-protocol to 0.2.0
+
 ## [0.1.0] - 2026-12-22
 
 ### Bug Fixes
