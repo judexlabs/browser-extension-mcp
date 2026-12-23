@@ -4,8 +4,8 @@ description: >-
   Audit and verify live web pages open in Chrome using the Inquest MCP bridge:
   run deterministic layout, overflow, contrast, design-drift, and slop inquests,
   inspect PageDossier tokens, bind DesignSpec contracts, hand off live pinned
-  Probe elements and Review Notes, preview WCAG-guarded themes, or troubleshoot
-  Inquest MCP pairing.
+  Probe elements and Review Notes, preview WCAG-guarded themes, run SEO/GEO
+  audits, or troubleshoot Inquest MCP pairing.
 ---
 
 # Inquest
@@ -30,6 +30,8 @@ Inquest connects over a local MCP bridge to the user's **live running Chrome tab
 | `inquest_set_design_spec`      | Bind JSON `spec`, parse `rawText`, `lockCurrentPage`, or `clear` origin contract  | Updates per-origin stored contract   |
 | `inquest_get_review_notes`     | List pinned Review Notes on the route (`open`, `resolved`, or `all`)              | Read-only                            |
 | `inquest_resolve_review_notes` | Resolve or reopen Review Notes by ID with an optional resolution note             | Updates route note status            |
+| `inquest_run_seo_geo`          | Run deterministic SEO/GEO audit with optional network probes and diff baseline    | Read-only (anonymous same-origin)    |
+| `inquest_get_seo_geo_report`   | Read cached SEO/GEO report and optional AI advice without re-running probes       | Read-only                            |
 
 ## Workflow Routing
 
@@ -40,6 +42,7 @@ Read the matching reference file before running multi-step flows:
 | Audit UI defects, design drift, slop, or verify code edits with diff baselines  | `references/audit-loop.md`            |
 | Inspect a pinned Probe element, box model, CSSOM, source hints, or spacing      | `references/probe-handoff.md`         |
 | Bind a `DESIGN.md` / CSS contract, audit drift/slop, or close Review Notes      | `references/design-spec.md`           |
+| Run SEO/GEO audits, verify diffs, or simulate production crawl/AI checks        | `references/seo-geo-audit.md`         |
 | Preview palettes, dark/light themes, WCAG contrast fixes, or export `:root` CSS | `references/theme-sandbox.md`         |
 | Pair Chrome with MCP or resolve bridge/origin/tab errors                        | `references/setup-troubleshooting.md` |
 

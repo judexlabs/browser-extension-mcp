@@ -5,6 +5,8 @@ export const tabIdSchema = z.number().int().positive().optional();
 
 export const outputFormatSchema = z.enum(['json', 'markdown', 'both']).default('both');
 
+export const seoGeoEnvironmentModeSchema = z.enum(['auto', 'dev', 'prod']).default('auto');
+
 const partialRolesSchema = z.object({
   canvas: z.string().min(1).optional(),
   surface: z.string().min(1).optional(),

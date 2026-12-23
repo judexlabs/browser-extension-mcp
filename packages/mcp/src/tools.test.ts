@@ -14,8 +14,15 @@ import {
   type McpTabSummary,
   type PageDossier,
   type ReviewNotesRpcResult,
+  type SeoGeoAiAdvice,
+  type SeoGeoGetReportRpcResult,
+  type SeoGeoReport,
+  type SeoGeoReportSummary,
+  type SeoGeoRunRpcResult,
   type ThemePreviewRpcResult,
   type Verdict,
+  SEO_GEO_AI_SCHEMA_VERSION,
+  SEO_GEO_SCHEMA_VERSION,
 } from '@judexlabs/inquest-protocol';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -32,12 +39,14 @@ const EXPECTED_TOOLS = [
   'inquest_get_dossier',
   'inquest_get_page_state',
   'inquest_get_review_notes',
+  'inquest_get_seo_geo_report',
   'inquest_list_tabs',
   'inquest_preview_theme',
   'inquest_probe_element',
   'inquest_resolve_review_notes',
   'inquest_restore_theme',
   'inquest_run',
+  'inquest_run_seo_geo',
   'inquest_set_design_spec',
 ];
 
@@ -294,6 +303,154 @@ const SAMPLE_REVIEW_NOTES_RESULT: ReviewNotesRpcResult & { resolvedTab: McpResol
   resolvedTab: RESOLVED_TAB,
 };
 
+const SAMPLE_SEO_GEO_SUMMARY: SeoGeoReportSummary = {
+  url: RESOLVED_TAB.url,
+  routeKey: RESOLVED_TAB.url,
+  timestamp: 1_700_000_000_000,
+  resolvedEnvironment: 'dev',
+  networkProbesEnabled: true,
+  seoScore: 86,
+  geoScore: 52,
+  failCount: 2,
+  warnCount: 3,
+  hasAiAdvice: true,
+};
+
+const SAMPLE_SEO_GEO_REPORT: SeoGeoReport = {
+  schemaVersion: SEO_GEO_SCHEMA_VERSION,
+  url: RESOLVED_TAB.url,
+  routeKey: RESOLVED_TAB.url,
+  title: RESOLVED_TAB.title,
+  timestamp: 1_700_000_000_000,
+  durationMs: 42,
+  requestedEnvironment: 'auto',
+  resolvedEnvironment: 'dev',
+  networkProbesEnabled: true,
+  scores: {
+    seo: 86,
+    geo: 52,
+    capsApplied: [],
+    byDimension: [
+      {
+        dimension: 'crawlability',
+        seoScore: 86,
+        geoScore: 52,
+        passCount: 2,
+        warnCount: 1,
+        failCount: 1,
+        infoCount: 0,
+        skippedCount: 0,
+      },
+    ],
+  },
+  summary: {
+    passCount: 1,
+    warnCount: 1,
+    failCount: 1,
+    infoCount: 0,
+    skippedCount: 0,
+  },
+  checks: [
+    {
+      id: 'crawl/ssr-content-parity',
+      dimension: 'crawlability',
+      targets: ['seo', 'geo'],
+      status: 'fail',
+      priority: 'P0',
+      summary: 'Raw HTML lacks rendered body content.',
+      evidence: { rawTextUnits: 0, domTextUnits: 240 },
+      fixHint: 'Render core content and h1 in SSR/SSG HTML.',
+      issues: [
+        {
+          code: 'ssr-empty-shell',
+          severity: 'fail',
+          message: 'Raw HTML returned an empty app shell.',
+          selector: '#root',
+        },
+      ],
+    },
+  ],
+  ssrParity: {
+    available: true,
+    rawStatus: 200,
+    rawTextUnits: 0,
+    domTextUnits: 240,
+    retentionRatio: 0,
+    rawHasH1: false,
+    domHasH1: true,
+    h1Matches: false,
+    rawHasTitle: true,
+    rawHasDescription: true,
+    rawHasCanonical: false,
+    rawJsonLdCount: 0,
+    domJsonLdCount: 1,
+    truncatedHtml: false,
+  },
+  crawlerMatrix: null,
+  discoveryFiles: [],
+  jsonLdBlocks: [],
+  citability: {
+    mainTextUnits: 240,
+    hasSemanticLandmark: true,
+    leadAnswerCandidate: true,
+    leadAnswerUnits: 45,
+    listCount: 1,
+    tableCount: 0,
+    faqDetected: false,
+    numericFactCount: 3,
+    externalRefCount: 2,
+    imageCount: 1,
+    missingAltCount: 0,
+    weakAnchorCount: 0,
+    hasAuthor: false,
+    hasPublishedDate: false,
+    hasModifiedDate: false,
+    hasSameAs: false,
+    hasBreadcrumb: false,
+  },
+};
+
+const SAMPLE_SEO_GEO_AI_ADVICE: SeoGeoAiAdvice = {
+  schemaVersion: SEO_GEO_AI_SCHEMA_VERSION,
+  routeKey: RESOLVED_TAB.url,
+  timestamp: 1_700_000_000_500,
+  durationMs: 1200,
+  locale: 'en',
+  provider: 'openai-compatible',
+  model: 'gpt-4o-mini',
+  inferredQueries: ['dashboard metrics overview'],
+  citabilityAssessment: {
+    level: 'moderate',
+    summary: 'Readable structure, but rendered client-side only.',
+  },
+  recommendations: [
+    {
+      id: 'rec-1',
+      target: 'geo',
+      impact: 'high',
+      title: 'Pre-render primary content',
+      rationale: 'No-JS crawlers see an empty shell.',
+      suggestion: 'Emit SSR HTML for main dashboard overview copy.',
+      relatedCheckIds: ['crawl/ssr-content-parity'],
+    },
+  ],
+  drafts: {
+    titleSuggestion: 'Dashboard Overview — Metrics & Status',
+  },
+};
+
+const SAMPLE_SEO_GEO_RUN_RESULT: SeoGeoRunRpcResult = {
+  report: SAMPLE_SEO_GEO_REPORT,
+  aiAdvice: null,
+  resolvedTab: RESOLVED_TAB,
+};
+
+const SAMPLE_SEO_GEO_GET_RESULT: SeoGeoGetReportRpcResult = {
+  report: SAMPLE_SEO_GEO_REPORT,
+  aiAdvice: SAMPLE_SEO_GEO_AI_ADVICE,
+  resolvedTab: RESOLVED_TAB,
+};
+
 const SAMPLE_VERDICT_WITH_DIFF_AND_SOURCE: Verdict = {
   ...SAMPLE_VERDICT,
   findings: [
@@ -390,7 +547,7 @@ afterEach(async () => {
 });
 
 describe('Inquest MCP tools', () => {
-  it('lists the exact 14 inquest_* tools and exposes 06B Meridian Split serverInfo metadata', async () => {
+  it('lists the exact 16 inquest_* tools and exposes 06B Meridian Split serverInfo metadata', async () => {
     const { client } = await connectTestClient(() => ({ ok: true, data: [] }));
 
     const serverInfo = client.getServerVersion();
@@ -421,7 +578,7 @@ describe('Inquest MCP tools', () => {
     expect(names).toEqual(EXPECTED_TOOLS);
   });
 
-  it('forwards all 14 tools with expected RPC method names, timeouts, and payloads', async () => {
+  it('forwards all 16 tools with expected RPC method names, timeouts, and payloads', async () => {
     const pageState = {
       ...createIdlePageJudgeState(),
       overlayActive: true,
@@ -429,6 +586,7 @@ describe('Inquest MCP tools', () => {
       dossier: SAMPLE_DOSSIER,
       designSpecSummary: SAMPLE_DESIGN_SPEC_RESULT.summary,
       reviewNotesSummary: SAMPLE_REVIEW_NOTES_RESULT.summary,
+      seoGeoSummary: SAMPLE_SEO_GEO_SUMMARY,
     };
 
     const { calls, invokeTool } = await connectTestClient((method, params) => {
@@ -492,13 +650,15 @@ describe('Inquest MCP tools', () => {
         case 'get_review_notes':
         case 'resolve_review_notes':
           return { ok: true, data: SAMPLE_REVIEW_NOTES_RESULT };
-        default:
+        case 'run_seo_geo':
+          return { ok: true, data: SAMPLE_SEO_GEO_RUN_RESULT };
+        case 'get_seo_geo_report':
           return {
-            ok: false,
-            error: {
-              code: 'EXECUTION_FAILED',
-              message: `Unexpected RPC method: ${method}`,
-            },
+            ok: true,
+            data:
+              params?.includeAiAdvice === false
+                ? { ...SAMPLE_SEO_GEO_GET_RESULT, aiAdvice: null }
+                : SAMPLE_SEO_GEO_GET_RESULT,
           };
       }
     });
@@ -517,6 +677,11 @@ describe('Inquest MCP tools', () => {
     expect(getTextBlocks(stateBoth)).toHaveLength(2);
     expect(getTextBlocks(stateBoth)[0]).toContain('Editorial Light');
     expect(getTextBlocks(stateBoth)[0]).toContain('1 open');
+
+    expect(getTextBlocks(stateBoth)[0]).toContain(
+      '- **SEO/GEO:** SEO 86 / GEO 52, fail 2, warn 3, env dev',
+    );
+
     expect(stateBoth.structuredContent).toMatchObject({ resolvedTab: RESOLVED_TAB });
 
     const inquestMd = await invokeTool('inquest_run', {
@@ -636,6 +801,45 @@ describe('Inquest MCP tools', () => {
 
     expect(getTextBlocks(resolveNotesRes)[0]).toContain('## Review Notes (1)');
 
+    const runSeoGeoRes = await invokeTool('inquest_run_seo_geo', { tabId: 7 });
+
+    expect(runSeoGeoRes.isError).not.toBe(true);
+    expect(getTextBlocks(runSeoGeoRes)).toHaveLength(2);
+    expect(getTextBlocks(runSeoGeoRes)[0]).toContain('## SEO / GEO Audit');
+    expect(getTextBlocks(runSeoGeoRes)[0]).toContain('crawl/ssr-content-parity');
+    expect(runSeoGeoRes.structuredContent).toMatchObject({ resolvedTab: RESOLVED_TAB });
+
+    const runSeoGeoOverrideRes = await invokeTool('inquest_run_seo_geo', {
+      tabId: 7,
+      environmentMode: 'prod',
+      includeNetworkProbes: false,
+      resetBaseline: true,
+      includeSourceHints: true,
+      format: 'markdown',
+    });
+
+    expect(runSeoGeoOverrideRes.isError).not.toBe(true);
+    expect(getTextBlocks(runSeoGeoOverrideRes)).toHaveLength(1);
+    expect(getTextBlocks(runSeoGeoOverrideRes)[0]).toContain('## SEO / GEO Audit');
+
+    const getSeoGeoRes = await invokeTool('inquest_get_seo_geo_report', { tabId: 7 });
+
+    expect(getSeoGeoRes.isError).not.toBe(true);
+    expect(getTextBlocks(getSeoGeoRes)).toHaveLength(2);
+    expect(getTextBlocks(getSeoGeoRes)[0]).toContain('## AI SEO / GEO Advice');
+    expect(getTextBlocks(getSeoGeoRes)[0]).toContain('Pre-render primary content');
+
+    const getSeoGeoNoAiRes = await invokeTool('inquest_get_seo_geo_report', {
+      tabId: 7,
+      includeAiAdvice: false,
+      format: 'markdown',
+    });
+
+    expect(getSeoGeoNoAiRes.isError).not.toBe(true);
+    expect(getTextBlocks(getSeoGeoNoAiRes)).toHaveLength(1);
+    expect(getTextBlocks(getSeoGeoNoAiRes)[0]).toContain('## SEO / GEO Audit');
+    expect(getTextBlocks(getSeoGeoNoAiRes)[0]).not.toContain('## AI SEO / GEO Advice');
+
     expect(calls.map((c) => [c.method, c.timeoutMs])).toEqual([
       ['list_tabs', 15_000],
       ['get_page_state', 15_000],
@@ -652,6 +856,10 @@ describe('Inquest MCP tools', () => {
       ['set_design_spec', 15_000],
       ['get_review_notes', 15_000],
       ['resolve_review_notes', 15_000],
+      ['run_seo_geo', 30_000],
+      ['run_seo_geo', 30_000],
+      ['get_seo_geo_report', 15_000],
+      ['get_seo_geo_report', 15_000],
     ]);
 
     expect(calls[1]?.params).toEqual({ tabId: 7, includeAiCritique: false });
@@ -706,6 +914,53 @@ describe('Inquest MCP tools', () => {
       resolutionNote: 'Adjusted padding.',
       status: 'resolved',
     });
+
+    expect(calls[15]?.params).toEqual({
+      tabId: 7,
+      environmentMode: 'auto',
+      includeNetworkProbes: true,
+      resetBaseline: false,
+    });
+
+    expect('includeSourceHints' in (calls[15]?.params ?? {})).toBe(false);
+
+    expect(calls[16]?.params).toEqual({
+      tabId: 7,
+      environmentMode: 'prod',
+      includeNetworkProbes: false,
+      resetBaseline: true,
+      includeSourceHints: true,
+    });
+
+    expect(calls[17]?.params).toEqual({ tabId: 7, includeAiAdvice: true });
+    expect(calls[18]?.params).toEqual({ tabId: 7, includeAiAdvice: false });
+  });
+
+  it('guides callers to run inquest_run_seo_geo when no cached SEO/GEO report exists', async () => {
+    const { invokeTool } = await connectTestClient(() => ({
+      ok: true,
+      data: {
+        report: null,
+        aiAdvice: null,
+        resolvedTab: RESOLVED_TAB,
+      } satisfies SeoGeoGetReportRpcResult,
+    }));
+
+    const res = await invokeTool('inquest_get_seo_geo_report', { tabId: 7, format: 'markdown' });
+
+    expect(res.isError).not.toBe(true);
+    expect(getTextBlocks(res).join('\n')).toContain('inquest_run_seo_geo');
+  });
+
+  it('renders SEO/GEO as none in page state when seoGeoSummary is null', async () => {
+    const { invokeTool } = await connectTestClient(() => ({
+      ok: true,
+      data: { state: createIdlePageJudgeState(), resolvedTab: RESOLVED_TAB },
+    }));
+
+    const res = await invokeTool('inquest_get_page_state', { tabId: 7, format: 'markdown' });
+
+    expect(getTextBlocks(res).join('\n')).toContain('- **SEO/GEO:** none');
   });
 
   it('rejects inquest_focus_target with neither or both of findingId and selector', async () => {
@@ -812,6 +1067,17 @@ describe('Inquest MCP tools', () => {
       {
         error: { code: 'EXECUTION_FAILED', message: 'Invalid ruleGroups parameter.' },
         expectedTexts: ['Invalid ruleGroups parameter', 'Upgrade', 'Chrome extension'],
+      },
+      {
+        error: { code: 'EXECUTION_FAILED', message: 'Unknown MCP method: run_seo_geo' },
+        expectedTexts: ['Unknown MCP method: run_seo_geo', 'Upgrade', '0.3.0'],
+      },
+      {
+        error: {
+          code: 'EXECUTION_FAILED',
+          message: 'Capability seo-geo is not supported by connected extension.',
+        },
+        expectedTexts: ['seo-geo', 'Upgrade', '0.3.0'],
       },
     ];
 

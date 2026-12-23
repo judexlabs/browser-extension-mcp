@@ -20,6 +20,7 @@ import {
   formatThemePreviewMarkdown,
 } from './formatters.ts';
 import { registerDesignReviewTools } from './tools/design-review.ts';
+import { registerSeoGeoTools } from './tools/seo-geo.ts';
 import {
   buildTextResult,
   callBridge,
@@ -344,4 +345,6 @@ export function registerInquestTools(server: McpServer, transport: RpcInvoker) {
   );
 
   registerDesignReviewTools(server, transport);
+
+  registerSeoGeoTools(server, transport);
 }

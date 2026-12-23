@@ -50,10 +50,12 @@ const ERROR_HINTS: Record<McpErrorCode, string> = {
 };
 
 const UPGRADE_EXTENSION_HINT =
-  'Your connected Inquest Chrome extension appears to be an older version that does not support this method or rule group. Upgrade and reload the Inquest Chrome extension to match @judexlabs/inquest-mcp.';
+  'Your connected Inquest Chrome extension appears to be an older version that does not support this method, rule group, or capability (such as SEO/GEO auditing). Upgrade and reload the Inquest Chrome extension to 0.3.0+ to match @judexlabs/inquest-mcp.';
 
 function resolveErrorHint(error: McpRpcError) {
-  if (/unknown mcp method|invalid rulegroups parameter/i.test(error.message)) {
+  if (
+    /unknown mcp method|invalid rulegroups parameter|seo-geo.*not supported/i.test(error.message)
+  ) {
     return UPGRADE_EXTENSION_HINT;
   }
 
@@ -98,6 +100,11 @@ export function formatPageStateMarkdown(state: PageJudgeState, resolvedTab: McpR
       ? `${state.reviewNotesSummary.openCount} open, ${state.reviewNotesSummary.resolvedCount} resolved (total: ${state.reviewNotesSummary.total})`
       : 'none';
 
+  const seoGeoLine =
+    state.seoGeoSummary !== undefined && state.seoGeoSummary !== null
+      ? `SEO ${state.seoGeoSummary.seoScore} / GEO ${state.seoGeoSummary.geoScore}, fail ${state.seoGeoSummary.failCount}, warn ${state.seoGeoSummary.warnCount}, env ${state.seoGeoSummary.resolvedEnvironment}`
+      : 'none';
+
   const lines = [
     formatTabHeader(resolvedTab),
     '',
@@ -108,6 +115,7 @@ export function formatPageStateMarkdown(state: PageJudgeState, resolvedTab: McpR
     `- **Dossier:** ${state.dossier !== null ? 'ready' : 'none'}`,
     `- **Design Spec:** ${designSpecLine}`,
     `- **Review Notes:** ${reviewNotesLine}`,
+    `- **SEO/GEO:** ${seoGeoLine}`,
     `- **Theme Preview:** ${themeLine}`,
     `- **AI Critique Status:** \`${state.aiStatus.state}\``,
   ];

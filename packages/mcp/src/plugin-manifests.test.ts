@@ -41,6 +41,8 @@ const ALL_TOOL_NAMES = [
   'inquest_set_design_spec',
   'inquest_get_review_notes',
   'inquest_resolve_review_notes',
+  'inquest_run_seo_geo',
+  'inquest_get_seo_geo_report',
 ] as const;
 
 const ALL_REFERENCE_PATHS = [
@@ -48,6 +50,7 @@ const ALL_REFERENCE_PATHS = [
   'references/probe-handoff.md',
   'references/theme-sandbox.md',
   'references/design-spec.md',
+  'references/seo-geo-audit.md',
   'references/setup-troubleshooting.md',
 ] as const;
 
@@ -83,7 +86,7 @@ function parseFrontmatterBlock(content: string) {
 }
 
 describe('plugins/inquest canonical skill, rule, brand assets, and README', () => {
-  it('defines SKILL.md with valid frontmatter, <= 120 lines, 5 reference routes, and all 14 tools', () => {
+  it('defines SKILL.md with valid frontmatter, <= 120 lines, 6 reference routes, and all 16 tools', () => {
     const skillPath = path.join(SKILL_DIR, 'SKILL.md');
     const raw = fs.readFileSync(skillPath, 'utf8');
     const frontmatter = parseFrontmatterBlock(raw);
@@ -541,6 +544,12 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
       'designDriftRules',
       'slopRules',
       '@judexlabs/core',
+      'evaluateSeoGeo',
+      'parseRawHtmlSnapshot',
+      'parseRobotsTxt',
+      'parseSitemapXml',
+      'SEO_GEO_WEIGHTS',
+      'SEO_GEO_AI_SYSTEM_PROMPT',
     ]) {
       expect(cliBundle).not.toContain(forbiddenToken);
     }
