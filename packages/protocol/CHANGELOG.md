@@ -2,6 +2,16 @@
 
 All notable changes to this package will be documented in this file.
 
+## [0.2.0](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-protocol@0.1.0...@judexlabs/inquest-protocol@0.2.0) - 2026-12-23
+
+### Bug Fixes
+
+- **protocol:** Escape untrusted Markdown table cells and fence LLM JSON-LD dynamically ([30bf4ec](https://github.com/judexlabs/inquest-mcp/commit/30bf4ec22dfd8ba039451cc49af76ce982f357ee))
+
+### Features
+
+- **protocol:** Add SEO/GEO audit contracts, public catalog, and formatters ([5fe1d0c](https://github.com/judexlabs/inquest-mcp/commit/5fe1d0c9f94e735505eba625dec3f8d9e8841930))
+
 ## [0.1.0] - 2026-12-22
 
 ### Bug Fixes
