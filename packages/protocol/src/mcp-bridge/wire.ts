@@ -1,4 +1,7 @@
 import type { MCP_BRIDGE_PROTOCOL_VERSION } from './constants.ts';
+import type { McpRpcError } from './errors.ts';
+
+export * from './errors.ts';
 
 export const MCP_CAPABILITIES = [
   'design-spec',
@@ -9,23 +12,6 @@ export const MCP_CAPABILITIES = [
 ] as const;
 
 export type McpCapability = (typeof MCP_CAPABILITIES)[number];
-
-export type McpErrorCode =
-  | 'EXTENSION_NOT_CONNECTED'
-  | 'AUTH_FAILED'
-  | 'PAIRING_LOCKED'
-  | 'PROTOCOL_MISMATCH'
-  | 'ORIGIN_NOT_ALLOWED'
-  | 'RESTRICTED_PAGE'
-  | 'NO_AUTHORIZED_TAB'
-  | 'AMBIGUOUS_TARGET_TAB'
-  | 'TAB_NOT_FOUND'
-  | 'TAB_NOT_ACTIVE'
-  | 'ELEMENT_NOT_FOUND'
-  | 'NO_PINNED_PROBE'
-  | 'INJECTION_FAILED'
-  | 'EXECUTION_FAILED'
-  | 'TIMEOUT';
 
 export type McpRpcMethod =
   | 'list_tabs'
@@ -44,12 +30,6 @@ export type McpRpcMethod =
   | 'resolve_review_notes'
   | 'run_seo_geo'
   | 'get_seo_geo_report';
-
-export interface McpRpcError {
-  code: McpErrorCode;
-  message: string;
-  details?: Record<string, unknown>;
-}
 
 export type McpWireFrame =
   | {

@@ -52,3 +52,4 @@ Read the matching reference file before running multi-step flows:
 2. **Never steal focus:** `inquest_capture_viewport` only captures the currently active tab in its window. If you receive `TAB_NOT_ACTIVE`, ask the user to activate that tab and retry.
 3. **Preserve Review Notes on cleanup:** Call `inquest_clear_overlay` (which defaults `clearNotes: false`) or `inquest_restore_theme` at the end of exploratory work unless the user asks to leave overlays visible or explicitly remove Review Notes.
 4. **Protect credentials:** Never read, print, log, or commit the pairing token stored in `~/.inquest/mcp-bridge.json`, and do not edit `~/.gemini/config/config.json`.
+5. **Do not retry `PRO_REQUIRED`:** If a tool returns `PRO_REQUIRED`, stop retrying automatically. Report the feature, reason, and upgrade URL to the user and wait until they sign in or upgrade in the Inquest extension before calling that tool again.

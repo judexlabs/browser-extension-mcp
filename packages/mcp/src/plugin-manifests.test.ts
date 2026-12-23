@@ -24,6 +24,7 @@ const ALL_MCP_ERROR_CODES = Object.keys({
   INJECTION_FAILED: true,
   EXECUTION_FAILED: true,
   TIMEOUT: true,
+  PRO_REQUIRED: true,
 } satisfies Record<McpErrorCode, true>) as McpErrorCode[];
 
 const ALL_TOOL_NAMES = [
@@ -114,10 +115,10 @@ describe('plugins/inquest canonical skill, rule, brand assets, and README', () =
     }
   });
 
-  it('covers all 15 McpErrorCode values in references/setup-troubleshooting.md', () => {
+  it('covers all 16 McpErrorCode values in references/setup-troubleshooting.md', () => {
     const doc = fs.readFileSync(path.join(REFERENCES_DIR, 'setup-troubleshooting.md'), 'utf8');
 
-    expect(ALL_MCP_ERROR_CODES).toHaveLength(15);
+    expect(ALL_MCP_ERROR_CODES).toHaveLength(16);
 
     for (const code of ALL_MCP_ERROR_CODES) {
       expect(doc).toContain(code);
@@ -545,6 +546,14 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
       'parseSitemapXml',
       'SEO_GEO_WEIGHTS',
       'SEO_GEO_AI_SYSTEM_PROMPT',
+      'inquest.curia.auth',
+      'inquest.curia.entitlements',
+      'inquest.curia.jwks',
+      'verifyEntitlementTicket',
+      'createCuriaOAuthClient',
+      'curia-entitlement+jwt',
+      '@judexlabs/curia-contract',
+      'better-auth',
     ]) {
       expect(cliBundle).not.toContain(forbiddenToken);
     }

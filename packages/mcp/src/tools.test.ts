@@ -1079,6 +1079,24 @@ describe('Inquest MCP tools', () => {
         },
         expectedTexts: ['seo-geo', 'Upgrade', '0.3.0'],
       },
+      {
+        error: {
+          code: 'PRO_REQUIRED',
+          message: 'Sign in to start your free trial for SEO/GEO auditing.',
+          details: {
+            feature: 'seoGeo',
+            reason: 'sign_in_for_trial',
+            upgradeUrl: 'https://id.judexlabs.com/billing?product=inquest&source=inquest-extension',
+          },
+        },
+        expectedTexts: [
+          'PRO_REQUIRED',
+          'seoGeo',
+          'sign_in_for_trial',
+          'https://id.judexlabs.com/billing?product=inquest&source=inquest-extension',
+          'Do not retry',
+        ],
+      },
     ];
 
     let index = 0;

@@ -47,6 +47,8 @@ const ERROR_HINTS: Record<McpErrorCode, string> = {
   EXECUTION_FAILED: 'Verify the tool arguments and current page state, then retry.',
   TIMEOUT:
     'The extension did not respond before the timeout expired. Confirm Chrome is responsive and the tab is not paused in DevTools.',
+  PRO_REQUIRED:
+    'This feature requires an active Inquest Pro trial or subscription. Do not retry this tool call automatically; share the feature, reason, and upgrade URL with the user so they can sign in or upgrade in the Inquest extension.',
 };
 
 const UPGRADE_EXTENSION_HINT =
@@ -263,6 +265,33 @@ export function formatRpcError(error: McpRpcError) {
 
         lines.push(`- tabId ${tabId}: ${title} — ${url}`);
       }
+    }
+  } else if (error.code === 'PRO_REQUIRED') {
+    const feature =
+      typeof error.details?.feature === 'string' && error.details.feature.length > 0
+        ? error.details.feature
+        : undefined;
+
+    const reason =
+      typeof error.details?.reason === 'string' && error.details.reason.length > 0
+        ? error.details.reason
+        : undefined;
+
+    const upgradeUrl =
+      typeof error.details?.upgradeUrl === 'string' && error.details.upgradeUrl.length > 0
+        ? error.details.upgradeUrl
+        : undefined;
+
+    if (feature !== undefined) {
+      lines.push(`Feature: ${feature}`);
+    }
+
+    if (reason !== undefined) {
+      lines.push(`Reason: ${reason}`);
+    }
+
+    if (upgradeUrl !== undefined) {
+      lines.push(`Upgrade URL: ${upgradeUrl}`);
     }
   }
 
