@@ -658,6 +658,7 @@ describe('@judexlabs/inquest-protocol', () => {
       aiStatus: createIdleAiCritiqueStatus(),
       designSpecSummary: null,
       reviewNotesSummary: createEmptyReviewNotesSummary(),
+      seoGeoSummary: null,
     });
   });
 
@@ -1155,7 +1156,15 @@ describe('@judexlabs/inquest-protocol', () => {
 
   it('exposes design-spec, review-notes, source-hint, verdict-diff, capabilities, and formatter contracts', () => {
     expect(MCP_BRIDGE_PROTOCOL_VERSION).toBe(2);
-    expect(MCP_CAPABILITIES).toEqual(['design-spec', 'review-notes', 'verdict-diff', 'shadow-dom']);
+
+    expect(MCP_CAPABILITIES).toEqual([
+      'design-spec',
+      'review-notes',
+      'verdict-diff',
+      'shadow-dom',
+      'seo-geo',
+    ]);
+
     expect(DESIGN_SPEC_SCHEMA_VERSION).toBe(1);
     expect(REVIEW_NOTES_SCHEMA_VERSION).toBe(1);
 

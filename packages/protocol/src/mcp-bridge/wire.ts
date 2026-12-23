@@ -5,6 +5,7 @@ export const MCP_CAPABILITIES = [
   'review-notes',
   'verdict-diff',
   'shadow-dom',
+  'seo-geo',
 ] as const;
 
 export type McpCapability = (typeof MCP_CAPABILITIES)[number];
@@ -40,7 +41,9 @@ export type McpRpcMethod =
   | 'get_design_spec'
   | 'set_design_spec'
   | 'get_review_notes'
-  | 'resolve_review_notes';
+  | 'resolve_review_notes'
+  | 'run_seo_geo'
+  | 'get_seo_geo_report';
 
 export interface McpRpcError {
   code: McpErrorCode;

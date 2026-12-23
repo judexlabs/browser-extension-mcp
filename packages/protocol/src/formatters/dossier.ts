@@ -2,6 +2,8 @@ import type { ComponentSourceHint } from '../component-source.ts';
 import type { PageDossier } from '../dossier.ts';
 import type { Verdict, VerdictDiff } from '../verdict.ts';
 
+export * from './seo-geo.ts';
+
 function formatSourceHintCompact(hint: ComponentSourceHint) {
   if (hint.filePath === undefined || hint.filePath.length === 0) {
     return `${hint.componentName} (${hint.framework}, ${hint.sourceConfidence})`;

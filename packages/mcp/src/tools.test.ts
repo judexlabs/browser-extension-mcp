@@ -492,6 +492,14 @@ describe('Inquest MCP tools', () => {
         case 'get_review_notes':
         case 'resolve_review_notes':
           return { ok: true, data: SAMPLE_REVIEW_NOTES_RESULT };
+        default:
+          return {
+            ok: false,
+            error: {
+              code: 'EXECUTION_FAILED',
+              message: `Unexpected RPC method: ${method}`,
+            },
+          };
       }
     });
 
