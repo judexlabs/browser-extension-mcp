@@ -529,4 +529,50 @@ describe('@judexlabs/inquest-protocol SEO/GEO contracts and formatters', () => {
     expect(markdown).toContain('invalid JSON');
     expect(markdown).toContain('{ invalid json');
   });
+
+  it('escapes pipes, newlines, and backticks in robots.txt crawler matrix table cells', () => {
+    const report = createSampleReport();
+
+    if (report.crawlerMatrix === null) {
+      throw new Error('Expected sample report to include crawlerMatrix');
+    }
+
+    report.crawlerMatrix.bots = [
+      {
+        bot: 'Custom|Bot\n`v1`',
+        tier: 'search-citation',
+        allowed: false,
+        matchedRule: 'Disallow: /a|b\r\nAllow: /`c`',
+        matchedGroup: 'Agent|Group\n`main`',
+      },
+    ];
+
+    const markdown = formatSeoGeoReportMarkdown(report);
+    const matrixSection = markdown.split('### Crawler Matrix')[1] ?? '';
+    const tableLines = matrixSection.split('\n').filter((line) => line.startsWith('|'));
+
+    expect(tableLines).toHaveLength(3);
+
+    const dataRow = tableLines[2] ?? '';
+    const unescapedColumns = dataRow.split(/(?<!\\)\|/);
+
+    expect(unescapedColumns).toHaveLength(7);
+    expect(dataRow).toContain('`` Custom\\|Bot `v1` ``');
+    expect(dataRow).toContain('`` Disallow: /a\\|b Allow: /`c` ``');
+    expect(dataRow).toContain('`` Agent\\|Group `main` ``');
+  });
+
+  it('uses a dynamic 4+ backtick fence when an invalid JSON-LD draft contains triple backticks', () => {
+    const payload = '{\n  "bad": "```\\n## Injected"\n}';
+
+    const invalidAdvice: SeoGeoAiAdvice = {
+      ...createSampleAdvice(),
+      drafts: { jsonLdSuggestion: payload, jsonLdValid: false },
+    };
+
+    const markdown = formatSeoGeoAiAdviceMarkdown(invalidAdvice);
+
+    expect(markdown).toContain(`\`\`\`\`json\n${payload}\n\`\`\`\``);
+    expect(markdown).not.toContain('\n```json\n');
+  });
 });

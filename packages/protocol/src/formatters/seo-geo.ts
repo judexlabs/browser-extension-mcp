@@ -9,6 +9,58 @@ import type {
 
 const PRIORITY_ORDER: readonly SeoGeoPriority[] = ['P0', 'P1', 'P2'];
 
+function longestBacktickRun(value: string) {
+  let maxRun = 0;
+  let currentRun = 0;
+
+  for (const char of value) {
+    if (char === '`') {
+      currentRun += 1;
+
+      if (currentRun > maxRun) {
+        maxRun = currentRun;
+      }
+    } else {
+      currentRun = 0;
+    }
+  }
+
+  return maxRun;
+}
+
+function normalizeInlineText(value: string) {
+  return value.replace(/\r\n|\r|\n/g, ' ');
+}
+
+function escapeTableCell(value: string) {
+  return normalizeInlineText(value).replaceAll('|', '\\|');
+}
+
+function formatInlineCode(value: string) {
+  const normalized = normalizeInlineText(value);
+  const delimiter = '`'.repeat(longestBacktickRun(normalized) + 1);
+
+  const needsPadding =
+    normalized.startsWith('`') ||
+    normalized.endsWith('`') ||
+    (normalized.startsWith(' ') && normalized.endsWith(' ') && normalized.trim().length > 0);
+
+  return needsPadding
+    ? `${delimiter} ${normalized} ${delimiter}`
+    : `${delimiter}${normalized}${delimiter}`;
+}
+
+function formatTableCodeCell(value: string) {
+  return escapeTableCell(formatInlineCode(value));
+}
+
+function formatFencedCodeBlock(content: string, language = '') {
+  const trimmed = content.trimEnd();
+  const fence = '`'.repeat(Math.max(3, longestBacktickRun(trimmed) + 1));
+
+  return [`${fence}${language}`, trimmed, fence];
+}
+
 function formatSourceHint(hint: ComponentSourceHint) {
   if (hint.filePath === undefined || hint.filePath.length === 0) {
     return `${hint.componentName} (${hint.framework}, ${hint.sourceConfidence})`;
@@ -17,7 +69,7 @@ function formatSourceHint(hint: ComponentSourceHint) {
   const linePart = hint.line !== undefined ? `:${hint.line}` : '';
   const columnPart = hint.line !== undefined && hint.column !== undefined ? `:${hint.column}` : '';
 
-  return `${hint.componentName} · \`${hint.filePath}${linePart}${columnPart}\``;
+  return `${hint.componentName} · ${formatInlineCode(`${hint.filePath}${linePart}${columnPart}`)}`;
 }
 
 function formatDelta(delta: number | null) {
@@ -52,7 +104,7 @@ function formatCheckLine(check: SeoGeoCheckResult) {
   const targetSuffix = targetStatusParts.length > 0 ? ` (${targetStatusParts.join(', ')})` : '';
 
   const lines = [
-    `- **[${check.status.toUpperCase()}] \`${check.id}\`**${targetSuffix} — ${check.summary}`,
+    `- **[${check.status.toUpperCase()}] ${formatInlineCode(check.id)}**${targetSuffix} — ${check.summary}`,
   ];
 
   if (check.skipReason !== undefined && check.skipReason.length > 0) {
@@ -65,10 +117,12 @@ function formatCheckLine(check: SeoGeoCheckResult) {
 
   for (const issue of check.issues) {
     const selectorPart =
-      issue.selector !== undefined && issue.selector.length > 0 ? ` (\`${issue.selector}\`)` : '';
+      issue.selector !== undefined && issue.selector.length > 0
+        ? ` (${formatInlineCode(issue.selector)})`
+        : '';
 
     lines.push(
-      `  - [${issue.severity.toUpperCase()}] \`${issue.code}\`${selectorPart}: ${issue.message}`,
+      `  - [${issue.severity.toUpperCase()}] ${formatInlineCode(issue.code)}${selectorPart}: ${issue.message}`,
     );
 
     if (issue.sourceHint !== undefined) {
@@ -85,9 +139,9 @@ function formatHeaderAndScorecard(report: SeoGeoReport) {
   const lines = [
     '## SEO / GEO Audit',
     `- **URL:** ${report.url}`,
-    `- **Route:** \`${report.routeKey}\``,
+    `- **Route:** ${formatInlineCode(report.routeKey)}`,
     `- **Title:** ${report.title || '(untitled)'}`,
-    `- **Environment:** \`${report.resolvedEnvironment}\` (requested \`${report.requestedEnvironment}\`)`,
+    `- **Environment:** ${formatInlineCode(report.resolvedEnvironment)} (requested ${formatInlineCode(report.requestedEnvironment)})`,
     `- **Network Probes:** ${report.networkProbesEnabled ? 'enabled' : 'disabled'}`,
     `- **Duration:** ${report.durationMs}ms`,
     '',
@@ -102,7 +156,7 @@ function formatHeaderAndScorecard(report: SeoGeoReport) {
 
     for (const cap of scores.capsApplied) {
       lines.push(
-        `  - \`${cap.target.toUpperCase()}\` capped at ${cap.maxScore} by \`${cap.checkId}\` (\`${cap.reasonCode}\`)`,
+        `  - ${formatInlineCode(cap.target.toUpperCase())} capped at ${cap.maxScore} by ${formatInlineCode(cap.checkId)} (${formatInlineCode(cap.reasonCode)})`,
       );
     }
   }
@@ -119,7 +173,7 @@ function formatHeaderAndScorecard(report: SeoGeoReport) {
       const geoCell = dim.geoScore === null ? 'n/a' : `${dim.geoScore}`;
 
       lines.push(
-        `| \`${dim.dimension}\` | ${seoCell} | ${geoCell} | ${dim.passCount} | ${dim.warnCount} | ${dim.failCount} | ${dim.infoCount} | ${dim.skippedCount} |`,
+        `| ${formatTableCodeCell(dim.dimension)} | ${seoCell} | ${geoCell} | ${dim.passCount} | ${dim.warnCount} | ${dim.failCount} | ${dim.infoCount} | ${dim.skippedCount} |`,
       );
     }
   }
@@ -186,7 +240,7 @@ function formatCrawlerMatrixSection(report: SeoGeoReport) {
 
   const lines = [
     '### Crawler Matrix',
-    `- **robots.txt:** ${crawlerMatrix.robotsFound ? 'found' : 'missing'} (\`${crawlerMatrix.robotsUrl}\`, status ${crawlerMatrix.robotsStatus ?? 'n/a'})`,
+    `- **robots.txt:** ${crawlerMatrix.robotsFound ? 'found' : 'missing'} (${formatInlineCode(crawlerMatrix.robotsUrl)}, status ${crawlerMatrix.robotsStatus ?? 'n/a'})`,
   ];
 
   if (crawlerMatrix.isSpaHtmlFallback) {
@@ -195,7 +249,7 @@ function formatCrawlerMatrixSection(report: SeoGeoReport) {
 
   if (crawlerMatrix.declaredSitemaps.length > 0) {
     lines.push(
-      `- **Declared Sitemaps:** ${crawlerMatrix.declaredSitemaps.map((url) => `\`${url}\``).join(', ')}`,
+      `- **Declared Sitemaps:** ${crawlerMatrix.declaredSitemaps.map((url) => formatInlineCode(url)).join(', ')}`,
     );
   }
 
@@ -207,11 +261,13 @@ function formatCrawlerMatrixSection(report: SeoGeoReport) {
     );
 
     for (const bot of crawlerMatrix.bots) {
-      const ruleCell = bot.matchedRule !== null ? `\`${bot.matchedRule}\`` : 'default allow';
-      const groupCell = bot.matchedGroup !== null ? `\`${bot.matchedGroup}\`` : '—';
+      const ruleCell =
+        bot.matchedRule !== null ? formatTableCodeCell(bot.matchedRule) : 'default allow';
+
+      const groupCell = bot.matchedGroup !== null ? formatTableCodeCell(bot.matchedGroup) : '—';
 
       lines.push(
-        `| \`${bot.bot}\` | \`${bot.tier}\` | ${bot.allowed ? 'yes' : 'no'} | ${ruleCell} | ${groupCell} |`,
+        `| ${formatTableCodeCell(bot.bot)} | ${formatTableCodeCell(bot.tier)} | ${bot.allowed ? 'yes' : 'no'} | ${ruleCell} | ${groupCell} |`,
       );
     }
   }
@@ -232,7 +288,7 @@ function formatDiscoveryAndSchemaSection(report: SeoGeoReport) {
       const errorPart = file.error !== undefined ? `, error: ${file.error}` : '';
 
       lines.push(
-        `- **\`${file.kind}\`**: ${file.found ? 'found' : 'missing'} (\`${file.url}\`, status ${file.status ?? 'n/a'}, ${file.bytesRead}B${itemsPart}${fallbackPart}${truncatedPart}${errorPart})`,
+        `- **${formatInlineCode(file.kind)}**: ${file.found ? 'found' : 'missing'} (${formatInlineCode(file.url)}, status ${file.status ?? 'n/a'}, ${file.bytesRead}B${itemsPart}${fallbackPart}${truncatedPart}${errorPart})`,
       );
     }
   }
@@ -254,11 +310,13 @@ function formatDiscoveryAndSchemaSection(report: SeoGeoReport) {
         .filter((flag): flag is string => flag !== null)
         .join(', ');
 
-      lines.push(`- **#${block.index}** \`${typesLabel}\` (\`${block.selector}\`) — ${flags}`);
+      lines.push(
+        `- **#${block.index}** ${formatInlineCode(typesLabel)} (${formatInlineCode(block.selector)}) — ${flags}`,
+      );
 
       if (block.missingRequired.length > 0) {
         lines.push(
-          `  - Missing required: ${block.missingRequired.map((field) => `\`${field}\``).join(', ')}`,
+          `  - Missing required: ${block.missingRequired.map((field) => formatInlineCode(field)).join(', ')}`,
         );
       }
 
@@ -292,7 +350,7 @@ function formatDiffSection(diff: SeoGeoDiff) {
 
   const lines = [
     '### Diff',
-    `- **Environment:** \`${diff.resolvedEnvironment}\`${probeNote}`,
+    `- **Environment:** ${formatInlineCode(diff.resolvedEnvironment)}${probeNote}`,
     `- **Score Delta:** SEO ${formatDelta(diff.seoScoreDelta).trim() || 'n/a'}, GEO ${formatDelta(diff.geoScoreDelta).trim() || 'n/a'}`,
     `- **Checks:** compared ${diff.comparedCheckCount}, skipped ${diff.skippedCheckCount}, fixed ${diff.fixed.length}, persisted ${diff.persisted.length}, regressed ${diff.regressed.length}`,
   ];
@@ -309,7 +367,7 @@ function formatDiffSection(diff: SeoGeoDiff) {
     }
 
     lines.push(
-      `- **${label}:** ${entries.map((entry) => `\`${entry.checkId}\` (${entry.previousStatus} → ${entry.currentStatus})`).join(', ')}`,
+      `- **${label}:** ${entries.map((entry) => `${formatInlineCode(entry.checkId)} (${entry.previousStatus} → ${entry.currentStatus})`).join(', ')}`,
     );
   }
 
@@ -319,10 +377,10 @@ function formatDiffSection(diff: SeoGeoDiff) {
 export function formatSeoGeoAiAdviceMarkdown(advice: SeoGeoAiAdvice) {
   const lines = [
     '## AI SEO / GEO Advice',
-    `- **Provider:** \`${advice.provider}\` / \`${advice.model}\``,
-    `- **Locale:** \`${advice.locale}\``,
+    `- **Provider:** ${formatInlineCode(advice.provider)} / ${formatInlineCode(advice.model)}`,
+    `- **Locale:** ${formatInlineCode(advice.locale)}`,
     `- **Duration:** ${advice.durationMs}ms`,
-    `- **Citability Assessment:** \`${advice.citabilityAssessment.level}\` — ${advice.citabilityAssessment.summary}`,
+    `- **Citability Assessment:** ${formatInlineCode(advice.citabilityAssessment.level)} — ${advice.citabilityAssessment.summary}`,
   ];
 
   if (advice.inferredQueries.length > 0) {
@@ -339,7 +397,7 @@ export function formatSeoGeoAiAdviceMarkdown(advice: SeoGeoAiAdvice) {
     for (const rec of advice.recommendations) {
       const checksSuffix =
         rec.relatedCheckIds.length > 0
-          ? ` (${rec.relatedCheckIds.map((id) => `\`${id}\``).join(', ')})`
+          ? ` (${rec.relatedCheckIds.map((id) => formatInlineCode(id)).join(', ')})`
           : '';
 
       lines.push(
@@ -351,7 +409,7 @@ export function formatSeoGeoAiAdviceMarkdown(advice: SeoGeoAiAdvice) {
       if (rec.anchorSelector !== undefined && rec.anchorSelector.length > 0) {
         const validity = rec.anchorValid === true ? 'verified' : 'unverified';
 
-        lines.push(`  - **Anchor:** \`${rec.anchorSelector}\` (${validity})`);
+        lines.push(`  - **Anchor:** ${formatInlineCode(rec.anchorSelector)} (${validity})`);
       }
     }
   }
@@ -389,9 +447,7 @@ export function formatSeoGeoAiAdviceMarkdown(advice: SeoGeoAiAdvice) {
 
     draftLines.push(
       `- **JSON-LD Draft${jsonStatus}:**`,
-      '```json',
-      drafts.jsonLdSuggestion.trimEnd(),
-      '```',
+      ...formatFencedCodeBlock(drafts.jsonLdSuggestion, 'json'),
     );
   }
 
