@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { sha256Hex } from './canonical.ts';
+import { writeInquestMcpManifest } from './manifest.ts';
 import {
   extractReleaseNotes,
   runRelease,
@@ -11,6 +13,7 @@ const USAGE = [
   '  judex-release <protocol|mcp> [bump|semver] [--preid <id>] [--dry-run] [--no-verify] [--allow-empty] [--allow-branch] [--with-mcp] [--note <text>]',
   '  judex-release verify-tag --tag <git-tag> [--github-output <path>]',
   '  judex-release notes --tag <git-tag> [--output <file>]',
+  '  judex-release manifest [--tag <git-tag>] [--output <file>] [--check]',
 ].join('\n');
 
 function readFlagValue(args: readonly string[], index: number, flagName: string) {
@@ -147,6 +150,71 @@ function handleNotes(args: readonly string[], cwd: string) {
   }
 }
 
+async function handleManifest(args: readonly string[], cwd: string) {
+  let tag: string | undefined;
+  let output: string | undefined;
+  let check = false;
+
+  for (let index = 0; index < args.length; index += 1) {
+    const token = args[index];
+
+    if (token === undefined) {
+      continue;
+    }
+
+    if (token === '--tag' || token.startsWith('--tag=')) {
+      const parsed = readFlagValue(args, index, '--tag');
+
+      tag = parsed.value;
+
+      index += parsed.consumed;
+
+      continue;
+    }
+
+    if (token === '--output' || token.startsWith('--output=')) {
+      const parsed = readFlagValue(args, index, '--output');
+
+      output = parsed.value;
+
+      index += parsed.consumed;
+
+      continue;
+    }
+
+    if (token === '--check') {
+      check = true;
+
+      continue;
+    }
+
+    throw new Error(`Unknown flag for manifest: ${token}`);
+  }
+
+  const serialized = await writeInquestMcpManifest({
+    repoRoot: cwd,
+    tag,
+    outputPath: output,
+    check,
+  });
+
+  if (check) {
+    process.stdout.write(`Manifest OK (sha256: ${sha256Hex(serialized).slice(0, 12)})\n`);
+
+    return;
+  }
+
+  if (output === undefined) {
+    process.stdout.write(serialized);
+
+    return;
+  }
+
+  process.stdout.write(
+    `Wrote manifest to ${output} (sha256: ${sha256Hex(serialized).slice(0, 12)})\n`,
+  );
+}
+
 function handleRelease(targetArg: string, args: readonly string[], cwd: string) {
   if (targetArg !== 'protocol' && targetArg !== 'mcp') {
     throw new Error(`Unknown target "${targetArg}". Expected protocol or mcp.`);
@@ -249,7 +317,7 @@ function handleRelease(targetArg: string, args: readonly string[], cwd: string) 
   }
 }
 
-function main() {
+async function main() {
   const argv = process.argv.slice(2);
   const first = argv[0];
 
@@ -274,11 +342,17 @@ function main() {
     return;
   }
 
+  if (first === 'manifest') {
+    await handleManifest(rest, cwd);
+
+    return;
+  }
+
   handleRelease(first, rest, cwd);
 }
 
 try {
-  main();
+  await main();
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
 

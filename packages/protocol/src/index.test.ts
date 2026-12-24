@@ -13,6 +13,7 @@ import {
   KNOWN_RULE_IDS,
   MCP_BRIDGE_PROTOCOL_VERSION,
   MCP_CAPABILITIES,
+  MCP_ERROR_CODES,
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PAIRING_LOCKED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
@@ -1514,5 +1515,15 @@ describe('@judexlabs/inquest-protocol', () => {
     expect(dossierMd).toContain('--font-sans');
     expect(dossierMd).toContain('--radius-md');
     expect(dossierMd).toContain('src/components/PricingCard.tsx:42');
+  });
+
+  it('exports MCP_ERROR_CODES with all 16 unique error codes including PRO_REQUIRED', () => {
+    expect(MCP_ERROR_CODES).toHaveLength(16);
+    expect(MCP_ERROR_CODES).toContain('PRO_REQUIRED');
+    expect(new Set(MCP_ERROR_CODES).size).toBe(MCP_ERROR_CODES.length);
+
+    const typedCodes: readonly McpErrorCode[] = MCP_ERROR_CODES;
+
+    expect(typedCodes).toEqual(MCP_ERROR_CODES);
   });
 });
