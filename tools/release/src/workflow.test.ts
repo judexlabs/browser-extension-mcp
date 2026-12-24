@@ -35,6 +35,30 @@ function extractJobSection(yaml: string, jobId: string) {
   return lines.slice(startIndex, endIndex).join('\n');
 }
 
+function extractStepSection(jobYaml: string, stepName: string) {
+  const lines = jobYaml.split('\n');
+  const targetHeader = `      - name: ${stepName}`;
+  const startIndex = lines.indexOf(targetHeader);
+
+  if (startIndex === -1) {
+    return '';
+  }
+
+  let endIndex = lines.length;
+
+  for (let index = startIndex + 1; index < lines.length; index += 1) {
+    const line = lines[index] ?? '';
+
+    if (/^ {6}-\s/.test(line)) {
+      endIndex = index;
+
+      break;
+    }
+  }
+
+  return lines.slice(startIndex, endIndex).join('\n');
+}
+
 function extractRunBlocks(yaml: string) {
   const lines = yaml.split('\n');
   const blocks: string[] = [];
@@ -145,33 +169,52 @@ describe('GitHub Actions workflows (inquest-mcp)', () => {
     expect(tokenActionIndex).toBeGreaterThan(uploadIndex);
     expect(dispatchIndex).toBeGreaterThan(tokenActionIndex);
 
-    expect(githubReleaseJob).toContain(
-      "if: needs.publish.outputs.is_prerelease == 'false' && vars.DOCS_SYNC_APP_ID != ''",
+    const mintStep = extractStepSection(
+      githubReleaseJob,
+      'Mint GitHub App token for downstream docs sync',
     );
 
-    expect(githubReleaseJob).toContain("if: needs.publish.outputs.is_prerelease == 'false'");
-    expect(githubReleaseJob).toContain('continue-on-error: true');
-    expect(githubReleaseJob).toContain('app-id: ${{ vars.DOCS_SYNC_APP_ID }}');
-    expect(githubReleaseJob).toContain('private-key: ${{ secrets.DOCS_SYNC_APP_PRIVATE_KEY }}');
-    expect(githubReleaseJob).toContain('owner: judexlabs');
-    expect(githubReleaseJob).toContain("repositories: 'docs,website'");
-    expect(githubReleaseJob).toContain('permission-contents: write');
-    expect(githubReleaseJob).toContain('SOURCE_ID: inquest-mcp');
-    expect(githubReleaseJob).toContain('REPO: judexlabs/inquest-mcp');
-    expect(githubReleaseJob).toContain('ASSET_NAME: docs-manifest.json');
+    const dispatchStep = extractStepSection(githubReleaseJob, 'Dispatch downstream docs sync');
 
-    expect(githubReleaseJob).toContain(
-      'CHANGELOG_URL: https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md',
+    expect(mintStep).not.toBe('');
+    expect(dispatchStep).not.toBe('');
+
+    expect(mintStep).toMatch(
+      /^ {8}if: needs\.publish\.outputs\.is_prerelease == 'false' && vars\.DOCS_SYNC_APP_ID != ''$/m,
     );
 
-    expect(githubReleaseJob).toContain(
+    expect(mintStep).toContain('continue-on-error: true');
+    expect(mintStep).toContain('app-id: ${{ vars.DOCS_SYNC_APP_ID }}');
+    expect(mintStep).toContain('private-key: ${{ secrets.DOCS_SYNC_APP_PRIVATE_KEY }}');
+    expect(mintStep).toContain('owner: judexlabs');
+    expect(mintStep).toContain("repositories: 'docs,website'");
+    expect(mintStep).toContain('permission-contents: write');
+
+    expect(dispatchStep).toMatch(/^ {8}if: needs\.publish\.outputs\.is_prerelease == 'false'$/m);
+    expect(dispatchStep).toContain('SOURCE_ID: inquest-mcp');
+    expect(dispatchStep).toContain('REPO: judexlabs/inquest-mcp');
+    expect(dispatchStep).toContain('ASSET_NAME: docs-manifest.json');
+    expect(dispatchStep).not.toContain('CHANGELOG_URL: https://');
+    expect(dispatchStep).toContain('@judexlabs/inquest-protocol@*)');
+
+    expect(dispatchStep).toContain(
+      'CHANGELOG_URL="https://github.com/judexlabs/inquest-mcp/blob/release/packages/protocol/CHANGELOG.md"',
+    );
+
+    expect(dispatchStep).toContain(
+      'CHANGELOG_URL="https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md"',
+    );
+
+    expect(dispatchStep).toContain('export CHANGELOG_URL');
+
+    expect(dispatchStep).toContain(
       'RELEASE_URL: https://github.com/judexlabs/inquest-mcp/releases/tag/${{ github.ref_name }}',
     );
 
-    expect(githubReleaseJob).toContain(
+    expect(dispatchStep).toContain(
       'https://api.github.com/repos/judexlabs/${TARGET_REPO}/dispatches',
     );
 
-    expect(githubReleaseJob).toContain('::warning::');
+    expect(dispatchStep).toContain('::warning::');
   });
 });

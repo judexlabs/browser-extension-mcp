@@ -186,7 +186,6 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.publish.outputs.version }}
           ASSET_NAME: docs-manifest.json
-          CHANGELOG_URL: https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md
           RELEASE_URL: https://github.com/judexlabs/inquest-mcp/releases/tag/${{ github.ref_name }}
         run: |
           if [ -z "${DOCS_SYNC_APP_ID}" ]; then
@@ -197,6 +196,15 @@ jobs:
             echo "::warning::Skipping downstream docs sync dispatch: failed to mint GitHub App token (outcome: ${DOCS_SYNC_TOKEN_OUTCOME})."
             exit 0
           fi
+          case "${TAG}" in
+            @judexlabs/inquest-protocol@*)
+              CHANGELOG_URL="https://github.com/judexlabs/inquest-mcp/blob/release/packages/protocol/CHANGELOG.md"
+              ;;
+            *)
+              CHANGELOG_URL="https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md"
+              ;;
+          esac
+          export CHANGELOG_URL
           PAYLOAD="$(node -e '
             const payload = {
               event_type: "upstream-manifest-updated",
