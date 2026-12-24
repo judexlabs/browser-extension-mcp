@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "inquest",
   "displayName": "Inquest",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Audit live Chrome pages for layout, overflow, contrast, and interaction defects, inspect pinned Probe elements, and preview WCAG-guarded themes via Inquest MCP.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

@@ -1,6 +1,6 @@
 {
   "name": "@judexlabs/inquest-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCP server and DeepSeek Harness plugin for Inquest live Chrome UI auditing, Probe handoff, and WCAG theme preview.",
   "keywords": [
     "accessibility",
