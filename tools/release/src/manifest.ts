@@ -5,8 +5,11 @@ import { canonicalizeJson } from './canonical.ts';
 
 const REPO_SLUG = 'judexlabs/inquest-mcp';
 
-const CHANGELOG_URL =
+const MCP_CHANGELOG_URL =
   'https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md';
+
+const PROTOCOL_CHANGELOG_URL =
+  'https://github.com/judexlabs/inquest-mcp/blob/release/packages/protocol/CHANGELOG.md';
 
 const UNIVERSAL_INSTALL_URL =
   'https://raw.githubusercontent.com/judexlabs/inquest-mcp/release/INSTALL.md';
@@ -251,6 +254,10 @@ export async function buildInquestMcpManifest(options: { repoRoot: string; tag?:
 
   const tag = options.tag ?? `${mcpPkg.name}@${mcpPkg.version}`;
 
+  const changelogUrl = tag.startsWith('@judexlabs/inquest-protocol@')
+    ? PROTOCOL_CHANGELOG_URL
+    : MCP_CHANGELOG_URL;
+
   return {
     schemaVersion: 1,
     sourceId: 'inquest-mcp',
@@ -258,7 +265,7 @@ export async function buildInquestMcpManifest(options: { repoRoot: string; tag?:
     repo: REPO_SLUG,
     tag,
     releaseUrl: `https://github.com/${REPO_SLUG}/releases/tag/${tag}`,
-    changelogUrl: CHANGELOG_URL,
+    changelogUrl,
     artifacts: {
       protocol: {
         name: protocolPkg.name,

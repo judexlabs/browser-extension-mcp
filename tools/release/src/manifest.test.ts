@@ -122,6 +122,26 @@ describe('InquestMcpManifestV1 generator', () => {
     }
   });
 
+  it('derives changelogUrl from the release tag for protocol and mcp packages', async () => {
+    const protocolManifest = await buildInquestMcpManifest({
+      repoRoot: REPO_ROOT,
+      tag: '@judexlabs/inquest-protocol@0.3.0',
+    });
+
+    expect(protocolManifest.changelogUrl).toBe(
+      'https://github.com/judexlabs/inquest-mcp/blob/release/packages/protocol/CHANGELOG.md',
+    );
+
+    const mcpManifest = await buildInquestMcpManifest({
+      repoRoot: REPO_ROOT,
+      tag: '@judexlabs/inquest-mcp@0.3.0',
+    });
+
+    expect(mcpManifest.changelogUrl).toBe(
+      'https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md',
+    );
+  });
+
   it('supports check mode without writing and detects drift when outputPath is supplied', async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'inquest-manifest-test-'));
 
