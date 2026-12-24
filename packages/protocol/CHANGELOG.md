@@ -2,6 +2,12 @@
 
 All notable changes to this package will be documented in this file.
 
+## [0.3.0](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-protocol@0.2.0...@judexlabs/inquest-protocol@0.3.0) - 2026-12-24
+
+### Features
+
+- **protocol,mcp:** Add PRO_REQUIRED error contract and leak-guard tokens ([172f2f2](https://github.com/judexlabs/inquest-mcp/commit/172f2f2e207ba678fb32e415bee2c5db9667cefb))
+
 ## [0.2.0](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-protocol@0.1.0...@judexlabs/inquest-protocol@0.2.0) - 2026-12-23
 
 ### Bug Fixes
