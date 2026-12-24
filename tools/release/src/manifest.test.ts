@@ -8,11 +8,11 @@ import { buildInquestMcpManifest, writeInquestMcpManifest } from './manifest.ts'
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 
 const FORBIDDEN_SUBSTRINGS = [
-  '/Users/',
-  '/home/',
-  'file:../',
-  'apps/extension',
-  'packages/core',
+  ['', 'Users', ''].join('/'),
+  ['', 'home', ''].join('/'),
+  'file:..' + '/',
+  ['apps', 'extension'].join('/'),
+  ['packages', 'core'].join('/'),
 ] as const;
 
 describe('canonical JSON and sha256 helpers', () => {

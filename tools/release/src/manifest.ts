@@ -247,7 +247,7 @@ export async function buildInquestMcpManifest(options: { repoRoot: string; tag?:
     },
   );
 
-  mcpTools.sort((a, b) => a.name.localeCompare(b.name));
+  mcpTools.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
   const tag = options.tag ?? `${mcpPkg.name}@${mcpPkg.version}`;
 
