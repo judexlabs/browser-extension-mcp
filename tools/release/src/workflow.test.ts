@@ -187,7 +187,8 @@ describe('GitHub Actions workflows (inquest-mcp)', () => {
     expect(mintStep).toContain('app-id: ${{ vars.DOCS_SYNC_APP_ID }}');
     expect(mintStep).toContain('private-key: ${{ secrets.DOCS_SYNC_APP_PRIVATE_KEY }}');
     expect(mintStep).toContain('owner: judexlabs');
-    expect(mintStep).toContain("repositories: 'docs,website'");
+    expect(mintStep).toContain("repositories: 'website'");
+    expect(mintStep).not.toContain('docs,website');
     expect(mintStep).toContain('permission-contents: write');
 
     expect(dispatchStep).toMatch(/^ {8}if: needs\.publish\.outputs\.is_prerelease == 'false'$/m);
@@ -211,9 +212,9 @@ describe('GitHub Actions workflows (inquest-mcp)', () => {
       'RELEASE_URL: https://github.com/judexlabs/inquest-mcp/releases/tag/${{ github.ref_name }}',
     );
 
-    expect(dispatchStep).toContain(
-      'https://api.github.com/repos/judexlabs/${TARGET_REPO}/dispatches',
-    );
+    expect(dispatchStep).not.toContain('for TARGET_REPO');
+
+    expect(dispatchStep).toContain('https://api.github.com/repos/judexlabs/website/dispatches');
 
     expect(dispatchStep).toContain('::warning::');
   });
