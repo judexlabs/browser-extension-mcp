@@ -179,7 +179,12 @@ function cloneJsonArray<T>(items: readonly T[]) {
   return JSON.parse(JSON.stringify(items)) as T[];
 }
 
-function validateProtocolModule(mod: Record<string, unknown>) {
+function validateProtocolModule(raw: unknown): ProtocolModuleExports {
+  if (typeof raw !== 'object' || raw === null) {
+    throw new Error('Built @judexlabs/inquest-protocol module did not export an object.');
+  }
+
+  const mod = raw as Record<string, unknown>;
   const requiredKeys = [
     'MCP_BRIDGE_PROTOCOL_VERSION',
     'DEFAULT_MCP_BRIDGE_PORT',
@@ -200,7 +205,17 @@ function validateProtocolModule(mod: Record<string, unknown>) {
     }
   }
 
-  return mod as unknown as ProtocolModuleExports;
+  return {
+    MCP_BRIDGE_PROTOCOL_VERSION: mod.MCP_BRIDGE_PROTOCOL_VERSION as number,
+    DEFAULT_MCP_BRIDGE_PORT: mod.DEFAULT_MCP_BRIDGE_PORT as number,
+    MCP_WS_CLOSE_AUTH_FAILED: mod.MCP_WS_CLOSE_AUTH_FAILED as number,
+    MCP_WS_CLOSE_PAIRING_LOCKED: mod.MCP_WS_CLOSE_PAIRING_LOCKED as number,
+    MCP_CAPABILITIES: mod.MCP_CAPABILITIES as readonly string[],
+    MCP_ERROR_CODES: mod.MCP_ERROR_CODES as readonly string[],
+    ALL_RULE_GROUPS: mod.ALL_RULE_GROUPS as readonly string[],
+    RULE_CATALOG: mod.RULE_CATALOG as readonly ManifestRuleEntry[],
+    SEO_GEO_CHECK_CATALOG: mod.SEO_GEO_CHECK_CATALOG as readonly ManifestSeoGeoCheckEntry[],
+  };
 }
 
 export async function buildInquestMcpManifest(options: { repoRoot: string; tag?: string }) {
@@ -217,11 +232,11 @@ export async function buildInquestMcpManifest(options: { repoRoot: string; tag?:
 
   assertFileExists(mcpToolsPath, 'Expected packages/mcp/src/tools.ts to exist.');
 
-  const rawProtocol = (await import(pathToFileURL(protocolDistJs).href)) as Record<string, unknown>;
+  const rawProtocol: unknown = await import(pathToFileURL(protocolDistJs).href);
 
   const protocol = validateProtocolModule(rawProtocol);
   const dtsContent = fs.readFileSync(protocolDistDts, 'utf8');
-  const runtimeExports = Object.keys(rawProtocol).sort();
+  const runtimeExports = Object.keys(rawProtocol as Record<string, unknown>).sort();
   const typeExports = extractTypeExports(dtsContent);
 
   const toolsMod = (await import(pathToFileURL(mcpToolsPath).href)) as Partial<ToolsModuleExports>;
