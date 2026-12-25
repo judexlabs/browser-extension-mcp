@@ -1,4 +1,4 @@
-import landminesAll from '@interfere/landmines/configs/all.json' with { type: 'json' };
+import remandLintAll from '@judexlabs/remand-lint/oxlint/all' with { type: 'json' };
 import { defineConfig, type UserConfig } from 'vite-plus';
 
 const ignorePatterns = ['dist/**'];
@@ -11,17 +11,19 @@ export default defineConfig({
     ignorePatterns,
   },
   lint: {
-    extends: [landminesAll as NonNullable<UserConfig['lint']>],
+    extends: [remandLintAll as NonNullable<UserConfig['lint']>],
     jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
     options: {
       typeAware: true,
       typeCheck: true,
     },
     rules: {
-      'landmines/package-scripts': ['warn', { names: ['prepack'] }],
       'vite-plus/prefer-vite-plus-imports': 'error',
     },
     ignorePatterns,
+  },
+  staged: {
+    '*.{ts,tsx,js,jsx,mjs,json}': 'vp check --fix',
   },
   test: {
     projects: [

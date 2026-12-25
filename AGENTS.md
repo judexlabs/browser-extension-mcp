@@ -30,7 +30,8 @@ pnpm test
 ```
 
 - Always run `pnpm build` before `pnpm test` because package tests verify built outputs (`dist/cli.js` and `dist/dsh-skill.js`).
-- `pnpm lint` runs `vp check --deny-warnings`; keep formatting clean with `pnpm format` (`vp fmt`).
+- `pnpm lint` runs `vp check --deny-warnings` using `@judexlabs/remand-lint` and `vite-plus` rules; keep formatting clean with `pnpm format` (`vp fmt`).
+- `.vite-hooks/pre-commit` runs `vp staged` (`vp check --fix` on staged `*.{ts,tsx,js,jsx,mjs,json}` files); enable hooks locally with `pnpm exec vp hooks enable`.
 
 ### Release & Changelog
 
