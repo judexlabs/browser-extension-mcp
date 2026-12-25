@@ -54,3 +54,8 @@ pnpm release mcp [patch|minor|major|prepatch|preminor|premajor|<semver>] [--prei
      - `pnpm --filter @judexlabs/inquest-mcp publish --access public`
   3. On npmjs.com, configure a Trusted Publisher on each package (`GitHub Actions`, owner `judexlabs`, repository `inquest-mcp`, workflow `release.yml`, blank environment).
   4. Run `git push origin release --follow-tags`; `release.yml` skips the already-published `0.1.0` versions and creates both GitHub Releases.
+
+### Website & Documentation Sync
+
+- npm package versions (`@judexlabs/inquest-mcp`, `@judexlabs/inquest-protocol`) are fetched dynamically by `https://judexlabs.com/api/versions`.
+- Whenever changing rules, SEO/GEO checks, MCP tools, error codes, protocol exports, or `INSTALL.md` harness commands, update `src/data/upstream/inquest-mcp.json` and `src/content/docs/{en,zh-cn}/inquest/` in `https://github.com/judexlabs/website` and verify with `pnpm build && pnpm check && pnpm test`.
