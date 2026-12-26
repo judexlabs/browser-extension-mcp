@@ -4,7 +4,7 @@ contact_links:
     url: https://github.com/orgs/judexlabs/discussions
     about: Ask questions, share workflows, or discuss ideas with the community.
   - name: Documentation
-    url: https://judexlabs.com/docs/inquest
+    url: https://inquest.judexlabs.com/docs
     about: Read guides, rule references, MCP setup, and troubleshooting docs.
   - name: Security Policy
     url: https://github.com/judexlabs/.github/blob/release/SECURITY.md
