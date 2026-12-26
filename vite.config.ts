@@ -1,14 +1,23 @@
 import remandLintAll from '@judexlabs/remand-lint/oxlint/all' with { type: 'json' };
 import { defineConfig, type UserConfig } from 'vite-plus';
 
-const ignorePatterns = ['dist/**'];
+const ignorePatterns = [
+  'dist/**',
+  'apps/site/dist/**',
+  'apps/site/.tanstack/**',
+  'apps/site/.wrangler/**',
+  'apps/site/src/routeTree.gen.ts',
+  'apps/site/src/components/ui/**',
+  'apps/site/components.json',
+  'apps/site/src/content/docs/**/*.mdx',
+];
 
 export default defineConfig({
   fmt: {
     singleQuote: true,
     semi: true,
     sortPackageJson: true,
-    ignorePatterns,
+    ignorePatterns: [...ignorePatterns, 'apps/site/src/data/inquest-extension.json'],
   },
   lint: {
     extends: [remandLintAll as NonNullable<UserConfig['lint']>],

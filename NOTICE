@@ -14,3 +14,19 @@ trademarks and reserved brand assets of Judex Labs. All rights in these marks
 are reserved. They are excluded from the MIT License and may not be used to
 endorse, impersonate, or redistribute derivative products without written
 permission from Judex Labs, other than for truthful nominative reference.
+
+Documentation prose (`apps/site/src/content/docs/**`):
+Bilingual documentation prose under `apps/site/src/content/docs/**` is licensed
+under the Creative Commons Attribution 4.0 International Public License
+(`CC BY 4.0`, see LICENSE-DOCS). Code snippets and site tooling remain under
+the MIT License (`LICENSE`).
+
+Self-hosted fonts (`SIL OFL-1.1`):
+The `apps/site` workspace bundles the following open-source variable typefaces
+via `@fontsource-variable/*`, each licensed under the SIL Open Font License,
+Version 1.1 (`OFL-1.1`, https://openfontlicense.org/):
+
+- Inter — Copyright 2020 The Inter Project Authors
+  (https://github.com/rsms/inter) — SIL Open Font License 1.1.
+- JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors
+  (https://github.com/JetBrains/JetBrainsMono) — SIL Open Font License 1.1.

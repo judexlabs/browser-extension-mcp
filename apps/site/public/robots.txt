@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://inquest.judexlabs.com/sitemap.xml

@@ -8,6 +8,11 @@
     "format": "vp fmt",
     "lint": "vp check --deny-warnings",
     "release": "judex-release",
+    "site:build": "pnpm --filter @judexlabs/inquest-site build",
+    "site:check": "vp -C apps/site check --deny-warnings",
+    "site:dev": "vp -C apps/site dev",
+    "site:preview": "pnpm --filter @judexlabs/inquest-site preview",
+    "site:test": "vp -C apps/site test",
     "test": "vp test"
   },
   "devDependencies": {
