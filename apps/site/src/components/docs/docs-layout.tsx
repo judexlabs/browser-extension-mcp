@@ -59,7 +59,7 @@ export function DocsLayout({
       title={title}
       description={description}
       toc={toc}
-      mobileHeaderTitle="Inquest Docs"
+      mobileHeaderTitle={dict.mobileHeaderTitle}
       labels={{
         openNavigation: dict.openNavigation,
         closeNavigation: dict.closeNavigation,

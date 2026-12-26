@@ -147,11 +147,7 @@ describe('dual licensing and public hygiene', () => {
       const content = fs.readFileSync(file, 'utf8');
       const rel = path.relative(REPO_ROOT, file).replaceAll(path.sep, '/');
 
-      if (VERSION_ASSERTION_ALLOWLIST.has(rel)) {
-        continue;
-      }
-
-      if (content.includes('api/versions')) {
+      if (!VERSION_ASSERTION_ALLOWLIST.has(rel) && content.includes('api/versions')) {
         violations.push(`${rel}: contains "api/versions"`);
       }
 

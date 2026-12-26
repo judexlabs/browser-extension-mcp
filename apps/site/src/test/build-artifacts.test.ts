@@ -217,6 +217,15 @@ describe('built artifacts, sitemap, headers, and Pagefind', () => {
 
     expect(forbiddenAssets).toEqual([]);
   });
+
+  it('localizes the docs mobile navigation header title for EN and ZH-CN', () => {
+    const enDocsHtml = readDistFile('docs/index.html');
+    const zhDocsHtml = readDistFile('zh-cn/docs/index.html');
+
+    expect(enDocsHtml).toContain('aria-label="Open navigation: Inquest Docs"');
+    expect(zhDocsHtml).toContain('aria-label="打开导航: Inquest 文档"');
+    expect(zhDocsHtml).not.toContain('aria-label="打开导航: Inquest Docs"');
+  });
 });
 
 describe('llms.txt and llms-full.txt corpora', () => {

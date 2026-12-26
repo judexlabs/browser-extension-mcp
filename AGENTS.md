@@ -2,7 +2,7 @@
 
 ## Visibility & License
 
-`judexlabs/inquest` is a **PUBLIC, MIT-licensed** repository serving as Inquest's official flagship hub, open transparent MCP relay implementation, and multi-harness agent plugin. All source files, comments, test fixtures, commit messages, and pull requests are publicly visible.
+`judexlabs/inquest` is a **PUBLIC** repository with `MIT`-licensed code, tooling, and site source (`LICENSE`), `CC BY 4.0` documentation prose under `apps/site/src/content/docs/**` (`LICENSE-DOCS`), and reserved trademarks, brand assets, and bundled `SIL OFL-1.1` fonts (`NOTICE`). It serves as Inquest's official flagship hub, open transparent MCP relay implementation, multi-harness agent plugin, and product documentation site. All source files, comments, test fixtures, commit messages, and pull requests are publicly visible.
 
 ## Repository Scope
 

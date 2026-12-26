@@ -1,6 +1,7 @@
 import type { Locale } from '@/i18n/locales';
 
 export interface DocsDictionary {
+  readonly mobileHeaderTitle: string;
   readonly openNavigation: string;
   readonly closeNavigation: string;
   readonly sidebarLabel: string;
@@ -35,6 +36,7 @@ export interface DocsDictionary {
 
 const DOCS_DICTIONARY: Readonly<Record<Locale, DocsDictionary>> = {
   en: {
+    mobileHeaderTitle: 'Inquest Docs',
     openNavigation: 'Open navigation',
     closeNavigation: 'Close navigation',
     sidebarLabel: 'Documentation navigation',
@@ -67,6 +69,7 @@ const DOCS_DICTIONARY: Readonly<Record<Locale, DocsDictionary>> = {
     },
   },
   'zh-cn': {
+    mobileHeaderTitle: 'Inquest 文档',
     openNavigation: '打开导航',
     closeNavigation: '关闭导航',
     sidebarLabel: '文档导航',
