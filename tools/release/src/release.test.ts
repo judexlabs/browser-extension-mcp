@@ -23,8 +23,6 @@ const MANIFEST_PATHS = [
   '.claude-plugin/marketplace.json',
 ];
 
-const PROTOCOL_PKG = '@judexlabs/inquest-protocol';
-
 const MCP_PKG = '@judexlabs/inquest-mcp';
 const NOOP_FORMAT = [process.execPath, '-e', ''];
 const tempDirs: string[] = [];
@@ -59,14 +57,10 @@ function commitFile(cwd: string, relPath: string, content: string, message: stri
   runGit(cwd, ['commit', '-m', message]);
 }
 
-function releaseQuiet(
-  cwd: string,
-  targetKey: 'protocol' | 'mcp',
-  extra: Partial<ReleaseOptions> = {},
-) {
+function releaseQuiet(cwd: string, extra: Partial<ReleaseOptions> = {}) {
   return runRelease({
     cwd,
-    targetKey,
+    targetKey: 'mcp',
     verify: false,
     cliffBin: REAL_CLIFF_BIN,
     formatCommand: NOOP_FORMAT,
@@ -116,17 +110,10 @@ function initFixtureRepo() {
 
   fs.symlinkSync(REAL_CLIFF_BIN, path.join(binDir, 'git-cliff'));
 
-  writeJson(path.join(dir, 'packages/protocol/package.json'), {
-    name: PROTOCOL_PKG,
-    version: '0.1.0',
-    type: 'module',
-  });
-
   writeJson(path.join(dir, 'packages/mcp/package.json'), {
     name: MCP_PKG,
     version: '0.1.0',
     type: 'module',
-    devDependencies: { [PROTOCOL_PKG]: 'workspace:*' },
   });
 
   for (const relPath of MANIFEST_PATHS.slice(0, 3)) {
@@ -138,15 +125,15 @@ function initFixtureRepo() {
     plugins: [{ name: 'inquest', version: '0.1.0' }],
   });
 
-  writeFileRel(dir, 'packages/protocol/src/a.ts', 'export const a = 1;\n');
-
   writeFileRel(dir, 'packages/mcp/src/index.ts', 'export const m = 1;\n');
 
   writeFileRel(dir, 'plugins/inquest/skills/inquest/SKILL.md', '# Inquest Skill\n');
 
+  writeFileRel(dir, 'docs/notes.md', '# Docs\n');
+
   runGit(dir, ['add', '--', '.']);
 
-  runGit(dir, ['commit', '-m', 'feat(protocol): add initial contract']);
+  runGit(dir, ['commit', '-m', 'feat(mcp): add initial relay']);
 
   commitFile(dir, 'packages/mcp/src/server.ts', 'export const s = 1;\n', 'feat(mcp): add server');
 
@@ -159,17 +146,14 @@ afterAll(() => {
   }
 });
 
-describe('initial 0.1.0 release and dry-run', () => {
-  let dryProtocol: ReleaseResult;
+describe('initial 0.1.0 mcp release and dry-run', () => {
   let dryMcp: ReleaseResult;
-  let dryState: { commits: string; tags: string; protoLog: boolean; mcpLog: boolean };
-  let protocolRelease: ReleaseResult;
+  let dryState: { commits: string; tags: string; mcpLog: boolean };
   let mcpRelease: ReleaseResult;
-  let protocolChangelog: string;
   let mcpChangelog: string;
   let mcpPackageJson: Record<string, unknown>;
-  let tagTypes: string[];
-  let latestSubjects: string[];
+  let tagType: string;
+  let latestSubject: string;
   let recordedFormatArgs: string[];
 
   beforeAll(() => {
@@ -183,72 +167,49 @@ describe('initial 0.1.0 release and dry-run', () => {
       argsFile,
     ];
 
-    dryProtocol = releaseQuiet(repo, 'protocol', { dryRun: true });
-
-    dryMcp = releaseQuiet(repo, 'mcp', { dryRun: true });
+    dryMcp = releaseQuiet(repo, { dryRun: true });
 
     dryState = {
       commits: runGit(repo, ['rev-list', '--count', 'HEAD']).trim(),
       tags: runGit(repo, ['tag', '--list']).trim(),
-      protoLog: fs.existsSync(path.join(repo, 'packages/protocol/CHANGELOG.md')),
       mcpLog: fs.existsSync(path.join(repo, 'packages/mcp/CHANGELOG.md')),
     };
 
-    protocolRelease = releaseQuiet(repo, 'protocol');
-
-    mcpRelease = releaseQuiet(repo, 'mcp', { formatCommand: recordFormat });
+    mcpRelease = releaseQuiet(repo, { formatCommand: recordFormat });
 
     recordedFormatArgs = JSON.parse(fs.readFileSync(argsFile, 'utf8')) as string[];
 
     fs.rmSync(argsFile, { force: true });
 
-    protocolChangelog = fs.readFileSync(path.join(repo, 'packages/protocol/CHANGELOG.md'), 'utf8');
-
     mcpChangelog = fs.readFileSync(path.join(repo, 'packages/mcp/CHANGELOG.md'), 'utf8');
 
     mcpPackageJson = readJson(path.join(repo, 'packages/mcp/package.json'));
 
-    tagTypes = [
-      runGit(repo, ['cat-file', '-t', protocolRelease.tag]).trim(),
-      runGit(repo, ['cat-file', '-t', mcpRelease.tag]).trim(),
-    ];
+    tagType = runGit(repo, ['cat-file', '-t', mcpRelease.tag]).trim();
 
-    latestSubjects = runGit(repo, ['log', '-n', '2', '--format=%s']).trim().split('\n');
+    latestSubject = runGit(repo, ['log', '-n', '1', '--format=%s']).trim();
   });
 
   it('keeps repository untouched during dry-run', () => {
-    expect(dryProtocol.version).toBe('0.1.0');
-
-    expect(dryProtocol.preview).toContain('## [0.1.0]');
-
     expect(dryMcp.version).toBe('0.1.0');
 
     expect(dryMcp.preview).toContain('## [0.1.0]');
 
-    expect(dryState).toEqual({ commits: '2', tags: '', protoLog: false, mcpLog: false });
+    expect(dryState).toEqual({ commits: '2', tags: '', mcpLog: false });
   });
 
-  it('creates initial changelog, commit, and annotated tag while keeping workspace:*', () => {
-    expect(protocolRelease.tag).toBe(`${PROTOCOL_PKG}@0.1.0`);
-
+  it('creates initial changelog, commit, and annotated tag for mcp', () => {
     expect(mcpRelease.tag).toBe(`${MCP_PKG}@0.1.0`);
-
-    expect(protocolChangelog).toContain('## [0.1.0]');
-
-    expect(protocolChangelog).toContain('Add initial contract');
 
     expect(mcpChangelog).toContain('## [0.1.0]');
 
     expect(mcpChangelog).toContain('Add server');
 
-    expect(tagTypes).toEqual(['tag', 'tag']);
+    expect(tagType).toBe('tag');
 
-    expect(latestSubjects).toEqual([
-      `chore(release): ${MCP_PKG}@0.1.0`,
-      `chore(release): ${PROTOCOL_PKG}@0.1.0`,
-    ]);
+    expect(latestSubject).toBe(`chore(release): ${MCP_PKG}@0.1.0`);
 
-    expect(mcpPackageJson.devDependencies).toEqual({ [PROTOCOL_PKG]: 'workspace:*' });
+    expect(mcpPackageJson.version).toBe('0.1.0');
 
     expect(recordedFormatArgs).toEqual([
       'packages/mcp/package.json',
@@ -258,25 +219,21 @@ describe('initial 0.1.0 release and dry-run', () => {
   });
 });
 
-describe('interleaved multi-package tags, plugin attribution, and manifest sync', () => {
-  let protocolRelease: ReleaseResult;
+describe('path-scoped changelog, plugin attribution, and manifest sync', () => {
   let mcpRelease: ReleaseResult;
-  let protocolChangelog: string;
   let mcpChangelog: string;
-  let versions: { protocol: unknown; mcp: unknown; manifests: Array<string | undefined> };
+  let versions: { mcp: unknown; manifests: Array<string | undefined> };
 
   beforeAll(() => {
     const repo = initFixtureRepo();
 
-    releaseQuiet(repo, 'protocol');
-
-    releaseQuiet(repo, 'mcp');
+    releaseQuiet(repo);
 
     commitFile(
       repo,
-      'packages/protocol/src/a.ts',
-      'export const a = 2;\n',
-      'feat(protocol): add streaming payload',
+      'docs/notes.md',
+      '# Updated docs\n',
+      'feat(docs): document future roadmap outside mcp paths',
     );
 
     commitFile(
@@ -286,37 +243,18 @@ describe('interleaved multi-package tags, plugin attribution, and manifest sync'
       'fix(plugin): clarify inquest prompt',
     );
 
-    protocolRelease = releaseQuiet(repo, 'protocol');
-
-    mcpRelease = releaseQuiet(repo, 'mcp');
-
-    protocolChangelog = fs.readFileSync(path.join(repo, 'packages/protocol/CHANGELOG.md'), 'utf8');
+    mcpRelease = releaseQuiet(repo);
 
     mcpChangelog = fs.readFileSync(path.join(repo, 'packages/mcp/CHANGELOG.md'), 'utf8');
 
     versions = {
-      protocol: readJson(path.join(repo, 'packages/protocol/package.json')).version,
       mcp: readJson(path.join(repo, 'packages/mcp/package.json')).version,
       manifests: readManifestVersions(repo),
     };
   });
 
-  it('isolates changelog entries and emits compare headings', () => {
-    expect(protocolRelease.version).toBe('0.2.0');
-
-    expect(protocolRelease.bundledProtocolReminder).toBe(true);
-
-    expect(protocolChangelog).toContain(
-      `## [0.2.0](https://github.com/judexlabs/inquest/compare/${PROTOCOL_PKG}@0.1.0...${PROTOCOL_PKG}@0.2.0) - `,
-    );
-
-    expect(protocolChangelog).toContain('Add streaming payload');
-
-    expect(protocolChangelog).not.toContain('Clarify inquest prompt');
-
+  it('scopes changelog entries to mcp/plugin paths and emits compare headings', () => {
     expect(mcpRelease.version).toBe('0.1.1');
-
-    expect(mcpRelease.bundledProtocolReminder).toBe(false);
 
     expect(mcpChangelog).toContain(
       `## [0.1.1](https://github.com/judexlabs/inquest/compare/${MCP_PKG}@0.1.0...${MCP_PKG}@0.1.1) - `,
@@ -324,12 +262,11 @@ describe('interleaved multi-package tags, plugin attribution, and manifest sync'
 
     expect(mcpChangelog).toContain('Clarify inquest prompt');
 
-    expect(mcpChangelog).not.toContain('Add streaming payload');
+    expect(mcpChangelog).not.toContain('Document future roadmap outside mcp paths');
   });
 
   it('synchronizes all four plugin and marketplace manifests with mcp version', () => {
     expect(versions).toEqual({
-      protocol: '0.2.0',
       mcp: '0.1.1',
       manifests: ['0.1.1', '0.1.1', '0.1.1', '0.1.1'],
     });
@@ -341,47 +278,35 @@ describe('skipped commits, allow-empty, note injection, and chore(deps)', () => 
   let missingNoteError: string | null;
   let emptyRelease: ReleaseResult;
   let depsRelease: ReleaseResult;
-  let protocolChangelog: string;
+  let mcpChangelog: string;
 
   beforeAll(() => {
     const repo = initFixtureRepo();
 
-    releaseQuiet(repo, 'protocol');
+    releaseQuiet(repo);
 
-    commitFile(
-      repo,
-      'packages/protocol/src/a.test.ts',
-      'export const t = 1;\n',
-      'test(protocol): add test',
-    );
+    commitFile(repo, 'packages/mcp/src/a.test.ts', 'export const t = 1;\n', 'test(mcp): add test');
 
-    noVisibleError = captureErrorMessage(() => releaseQuiet(repo, 'protocol'));
+    noVisibleError = captureErrorMessage(() => releaseQuiet(repo));
 
-    missingNoteError = captureErrorMessage(() =>
-      releaseQuiet(repo, 'protocol', { allowEmpty: true }),
-    );
+    missingNoteError = captureErrorMessage(() => releaseQuiet(repo, { allowEmpty: true }));
 
-    emptyRelease = releaseQuiet(repo, 'protocol', {
+    emptyRelease = releaseQuiet(repo, {
       allowEmpty: true,
       note: 'Repackage for Node 24',
     });
 
-    commitFile(
-      repo,
-      'packages/protocol/src/deps.ts',
-      'export const ws = 8;\n',
-      'chore(deps): bump ws',
-    );
+    commitFile(repo, 'packages/mcp/src/deps.ts', 'export const ws = 8;\n', 'chore(deps): bump ws');
 
-    depsRelease = releaseQuiet(repo, 'protocol');
+    depsRelease = releaseQuiet(repo);
 
-    protocolChangelog = fs.readFileSync(path.join(repo, 'packages/protocol/CHANGELOG.md'), 'utf8');
+    mcpChangelog = fs.readFileSync(path.join(repo, 'packages/mcp/CHANGELOG.md'), 'utf8');
   });
 
   it('rejects releases with only skipped commits or allow-empty without note', () => {
     expect(noVisibleError).toContain('No visible commits');
 
-    expect(noVisibleError).toContain('test(protocol): add test');
+    expect(noVisibleError).toContain('test(mcp): add test');
 
     expect(missingNoteError).toContain('--note');
   });
@@ -389,128 +314,88 @@ describe('skipped commits, allow-empty, note injection, and chore(deps)', () => 
   it('supports allow-empty with note and promotes chore(deps) to patch under Dependencies', () => {
     expect(emptyRelease.version).toBe('0.1.1');
 
-    expect(protocolChangelog).toContain('## [0.1.1]');
+    expect(mcpChangelog).toContain('## [0.1.1]');
 
-    expect(protocolChangelog).toContain('Repackage for Node 24');
+    expect(mcpChangelog).toContain('Repackage for Node 24');
 
     expect(depsRelease.version).toBe('0.1.2');
 
-    expect(protocolChangelog).toContain('## [0.1.2]');
+    expect(mcpChangelog).toContain('## [0.1.2]');
 
-    expect(protocolChangelog).toContain('### Dependencies');
+    expect(mcpChangelog).toContain('### Dependencies');
 
-    expect(protocolChangelog).toContain('Bump ws');
+    expect(mcpChangelog).toContain('Bump ws');
   });
 });
 
-describe('with-mcp coordination, prerelease propagation, and duplicate tag guards', () => {
-  let stableWithMcp: ReleaseResult;
-  let stableMcpChangelog: string;
-  let preWithMcp: ReleaseResult;
-  let preMcpChangelog: string;
-  let preMcpManifests: Array<string | undefined>;
+describe('prerelease channel, duplicate tag guards, branch guards, and rejected targets', () => {
+  let preRelease: ReleaseResult;
+  let preManifests: Array<string | undefined>;
   let duplicateError: string | null;
   let statusAfterDuplicate: string;
   let wrongBranchError: string | null;
   let verifyFailError: string | null;
+  let protocolTargetError: string | null;
   let tagsAfterVerifyFail: string[];
 
   beforeAll(() => {
     const repo = initFixtureRepo();
 
-    releaseQuiet(repo, 'protocol');
-
-    releaseQuiet(repo, 'mcp');
-
-    commitFile(
-      repo,
-      'packages/protocol/src/a.ts',
-      'export const a = 2;\n',
-      'feat(protocol): add rule metadata',
-    );
-
-    stableWithMcp = releaseQuiet(repo, 'protocol', { withMcp: true });
-
-    stableMcpChangelog = fs.readFileSync(path.join(repo, 'packages/mcp/CHANGELOG.md'), 'utf8');
-
-    commitFile(
-      repo,
-      'packages/protocol/src/a.ts',
-      'export const a = 3;\n',
-      'feat(protocol): add draft preview field',
-    );
+    releaseQuiet(repo);
 
     commitFile(
       repo,
       'packages/mcp/src/server.ts',
       'export const s = 2;\n',
-      'feat(mcp): expose draft preview tool',
+      'feat(mcp): add relay cache',
     );
 
-    preWithMcp = releaseQuiet(repo, 'protocol', {
+    preRelease = releaseQuiet(repo, {
       bumpOrVersion: 'preminor',
       preid: 'rc',
-      withMcp: true,
     });
 
-    preMcpChangelog = fs.readFileSync(path.join(repo, 'packages/mcp/CHANGELOG.md'), 'utf8');
+    preManifests = readManifestVersions(repo);
 
-    preMcpManifests = readManifestVersions(repo);
-
-    duplicateError = captureErrorMessage(() =>
-      releaseQuiet(repo, 'protocol', { bumpOrVersion: '0.2.0' }),
-    );
+    duplicateError = captureErrorMessage(() => releaseQuiet(repo, { bumpOrVersion: '0.1.0' }));
 
     statusAfterDuplicate = runGit(repo, ['status', '--porcelain']).trim();
 
     runGit(repo, ['checkout', '-b', 'feat/branch-guard']);
 
-    wrongBranchError = captureErrorMessage(() =>
-      releaseQuiet(repo, 'protocol', { bumpOrVersion: '0.4.0' }),
-    );
+    wrongBranchError = captureErrorMessage(() => releaseQuiet(repo, { bumpOrVersion: '0.3.0' }));
 
     runGit(repo, ['checkout', 'release']);
 
-    commitFile(
-      repo,
-      'packages/protocol/src/b.ts',
-      'export const b = 1;\n',
-      'fix(protocol): tighten guard',
-    );
+    commitFile(repo, 'packages/mcp/src/b.ts', 'export const b = 1;\n', 'fix(mcp): tighten guard');
 
     verifyFailError = captureErrorMessage(() =>
-      releaseQuiet(repo, 'protocol', {
+      releaseQuiet(repo, {
         verify: true,
         verifyCommands: [[process.execPath, '-e', 'process.exit(1)']],
       }),
     );
 
     tagsAfterVerifyFail = runGit(repo, ['tag', '--list']).trim().split('\n');
+
+    protocolTargetError = captureErrorMessage(() =>
+      runRelease({
+        cwd: repo,
+        targetKey: 'protocol' as 'mcp',
+        verify: false,
+        cliffBin: REAL_CLIFF_BIN,
+        formatCommand: NOOP_FORMAT,
+      }),
+    );
   });
 
-  it('releases mcp alongside stable protocol with bundled dependency note', () => {
-    expect(stableWithMcp.version).toBe('0.2.0');
+  it('supports prerelease channels and synchronizes manifests', () => {
+    expect(preRelease.tag).toBe(`${MCP_PKG}@0.2.0-rc.0`);
 
-    expect(stableWithMcp.bundledProtocolReminder).toBe(false);
-
-    expect(stableWithMcp.linkedMcp?.tag).toBe(`${MCP_PKG}@0.1.1`);
-
-    expect(stableMcpChangelog).toContain(`Updated bundled ${PROTOCOL_PKG} to 0.2.0`);
+    expect(preManifests).toEqual(['0.2.0-rc.0', '0.2.0-rc.0', '0.2.0-rc.0', '0.2.0-rc.0']);
   });
 
-  it('propagates prerelease channel to linked mcp release', () => {
-    expect(preWithMcp.version).toBe('0.3.0-rc.0');
-
-    expect(preWithMcp.linkedMcp?.tag).toBe(`${MCP_PKG}@0.2.0-rc.0`);
-
-    expect(preMcpChangelog).toContain('## [0.2.0-rc.0]');
-
-    expect(preMcpChangelog).toContain(`Updated bundled ${PROTOCOL_PKG} to 0.3.0-rc.0`);
-
-    expect(preMcpManifests).toEqual(['0.2.0-rc.0', '0.2.0-rc.0', '0.2.0-rc.0', '0.2.0-rc.0']);
-  });
-
-  it('blocks duplicate tags, non-release branches, and failed verification gates', () => {
+  it('blocks duplicate tags, non-release branches, failed verification gates, and protocol target', () => {
     expect(duplicateError).toContain('already exists');
 
     expect(statusAfterDuplicate).toBe('');
@@ -519,16 +404,22 @@ describe('with-mcp coordination, prerelease propagation, and duplicate tag guard
 
     expect(verifyFailError).toContain('Verification command failed');
 
-    expect(tagsAfterVerifyFail).not.toContain(`${PROTOCOL_PKG}@0.3.0`);
+    expect(tagsAfterVerifyFail).not.toContain(`${MCP_PKG}@0.2.0`);
+
+    expect(protocolTargetError).toContain('Unknown release target');
   });
 });
 
 describe('verifyReleaseTag and extractReleaseNotes', () => {
   let mcpVerified: VerifyTagResult;
-  let protocolVerified: VerifyTagResult;
   let prereleaseVerified: VerifyTagResult;
   let githubOutputContent: string;
-  let errors: { manifest: string | null; pkg: string | null; missingSection: string | null };
+  let errors: {
+    manifest: string | null;
+    pkg: string | null;
+    missingSection: string | null;
+    protocolTag: string | null;
+  };
   let extractedNotes: string;
   let extractedFileNotes: string;
 
@@ -538,15 +429,11 @@ describe('verifyReleaseTag and extractReleaseNotes', () => {
 
     tempDirs.push(outDir);
 
-    releaseQuiet(repo, 'protocol');
-
-    releaseQuiet(repo, 'mcp');
+    releaseQuiet(repo);
 
     const ghOutputPath = path.join(outDir, 'github-output.txt');
 
     mcpVerified = verifyReleaseTag(repo, `${MCP_PKG}@0.1.0`, ghOutputPath);
-
-    protocolVerified = verifyReleaseTag(repo, `${PROTOCOL_PKG}@0.1.0`);
 
     githubOutputContent = fs.readFileSync(ghOutputPath, 'utf8');
 
@@ -591,11 +478,20 @@ describe('verifyReleaseTag and extractReleaseNotes', () => {
 
     fs.writeFileSync(mcpChangelogPath, originalChangelog, 'utf8');
 
-    errors = { manifest: manifestError, pkg: pkgError, missingSection: missingSectionError };
+    const protocolTagError = captureErrorMessage(() =>
+      verifyReleaseTag(repo, '@judexlabs/inquest-protocol@0.1.0'),
+    );
+
+    errors = {
+      manifest: manifestError,
+      pkg: pkgError,
+      missingSection: missingSectionError,
+      protocolTag: protocolTagError,
+    };
 
     commitFile(repo, 'packages/mcp/src/server.ts', 'export const s = 3;\n', 'feat(mcp): add beta');
 
-    releaseQuiet(repo, 'mcp', { bumpOrVersion: 'preminor', preid: 'rc' });
+    releaseQuiet(repo, { bumpOrVersion: 'preminor', preid: 'rc' });
 
     prereleaseVerified = verifyReleaseTag(repo, `${MCP_PKG}@0.2.0-rc.0`);
   });
@@ -609,8 +505,6 @@ describe('verifyReleaseTag and extractReleaseNotes', () => {
       distTag: 'latest',
       isLatestRelease: true,
     });
-
-    expect(protocolVerified.isLatestRelease).toBe(false);
 
     expect(prereleaseVerified).toEqual({
       packageName: MCP_PKG,
@@ -632,12 +526,14 @@ describe('verifyReleaseTag and extractReleaseNotes', () => {
     );
   });
 
-  it('rejects manifest drift, package.json mismatch, and missing changelog sections', () => {
+  it('rejects manifest drift, package.json mismatch, missing changelog sections, and protocol tags', () => {
     expect(errors.manifest).toContain('plugin.json');
 
     expect(errors.pkg).toContain('package.json');
 
     expect(errors.missingSection).toContain('0.1.0');
+
+    expect(errors.protocolTag).toContain('Unknown release target');
   });
 
   it('extracts manually edited changelog notes verbatim', () => {
@@ -695,10 +591,10 @@ describe('GitHub Actions workflows and standalone CLI runtime', () => {
     }
   });
 
-  it('configures release.yml for OIDC npm publishing and standalone GitHub Release notes', () => {
+  it('configures release.yml for single-target mcp OIDC npm publishing and standalone GitHub Release notes', () => {
     const releaseWorkflow = fs.readFileSync(releaseWorkflowPath, 'utf8');
 
-    expect(releaseWorkflow).toContain(`'${PROTOCOL_PKG}@*'`);
+    expect(releaseWorkflow).not.toContain('@judexlabs/inquest-protocol@*');
 
     expect(releaseWorkflow).toContain(`'${MCP_PKG}@*'`);
 

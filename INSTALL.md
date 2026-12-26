@@ -6,7 +6,7 @@ Universal one-line prompt for any coding agent:
 Fetch https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.
 ```
 
-Prerequisites: **Google Chrome** with the **Inquest** extension installed, and **Node.js `>=22.18.0`**.
+Prerequisites: **Google Chrome** with the **Inquest** extension (**`0.5.0+`** required for Protocol v3 standard MCP JSON-RPC 2.0 transparent relay), and **Node.js `>=22.18.0`**.
 
 ---
 
@@ -75,10 +75,10 @@ dsh plugin --profile web add @judexlabs/inquest-mcp
 
 ## 2. Zero-Copy One-Click Bridge Pairing
 
-`@judexlabs/inquest-mcp` automatically creates `~/.inquest/mcp-bridge.json` (with `0600` file permissions inside a `0700` `~/.inquest/` directory) on first boot, so no file copying, manual `chmod`, or secrets in plugin/MCP client configs are needed.
+`@judexlabs/inquest-mcp` acts as a transparent standard MCP **JSON-RPC 2.0** relay over `127.0.0.1:17395` (Protocol v3, requiring Chrome extension `0.5.0+`). It automatically creates `~/.inquest/mcp-bridge.json` (with `0600` file permissions inside a `0700` `~/.inquest/` directory) on first boot and caches the extension's live tool catalog in `~/.inquest/tools-cache.json` (falling back to bundled bootstrap descriptors before first connection), so no file copying, manual `chmod`, or secrets in plugin/MCP client configs are needed.
 
 1. Start or restart your agent harness so `@judexlabs/inquest-mcp` initializes `~/.inquest/mcp-bridge.json` (starting the extension first also works — it auto-pairs as soon as the MCP server starts).
-2. Open the **Inquest** Chrome extension **Popup**, **Side Panel**, or **Options `#mcp`** and toggle **MCP Bridge** on to complete one-click auto-pairing.
+2. Open the **Inquest** Chrome extension (`0.5.0+`) **Popup**, **Side Panel**, or **Options `#mcp`** and toggle **MCP Bridge** on to complete one-click auto-pairing. (Older extensions below `0.5.0` will fail with `PROTOCOL_MISMATCH` / close code `4003`; update the extension to `0.5.0+`.)
 3. Pairing uses a **strict first-pair lock**: once paired, subsequent `pair` attempts from other extensions or Chrome profiles are rejected with `PAIRING_LOCKED`. To switch browsers/profiles or recover after reinstalling the extension, click **Unpair** in the paired browser or run:
 
    ```bash

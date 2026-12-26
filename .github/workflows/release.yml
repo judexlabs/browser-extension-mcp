@@ -3,7 +3,6 @@ name: Release
 on:
   push:
     tags:
-      - '@judexlabs/inquest-protocol@*'
       - '@judexlabs/inquest-mcp@*'
 
 permissions: {}

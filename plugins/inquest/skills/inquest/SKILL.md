@@ -10,7 +10,7 @@ description: >-
 
 # Inquest
 
-Inquest connects over a local MCP bridge to the user's **live running Chrome tabs**, preserving authentication state, open modals, and multi-step UI state. It is **not** a headless browser and never clicks, types, navigates, or resizes the viewport.
+Inquest connects over a local **Protocol v3 standard MCP JSON-RPC 2.0 transparent relay** (requiring Chrome extension `0.5.0+`) to the user's **live running Chrome tabs**, preserving authentication state, open modals, and multi-step UI state. It is **not** a headless browser and never clicks, types, navigates, or resizes the viewport.
 
 ## Tools Quick Reference
 

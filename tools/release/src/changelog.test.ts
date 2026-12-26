@@ -71,12 +71,7 @@ function initFixtureRepo(withLocalBin: boolean) {
 
   commitFile(dir, 'packages/mcp/index.ts', 'export const v = 1;\n', 'feat(mcp): add initial tool');
 
-  commitFile(
-    dir,
-    'packages/protocol/index.ts',
-    'export const p = 1;\n',
-    'feat(protocol): add protocol type',
-  );
+  commitFile(dir, 'docs/notes.md', '# Unrelated docs\n', 'feat(docs): add unrelated docs note');
 
   return dir;
 }
@@ -119,9 +114,9 @@ beforeAll(() => {
 
   commitFile(
     repoWithLocalBin,
-    'packages/protocol/index.ts',
-    'export const p = 2;\n',
-    'feat(protocol): add unrelated protocol feature',
+    'docs/notes.md',
+    '# Updated unrelated docs\n',
+    'feat(docs): add unrelated docs feature',
   );
 
   const incrementalDryRun = renderChangelog({
@@ -207,7 +202,7 @@ beforeAll(() => {
     filteredEdgeRepo,
     'packages/mcp/index.ts',
     'export const v = 5;\n',
-    'chore(protocol): drop legacy field\n\nBREAKING CHANGE: removed legacy field',
+    'chore(mcp): drop legacy field\n\nBREAKING CHANGE: removed legacy field',
   );
 
   const filteredEdgeOutput = renderChangelog({
@@ -245,7 +240,7 @@ describe('buildTagPattern', () => {
 
     expect(mcpPattern.test('@judexlabs/inquest-mcp@0.1.0')).toBe(true);
     expect(mcpPattern.test('@judexlabs/inquest-mcp@0.2.0-rc.1')).toBe(true);
-    expect(mcpPattern.test('@judexlabs/inquest-protocol@0.1.0')).toBe(false);
+    expect(mcpPattern.test('@judexlabs/other-pkg@0.1.0')).toBe(false);
     expect(mcpPattern.test('prefix/@judexlabs/inquest-mcp@0.1.0')).toBe(false);
     expect(mcpPattern.test('@judexlabs/inquest-mcp@v0.1.0')).toBe(false);
     expect(mcpPattern.test('@judexlabs/inquest-mcp@01.0.0')).toBe(false);
@@ -270,14 +265,14 @@ describe('renderChangelog', () => {
 
   it('renders initial and incremental changelogs scoped to includePaths', () => {
     expect(fixtures.initialDryRun).toContain('Add initial tool');
-    expect(fixtures.initialDryRun).not.toContain('add protocol type');
+    expect(fixtures.initialDryRun).not.toContain('add unrelated docs note');
     expect(fixtures.initialWritten).toContain('## [0.1.0]');
     expect(fixtures.initialWritten).toContain('Add initial tool');
 
     expect(fixtures.incrementalDryRun).not.toContain('# Changelog');
     expect(fixtures.incrementalDryRun).toContain('## [0.1.1]');
     expect(fixtures.incrementalDryRun).toContain('Handle timeout cleanly');
-    expect(fixtures.incrementalDryRun).not.toContain('add unrelated protocol feature');
+    expect(fixtures.incrementalDryRun).not.toContain('add unrelated docs feature');
 
     expect(fixtures.incrementalWritten).toContain('# Changelog');
     expect(fixtures.incrementalWritten).toContain('## [0.1.1]');
@@ -294,7 +289,7 @@ describe('renderChangelog', () => {
     expect(fixtures.filteredEdgeOutput).toContain('### Features');
     expect(fixtures.filteredEdgeOutput).toContain('Add initial tool');
     expect(fixtures.filteredEdgeOutput).toContain('### Breaking Changes');
-    expect(fixtures.filteredEdgeOutput).toContain('**[BREAKING]** **protocol:** Drop legacy field');
+    expect(fixtures.filteredEdgeOutput).toContain('**[BREAKING]** **mcp:** Drop legacy field');
     expect(fixtures.filteredEdgeOutput).not.toContain('### Revert');
     expect(fixtures.filteredEdgeOutput).not.toContain('### Chore');
     expect(fixtures.filteredEdgeOutput).not.toContain('Undo temporary change');
@@ -330,14 +325,12 @@ describe('injectReleaseNote', () => {
       nextTag: '@judexlabs/inquest-mcp@0.1.1',
       prevTag: '@judexlabs/inquest-mcp@0.1.0',
       date: '2026-12-20',
-      note: 'Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
+      note: 'Updated `ws` to `8.24.0`.',
     });
 
     expect(updated).toContain('### Features\n\n- **mcp:** Add tool');
 
-    expect(updated).toContain(
-      '### Dependencies\n\n- Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
-    );
+    expect(updated).toContain('### Dependencies\n\n- Updated `ws` to `8.24.0`.');
 
     expect(extractVersionNotes(updated, '0.1.1')).toBe(
       [
@@ -347,7 +340,7 @@ describe('injectReleaseNote', () => {
         '',
         '### Dependencies',
         '',
-        '- Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
+        '- Updated `ws` to `8.24.0`.',
       ].join('\n'),
     );
 
@@ -369,18 +362,15 @@ describe('injectReleaseNote', () => {
       nextTag: '@judexlabs/inquest-mcp@0.1.1',
       prevTag: null,
       date: '2026-12-20',
-      note: 'Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
+      note: 'Updated `ws` to `8.24.0`.',
     });
 
     expect(updated.match(/### Dependencies/g)).toHaveLength(1);
 
     expect(extractVersionNotes(updated, '0.1.1')).toBe(
-      [
-        '### Dependencies',
-        '',
-        '- **deps:** Bump ws to 8.24.0',
-        '- Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
-      ].join('\n'),
+      ['### Dependencies', '', '- **deps:** Bump ws to 8.24.0', '- Updated `ws` to `8.24.0`.'].join(
+        '\n',
+      ),
     );
   });
 
@@ -397,16 +387,14 @@ describe('injectReleaseNote', () => {
       nextTag: '@judexlabs/inquest-mcp@0.1.1',
       prevTag: '@judexlabs/inquest-mcp@0.1.0',
       date: '2026-12-20',
-      note: 'Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
+      note: 'Updated `ws` to `8.24.0`.',
     });
 
     expect(withHeader).toContain(
       '## [0.1.1](https://github.com/judexlabs/inquest/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.1.1) - 2026-12-20',
     );
 
-    expect(withHeader).toContain(
-      '### Dependencies\n\n- Updated `@judexlabs/inquest-protocol` to `0.1.1`.',
-    );
+    expect(withHeader).toContain('### Dependencies\n\n- Updated `ws` to `8.24.0`.');
 
     const fromEmpty = injectReleaseNote('', {
       version: '0.1.1',

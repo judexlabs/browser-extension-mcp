@@ -45,100 +45,80 @@ describe('canonical JSON and sha256 helpers', () => {
 });
 
 describe('InquestMcpManifestV1 generator', () => {
-  it('builds a complete manifest from built protocol and mcp tool registrations', async () => {
+  it('builds a slim relay manifest from mcp package metadata and v3 wire constants', async () => {
     const mcpPkg = JSON.parse(
       fs.readFileSync(path.join(REPO_ROOT, 'packages/mcp/package.json'), 'utf8'),
-    ) as { name: string; version: string };
-
-    const protocolPkg = JSON.parse(
-      fs.readFileSync(path.join(REPO_ROOT, 'packages/protocol/package.json'), 'utf8'),
     ) as { name: string; version: string };
 
     const manifest = await buildInquestMcpManifest({ repoRoot: REPO_ROOT });
 
     const expectedTag = `${mcpPkg.name}@${mcpPkg.version}`;
 
-    expect(manifest.schemaVersion).toBe(1);
-    expect(manifest.sourceId).toBe('inquest-mcp');
-    expect(manifest.productId).toBe('inquest');
-    expect(manifest.repo).toBe('judexlabs/inquest');
-    expect(manifest.tag).toBe(expectedTag);
-
-    expect(manifest.releaseUrl).toBe(
-      `https://github.com/judexlabs/inquest/releases/tag/${expectedTag}`,
-    );
-
-    expect(manifest.changelogUrl).toBe(
-      'https://github.com/judexlabs/inquest/blob/release/packages/mcp/CHANGELOG.md',
-    );
-
-    expect(manifest.artifacts).toEqual({
-      protocol: {
-        name: protocolPkg.name,
-        version: protocolPkg.version,
-        registry: 'npm',
+    expect(manifest).toEqual({
+      schemaVersion: 1,
+      sourceId: 'inquest-mcp',
+      productId: 'inquest',
+      repo: 'judexlabs/inquest',
+      tag: expectedTag,
+      releaseUrl: `https://github.com/judexlabs/inquest/releases/tag/${expectedTag}`,
+      changelogUrl: 'https://github.com/judexlabs/inquest/blob/release/packages/mcp/CHANGELOG.md',
+      artifacts: {
+        mcp: {
+          name: mcpPkg.name,
+          version: mcpPkg.version,
+          registry: 'npm',
+          status: 'published',
+        },
       },
-      mcp: {
-        name: mcpPkg.name,
-        version: mcpPkg.version,
-        registry: 'npm',
-        status: 'published',
+      relay: {
+        bridgeProtocolVersion: 3,
+        defaultBridgePort: 17395,
+        wsCloseCodes: {
+          authFailed: 4001,
+          pairingLocked: 4002,
+          protocolMismatch: 4003,
+        },
+        transport: 'jsonrpc-2.0',
+        toolsCacheMaxBytes: 262_144,
       },
-    });
-
-    expect(manifest.rules).toHaveLength(22);
-    expect(manifest.ruleGroups).toHaveLength(5);
-    expect(manifest.seoGeoChecks).toHaveLength(17);
-    expect(manifest.mcpTools).toHaveLength(16);
-    expect(manifest.mcpTools.every((tool) => tool.name.startsWith('inquest_'))).toBe(true);
-    expect(manifest.protocol.capabilities).toHaveLength(5);
-    expect(manifest.protocol.errorCodes).toHaveLength(16);
-    expect(manifest.protocol.errorCodes).toContain('PRO_REQUIRED');
-    expect(manifest.protocol.bridgeProtocolVersion).toBe(2);
-    expect(manifest.protocol.defaultBridgePort).toBe(17395);
-
-    expect(manifest.protocol.wsCloseCodes).toEqual({
-      authFailed: 4001,
-      pairingLocked: 4002,
-    });
-
-    expect(manifest.protocol.runtimeExports).toContain('MCP_ERROR_CODES');
-    expect(manifest.protocol.runtimeExports).toContain('RULE_CATALOG');
-    expect(manifest.protocol.typeExports).toContain('Verdict');
-    expect(manifest.protocol.typeExports).toContain('McpErrorCode');
-
-    expect(manifest.install).toEqual({
-      universalInstallUrl: 'https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md',
-      fallbackInstallUrl:
-        'https://github.com/judexlabs/inquest/blob/release/INSTALL.md#4-pre-release--local-checkout-fallback-contributors',
-      pluginPath: 'plugins/inquest',
+      install: {
+        universalInstallUrl:
+          'https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md',
+        fallbackInstallUrl:
+          'https://github.com/judexlabs/inquest/blob/release/INSTALL.md#4-pre-release--local-checkout-fallback-contributors',
+        pluginPath: 'plugins/inquest',
+      },
     });
 
     const serialized = canonicalizeJson(manifest);
+
+    expect(serialized).not.toContain('@judexlabs/inquest-protocol');
 
     for (const forbidden of FORBIDDEN_SUBSTRINGS) {
       expect(serialized).not.toContain(forbidden);
     }
   });
 
-  it('derives changelogUrl from the release tag for protocol and mcp packages', async () => {
-    const protocolManifest = await buildInquestMcpManifest({
-      repoRoot: REPO_ROOT,
-      tag: '@judexlabs/inquest-protocol@0.3.0',
-    });
-
-    expect(protocolManifest.changelogUrl).toBe(
-      'https://github.com/judexlabs/inquest/blob/release/packages/protocol/CHANGELOG.md',
-    );
-
+  it('derives releaseUrl and changelogUrl for mcp tags and rejects non-mcp tags', async () => {
     const mcpManifest = await buildInquestMcpManifest({
       repoRoot: REPO_ROOT,
       tag: '@judexlabs/inquest-mcp@0.3.0',
     });
 
+    expect(mcpManifest.releaseUrl).toBe(
+      'https://github.com/judexlabs/inquest/releases/tag/@judexlabs/inquest-mcp@0.3.0',
+    );
+
     expect(mcpManifest.changelogUrl).toBe(
       'https://github.com/judexlabs/inquest/blob/release/packages/mcp/CHANGELOG.md',
     );
+
+    await expect(
+      buildInquestMcpManifest({
+        repoRoot: REPO_ROOT,
+        tag: '@judexlabs/inquest-protocol@0.3.0',
+      }),
+    ).rejects.toThrow(/Unsupported release tag|@judexlabs\/inquest-mcp/);
   });
 
   it('supports check mode without writing and detects drift when outputPath is supplied', async () => {

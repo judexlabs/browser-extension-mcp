@@ -10,7 +10,7 @@ import {
 
 const USAGE = [
   'Usage:',
-  '  judex-release <protocol|mcp> [bump|semver] [--preid <id>] [--dry-run] [--no-verify] [--allow-empty] [--allow-branch] [--with-mcp] [--note <text>]',
+  '  judex-release mcp [bump|semver] [--preid <id>] [--dry-run] [--no-verify] [--allow-empty] [--allow-branch] [--note <text>]',
   '  judex-release verify-tag --tag <git-tag> [--github-output <path>]',
   '  judex-release notes --tag <git-tag> [--output <file>]',
   '  judex-release manifest [--tag <git-tag>] [--output <file>] [--check]',
@@ -46,18 +46,6 @@ function printReleaseResult(result: ReleaseResult, dryRun: boolean) {
   process.stdout.write(`Modified files: ${result.modifiedFiles.join(', ')}\n`);
 
   process.stdout.write(`\n${result.preview.trimEnd()}\n`);
-
-  if (result.bundledProtocolReminder) {
-    process.stdout.write(
-      '\nNote: packages/protocol/src changed. Consider releasing mcp as well or passing --with-mcp next time.\n',
-    );
-  }
-
-  if (result.linkedMcp !== undefined) {
-    process.stdout.write('\n');
-
-    printReleaseResult(result.linkedMcp, dryRun);
-  }
 }
 
 function handleVerifyTag(args: readonly string[], cwd: string) {
@@ -216,8 +204,8 @@ async function handleManifest(args: readonly string[], cwd: string) {
 }
 
 function handleRelease(targetArg: string, args: readonly string[], cwd: string) {
-  if (targetArg !== 'protocol' && targetArg !== 'mcp') {
-    throw new Error(`Unknown target "${targetArg}". Expected protocol or mcp.`);
+  if (targetArg !== 'mcp') {
+    throw new Error(`Unknown target "${targetArg}". Expected mcp.`);
   }
 
   let bumpOrVersion: string | undefined;
@@ -226,7 +214,6 @@ function handleRelease(targetArg: string, args: readonly string[], cwd: string) 
   let verify = true;
   let allowEmpty = false;
   let allowBranch = false;
-  let withMcp = false;
   let note: string | undefined;
 
   for (let index = 0; index < args.length; index += 1) {
@@ -280,12 +267,6 @@ function handleRelease(targetArg: string, args: readonly string[], cwd: string) 
       continue;
     }
 
-    if (token === '--with-mcp') {
-      withMcp = true;
-
-      continue;
-    }
-
     if (token.startsWith('--')) {
       throw new Error(`Unknown flag: ${token}`);
     }
@@ -306,7 +287,6 @@ function handleRelease(targetArg: string, args: readonly string[], cwd: string) 
     verify,
     allowEmpty,
     allowBranch,
-    withMcp,
     note,
   });
 

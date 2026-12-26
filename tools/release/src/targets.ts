@@ -4,7 +4,7 @@ export interface ManifestTarget {
 }
 
 export interface ReleaseTarget {
-  key: 'protocol' | 'mcp';
+  key: 'mcp';
   packageName: string;
   packageDir: string;
   changelogPath: string;
@@ -15,16 +15,7 @@ export interface ReleaseTarget {
 
 export const DEFAULT_BRANCH = 'release';
 
-export const RELEASE_TARGETS: Readonly<Record<'protocol' | 'mcp', ReleaseTarget>> = {
-  protocol: {
-    key: 'protocol',
-    packageName: '@judexlabs/inquest-protocol',
-    packageDir: 'packages/protocol',
-    changelogPath: 'packages/protocol/CHANGELOG.md',
-    includePaths: ['packages/protocol/**'],
-    extraManifests: [],
-    isLatestGithubRelease: false,
-  },
+export const RELEASE_TARGETS: Readonly<Record<'mcp', ReleaseTarget>> = {
   mcp: {
     key: 'mcp',
     packageName: '@judexlabs/inquest-mcp',
@@ -66,7 +57,9 @@ export function resolveReleaseTarget(keyOrPackageName: string) {
   );
 
   if (target === undefined) {
-    throw new Error(`Unknown release target: ${keyOrPackageName}. Expected protocol or mcp.`);
+    throw new Error(
+      `Unknown release target: ${keyOrPackageName}. Expected mcp or @judexlabs/inquest-mcp.`,
+    );
   }
 
   return target;

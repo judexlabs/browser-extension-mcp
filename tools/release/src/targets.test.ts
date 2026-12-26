@@ -6,18 +6,8 @@ describe('release targets', () => {
     expect(DEFAULT_BRANCH).toBe('release');
   });
 
-  it('defines protocol and mcp release targets with expected paths and manifests', () => {
-    expect(Object.keys(RELEASE_TARGETS).sort()).toEqual(['mcp', 'protocol']);
-
-    expect(RELEASE_TARGETS.protocol).toEqual({
-      key: 'protocol',
-      packageName: '@judexlabs/inquest-protocol',
-      packageDir: 'packages/protocol',
-      changelogPath: 'packages/protocol/CHANGELOG.md',
-      includePaths: ['packages/protocol/**'],
-      extraManifests: [],
-      isLatestGithubRelease: false,
-    });
+  it('defines only the mcp release target with expected paths and manifests', () => {
+    expect(Object.keys(RELEASE_TARGETS).sort()).toEqual(['mcp']);
 
     expect(RELEASE_TARGETS.mcp).toEqual({
       key: 'mcp',
@@ -52,14 +42,14 @@ describe('release targets', () => {
     });
   });
 
-  it('resolves targets by key or full package name and rejects unknown names', () => {
-    expect(resolveReleaseTarget('protocol')).toBe(RELEASE_TARGETS.protocol);
-
-    expect(resolveReleaseTarget('@judexlabs/inquest-protocol')).toBe(RELEASE_TARGETS.protocol);
-
+  it('resolves mcp by key or full package name and rejects protocol or unknown names', () => {
     expect(resolveReleaseTarget('mcp')).toBe(RELEASE_TARGETS.mcp);
 
     expect(resolveReleaseTarget('@judexlabs/inquest-mcp')).toBe(RELEASE_TARGETS.mcp);
+    expect(() => resolveReleaseTarget('protocol')).toThrow(/Unknown release target/);
+    expect(() => resolveReleaseTarget('@judexlabs/inquest-protocol')).toThrow(
+      /Unknown release target/,
+    );
     expect(() => resolveReleaseTarget('unknown')).toThrow(/Unknown release target/);
   });
 });

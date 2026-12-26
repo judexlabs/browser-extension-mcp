@@ -5,23 +5,17 @@ import { extractVersionNotes, injectReleaseNote, renderChangelog } from './chang
 import { classifyCommits, type CommitRecord, type CommitSummary } from './commits.ts';
 import { bumpSemver, parseSemver, resolveNpmDistTag, type BumpKind } from './semver.ts';
 import { findLatestPackageTag, parsePackageTag } from './tags.ts';
-import {
-  DEFAULT_BRANCH,
-  RELEASE_TARGETS,
-  resolveReleaseTarget,
-  type ReleaseTarget,
-} from './targets.ts';
+import { DEFAULT_BRANCH, resolveReleaseTarget, type ReleaseTarget } from './targets.ts';
 
 export interface ReleaseOptions {
   cwd: string;
-  targetKey: 'protocol' | 'mcp';
+  targetKey: 'mcp';
   bumpOrVersion?: string;
   preid?: string;
   dryRun?: boolean;
   verify?: boolean;
   allowEmpty?: boolean;
   allowBranch?: boolean;
-  withMcp?: boolean;
   note?: string;
   cliffBin?: string;
   formatCommand?: readonly string[];
@@ -35,8 +29,6 @@ export interface ReleaseResult {
   changelogPath: string;
   preview: string;
   modifiedFiles: string[];
-  bundledProtocolReminder: boolean;
-  linkedMcp?: ReleaseResult;
 }
 
 export interface VerifyTagResult {
@@ -340,48 +332,11 @@ function runChecks(cwd: string, cmds: readonly (readonly string[])[], files: rea
   }
 }
 
-function executeLinkedMcp(
-  opts: ReleaseOptions,
-  protoPkg: string,
-  protoVer: string,
-  preid: string,
-  tags: readonly string[],
-) {
-  const mcp = RELEASE_TARGETS.mcp;
-  const prevMcp = findLatestPackageTag(opts.dryRun ? tags : listTags(opts.cwd), mcp.packageName);
-  const commits = readCommits(opts.cwd, prevMcp, mcp.includePaths);
-  const summary = classifyCommits(commits, readPkgVersion(opts.cwd, mcp.packageDir));
-  const pre = parseSemver(protoVer).prerelease;
-  let linkedPreid: string | undefined;
-
-  if (pre.length > 0) linkedPreid = typeof pre[0] === 'string' && pre[0] ? pre[0] : preid;
-
-  const bump = summary.hasBreaking || summary.hasFeature ? 'preminor' : 'prepatch';
-  const linkedBump = linkedPreid ? bump : undefined;
-
-  return executeRelease(
-    {
-      ...opts,
-      targetKey: 'mcp',
-      bumpOrVersion: linkedBump,
-      preid: linkedPreid,
-      withMcp: false,
-      allowEmpty: true,
-      note: `Updated bundled ${protoPkg} to ${protoVer}`,
-    },
-    'Dependencies',
-  );
-}
-
 function executeRelease(opts: ReleaseOptions, heading: 'Dependencies' | 'Notes') {
   const target = resolveReleaseTarget(opts.targetKey);
   const dryRun = opts.dryRun ?? false;
-  const withMcp = opts.withMcp ?? false;
   const preid = opts.preid ?? 'rc';
   const note = opts.note?.trim() || undefined;
-
-  if (withMcp && target.key !== 'protocol')
-    throw new Error('--with-mcp is only supported when releasing protocol.');
 
   checkPreconditions(opts.cwd, dryRun, opts.allowBranch ?? false);
 
@@ -400,11 +355,6 @@ function executeRelease(opts: ReleaseOptions, heading: 'Dependencies' | 'Notes')
   const nextTag = `${target.packageName}@${nextVersion}`;
 
   if (allTags.includes(nextTag)) throw new Error(`Release tag "${nextTag}" already exists.`);
-
-  const protoChanged =
-    target.key === 'protocol' &&
-    !withMcp &&
-    readCommits(opts.cwd, prevTag, ['packages/protocol/src/**']).length > 0;
 
   const preview = renderNotes({
     opts,
@@ -435,20 +385,14 @@ function executeRelease(opts: ReleaseOptions, heading: 'Dependencies' | 'Notes')
     runGit(opts.cwd, ['tag', '-a', nextTag, '-m', nextTag]);
   }
 
-  const result: ReleaseResult = {
+  return {
     packageName: target.packageName,
     version: nextVersion,
     tag: nextTag,
     changelogPath: target.changelogPath,
     preview,
     modifiedFiles,
-    bundledProtocolReminder: protoChanged,
-  };
-
-  if (withMcp)
-    result.linkedMcp = executeLinkedMcp(opts, target.packageName, nextVersion, preid, allTags);
-
-  return result;
+  } satisfies ReleaseResult;
 }
 
 export function runRelease(options: ReleaseOptions) {

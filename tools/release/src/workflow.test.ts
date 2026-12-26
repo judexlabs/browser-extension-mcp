@@ -88,25 +88,27 @@ function extractRunBlocks(yaml: string) {
 }
 
 describe('GitHub Actions workflows (inquest)', () => {
-  it('checks docs manifest generation in ci.yml after building packages without run interpolation', () => {
+  it('checks docs manifest generation and packs only inquest-mcp in ci.yml', () => {
     const ci = readWorkflow(CI_WORKFLOW_PATH);
     const buildIndex = ci.indexOf('run: pnpm build');
     const manifestCheckIndex = ci.indexOf('pnpm exec judex-release manifest --check');
 
     expect(buildIndex).toBeGreaterThan(-1);
     expect(manifestCheckIndex).toBeGreaterThan(buildIndex);
+    expect(ci).toContain('pnpm --filter @judexlabs/inquest-mcp pack --dry-run');
+    expect(ci).not.toContain('@judexlabs/inquest-protocol');
 
     for (const block of extractRunBlocks(ci)) {
       expect(block).not.toContain('${{');
     }
   });
 
-  it('uploads docs-manifest.json and omits retired docs-sync dispatch steps in release.yml', () => {
+  it('triggers only on inquest-mcp tags, uploads docs-manifest.json, and omits retired docs-sync dispatch in release.yml', () => {
     const release = readWorkflow(RELEASE_WORKFLOW_PATH);
     const publishJob = extractJobSection(release, 'publish');
     const githubReleaseJob = extractJobSection(release, 'github-release');
 
-    expect(release).toContain("'@judexlabs/inquest-protocol@*'");
+    expect(release).not.toContain('@judexlabs/inquest-protocol@*');
     expect(release).toContain("'@judexlabs/inquest-mcp@*'");
     expect(publishJob).toContain("NODE_AUTH_TOKEN: ''");
     expect(githubReleaseJob).not.toBe('');

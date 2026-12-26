@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { McpErrorCode } from '@judexlabs/inquest-protocol';
 import { describe, expect, it } from 'vite-plus/test';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
@@ -8,24 +7,24 @@ const PLUGIN_ROOT = path.join(REPO_ROOT, 'plugins', 'inquest');
 const SKILL_DIR = path.join(PLUGIN_ROOT, 'skills', 'inquest');
 const REFERENCES_DIR = path.join(SKILL_DIR, 'references');
 
-const ALL_MCP_ERROR_CODES = Object.keys({
-  EXTENSION_NOT_CONNECTED: true,
-  AUTH_FAILED: true,
-  PAIRING_LOCKED: true,
-  PROTOCOL_MISMATCH: true,
-  ORIGIN_NOT_ALLOWED: true,
-  RESTRICTED_PAGE: true,
-  NO_AUTHORIZED_TAB: true,
-  AMBIGUOUS_TARGET_TAB: true,
-  TAB_NOT_FOUND: true,
-  TAB_NOT_ACTIVE: true,
-  ELEMENT_NOT_FOUND: true,
-  NO_PINNED_PROBE: true,
-  INJECTION_FAILED: true,
-  EXECUTION_FAILED: true,
-  TIMEOUT: true,
-  PRO_REQUIRED: true,
-} satisfies Record<McpErrorCode, true>) as McpErrorCode[];
+const ALL_MCP_ERROR_CODES = [
+  'EXTENSION_NOT_CONNECTED',
+  'AUTH_FAILED',
+  'PAIRING_LOCKED',
+  'PROTOCOL_MISMATCH',
+  'ORIGIN_NOT_ALLOWED',
+  'RESTRICTED_PAGE',
+  'NO_AUTHORIZED_TAB',
+  'AMBIGUOUS_TARGET_TAB',
+  'TAB_NOT_FOUND',
+  'TAB_NOT_ACTIVE',
+  'ELEMENT_NOT_FOUND',
+  'NO_PINNED_PROBE',
+  'INJECTION_FAILED',
+  'EXECUTION_FAILED',
+  'TIMEOUT',
+  'PRO_REQUIRED',
+] as const;
 
 const ALL_TOOL_NAMES = [
   'inquest_list_tabs',
@@ -435,7 +434,8 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
     expect(Object.keys(deps).sort()).toEqual(['@modelcontextprotocol/sdk', 'ws', 'zod']);
     expect(Object.values(deps).some((version) => version.startsWith('workspace:'))).toBe(false);
     expect(devDeps['@judexlabs/core']).toBeUndefined();
-    expect(devDeps['@judexlabs/inquest-protocol']).toBe('workspace:*');
+    expect(devDeps['@judexlabs/inquest-protocol']).toBeUndefined();
+    expect(deps['@judexlabs/inquest-protocol']).toBeUndefined();
     expect(engines.dsh).toBeUndefined();
     expect(Object.keys(peerDeps).some((name) => name.startsWith('@deepseek-ai/'))).toBe(false);
     expect(Object.keys(deps).some((name) => name.startsWith('@deepseek-ai/'))).toBe(false);
@@ -486,7 +486,7 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
     }
   });
 
-  it('prevents core leakage, validates @judexlabs/inquest-protocol metadata, and eliminates stale repo URLs', () => {
+  it('prevents core and protocol leakage, validates bootstrap-tools.json, and eliminates stale repo URLs', () => {
     const mcpPkgRaw = fs.readFileSync(
       path.join(REPO_ROOT, 'packages', 'mcp', 'package.json'),
       'utf8',
@@ -498,30 +498,41 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
     );
 
     expect(mcpPkgRaw).not.toContain('@judexlabs/core');
+    expect(mcpPkgRaw).not.toContain('@judexlabs/inquest-protocol');
     expect(mcpViteRaw).not.toContain('@judexlabs/core');
 
-    const protocolPkg = readJson('packages/protocol/package.json');
-    const protocolDeps = (protocolPkg.dependencies ?? {}) as Record<string, string>;
-    const protocolScripts = (protocolPkg.scripts ?? {}) as Record<string, string>;
-
-    expect(protocolPkg.name).toBe('@judexlabs/inquest-protocol');
-    expect(protocolPkg.private).toBeUndefined();
-    expect(protocolPkg.publishConfig).toEqual({ access: 'public' });
-    expect(protocolPkg.license).toBe('MIT');
-    expect(protocolPkg.version).toMatch(SEMVER_PATTERN);
-    expect(protocolPkg.files).toEqual(['dist', 'CHANGELOG.md', 'LICENSE', 'README.md']);
-    expect(Object.keys(protocolDeps)).toEqual([]);
-    expect(protocolScripts.prepack).toBeTruthy();
-    expect(protocolScripts.prepare).toBeUndefined();
-    expect(protocolScripts.postinstall).toBeUndefined();
-
     const rootLicense = fs.readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8');
+    const pkgLicensePath = path.join(REPO_ROOT, 'packages', 'mcp', 'LICENSE');
 
-    for (const pkgName of ['protocol', 'mcp']) {
-      const pkgLicensePath = path.join(REPO_ROOT, 'packages', pkgName, 'LICENSE');
+    expect(fs.existsSync(pkgLicensePath)).toBe(true);
+    expect(fs.readFileSync(pkgLicensePath, 'utf8')).toBe(rootLicense);
 
-      expect(fs.existsSync(pkgLicensePath)).toBe(true);
-      expect(fs.readFileSync(pkgLicensePath, 'utf8')).toBe(rootLicense);
+    const bootstrapToolsPath = path.join(
+      REPO_ROOT,
+      'packages',
+      'mcp',
+      'dist',
+      'bootstrap-tools.json',
+    );
+
+    expect(fs.existsSync(bootstrapToolsPath)).toBe(true);
+
+    const bootstrapTools = JSON.parse(fs.readFileSync(bootstrapToolsPath, 'utf8')) as Array<{
+      name?: unknown;
+      description?: unknown;
+      inputSchema?: unknown;
+    }>;
+
+    expect(Array.isArray(bootstrapTools)).toBe(true);
+    expect(bootstrapTools).toHaveLength(16);
+
+    for (const tool of bootstrapTools) {
+      expect(typeof tool.name).toBe('string');
+      expect((tool.name as string).startsWith('inquest_')).toBe(true);
+      expect(typeof tool.description).toBe('string');
+      expect((tool.description as string).trim().length).toBeGreaterThan(0);
+      expect(typeof tool.inputSchema).toBe('object');
+      expect(tool.inputSchema).not.toBeNull();
     }
 
     const cliBundlePath = path.join(REPO_ROOT, 'packages', 'mcp', 'dist', 'cli.js');
@@ -540,6 +551,7 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
       'designDriftRules',
       'slopRules',
       '@judexlabs/core',
+      '@judexlabs/inquest-protocol',
       'evaluateSeoGeo',
       'parseRawHtmlSnapshot',
       'parseRobotsTxt',
@@ -560,11 +572,13 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
 
     const urlCheckedPaths = [
       ...MANIFEST_JSON_PATHS,
+      'AGENTS.md',
       'INSTALL.md',
       'README.md',
       'packages/mcp/README.md',
-      'packages/protocol/README.md',
       'plugins/inquest/README.md',
+      'plugins/inquest/skills/inquest/SKILL.md',
+      'plugins/inquest/skills/inquest/references/setup-troubleshooting.md',
       'packages/mcp/src/server.ts',
     ];
 
@@ -582,6 +596,7 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
       expect(content).not.toContain('raw.githubusercontent.com/judexlabs/inquest-mcp');
       expect(content).not.toContain('judexlabs/inquest-private');
       expect(content).not.toContain('../inquest-private');
+      expect(content).not.toContain('@judexlabs/inquest-protocol');
     }
   });
 });

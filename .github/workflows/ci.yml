@@ -47,6 +47,4 @@ jobs:
         run: pnpm test
 
       - name: Dry-run package tarballs
-        run: |
-          pnpm --filter @judexlabs/inquest-protocol pack --dry-run
-          pnpm --filter @judexlabs/inquest-mcp pack --dry-run
+        run: pnpm --filter @judexlabs/inquest-mcp pack --dry-run

@@ -21,12 +21,12 @@
 
 ## What is Inquest?
 
-Inquest is the **official public hub, issue tracker, open MIT protocol/MCP server, and multi-harness agent plugin** for **Inquest (`0.4.0`)** — the deterministic live-DOM inspection companion for Google Chrome and AI coding agents.
+Inquest is the **official public hub, issue tracker, open MIT MCP relay server, and multi-harness agent plugin** for **Inquest** (`0.4.0` on Chrome Web Store; Protocol v3 transparent relay requires Chrome extension `0.5.0+`) — the deterministic live-DOM inspection companion for Google Chrome and AI coding agents.
 
-Unlike headless cloud scrapers, Inquest runs **natively inside your live browser tab** (including `localhost` dev servers and authenticated pages) and bridges directly to your coding agent over a strict `127.0.0.1` loopback WebSocket.
+Unlike headless cloud scrapers, Inquest runs **natively inside your live browser tab** (including `localhost` dev servers and authenticated pages) and bridges directly to your coding agent over a strict `127.0.0.1` loopback WebSocket using standard MCP **JSON-RPC 2.0**.
 
 ```text
-Coding Agent <--stdio JSON-RPC--> @judexlabs/inquest-mcp (127.0.0.1 hub) <--WebSocket--> Inquest Chrome Extension <--Live DOM--> Authorized Tab
+Coding Agent <--stdio JSON-RPC 2.0--> @judexlabs/inquest-mcp (127.0.0.1 Protocol v3 relay) <--WebSocket--> Inquest Chrome Extension (0.5.0+) <--Live DOM--> Authorized Tab
 ```
 
 ### Core Capabilities
@@ -44,8 +44,7 @@ We believe in being direct about what is open, what is closed, and how Inquest i
 
 | Layer                               | License / Distribution         | Price            | Details                                                                                                                                                                                                         |
 | :---------------------------------- | :----------------------------- | :--------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`@judexlabs/inquest-protocol`**   | **MIT** (this repo + npm)      | Free             | Zero-dependency wire contracts, rule/SEO-GEO catalogs, and pure Markdown/CSS formatters                                                                                                                         |
-| **`@judexlabs/inquest-mcp`**        | **MIT** (this repo + npm)      | Free             | Local `127.0.0.1` stdio MCP server (16 tools) and DeepSeek Harness (`dsh`) bundle                                                                                                                               |
+| **`@judexlabs/inquest-mcp`**        | **MIT** (this repo + npm)      | Free             | Local `127.0.0.1` stdio MCP relay server (Protocol v3 standard MCP JSON-RPC 2.0, requires Chrome extension `0.5.0+`) and DeepSeek Harness (`dsh`) bundle                                                        |
 | **`plugins/inquest`**               | **MIT** (this repo)            | Free             | Canonical `inquest` agent skill, concise `AGENTS.md` rule, and native harness manifests                                                                                                                         |
 | **Inquest Free** (Chrome Extension) | Proprietary (Chrome Web Store) | **$0 forever**   | 18 DOM rules (incl. `visual-order` & `slop`), Element Probe, Page Dossier, Theme Sandbox, and 10 core MCP tools — **no account required**                                                                       |
 | **Inquest Pro** (Chrome Extension)  | Proprietary (Chrome Web Store) | **$19 one-time** | Unlocks `DESIGN.md` drift checks (4 rules), Review Notes, 17-check SEO/GEO audits, BYOK AI channels, and all 16 MCP tools — **7-day card-free trial** and lifetime local access (account-bound across browsers) |
@@ -156,7 +155,7 @@ See [`INSTALL.md`](./INSTALL.md) for zero-copy pairing, `--reset-pairing`, troub
 - **Bug reports, feature requests & rule proposals:** [Open an issue](https://github.com/judexlabs/inquest/issues/new/choose)
 - **Questions & general discussion:** [Judex Labs Discussions](https://github.com/orgs/judexlabs/discussions)
 - **Security disclosures:** [`SECURITY.md`](https://github.com/judexlabs/.github/blob/release/SECURITY.md) or `privacy@judexlabs.com`
-- **Release history:** Extension highlights in [`CHANGELOG.md`](./CHANGELOG.md); npm changelogs in [`packages/mcp/CHANGELOG.md`](./packages/mcp/CHANGELOG.md) and [`packages/protocol/CHANGELOG.md`](./packages/protocol/CHANGELOG.md)
+- **Release history:** Extension highlights in [`CHANGELOG.md`](./CHANGELOG.md); npm changelog in [`packages/mcp/CHANGELOG.md`](./packages/mcp/CHANGELOG.md)
 
 ## Security & Trust Model
 
@@ -167,17 +166,16 @@ See [`INSTALL.md`](./INSTALL.md) for zero-copy pairing, `--reset-pairing`, troub
 
 ## Repository Layout & Local Development
 
-- **`packages/protocol`** (`@judexlabs/inquest-protocol`) — Zero-dependency TypeScript contracts, rule catalog, MCP wire frames, and pure Markdown/CSS formatters.
-- **`packages/mcp`** (`@judexlabs/inquest-mcp`) — Local `stdio` MCP server, loopback WebSocket hub (`127.0.0.1`), 16 tools, and DeepSeek Harness (`dsh`) bundle.
+- **`packages/mcp`** (`@judexlabs/inquest-mcp`) — Domain-agnostic local `stdio` MCP relay server (Protocol v3 standard MCP JSON-RPC 2.0), loopback WebSocket hub (`127.0.0.1:17395`), bundled `bootstrap-tools.json` fallback, and DeepSeek Harness (`dsh`) bundle.
 - **`plugins/inquest`** — Canonical `inquest` agent skill, concise `AGENTS.md` rule, and native manifests for Antigravity, Claude Code, and Codex.
 
 Prerequisites: **Node.js `>=22.18.0`** and **`pnpm`**.
 
 ```bash
 pnpm install
-pnpm build    # Build protocol and mcp packages (run before pnpm test)
+pnpm build    # Build @judexlabs/inquest-mcp (dist/cli.js, dist/dsh-skill.js, dist/bootstrap-tools.json)
 pnpm lint     # vp check --deny-warnings
-pnpm test     # Verify built dist/cli.js, dist/dsh-skill.js, and hub contracts
+pnpm test     # Verify built dist/cli.js, dist/dsh-skill.js, dist/bootstrap-tools.json, and relay contracts
 ```
 
 ## License & Trademarks

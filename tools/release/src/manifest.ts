@@ -8,74 +8,27 @@ const REPO_SLUG = 'judexlabs/inquest';
 const MCP_CHANGELOG_URL =
   'https://github.com/judexlabs/inquest/blob/release/packages/mcp/CHANGELOG.md';
 
-const PROTOCOL_CHANGELOG_URL =
-  'https://github.com/judexlabs/inquest/blob/release/packages/protocol/CHANGELOG.md';
-
 const UNIVERSAL_INSTALL_URL =
   'https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md';
 
 const FALLBACK_INSTALL_URL =
   'https://github.com/judexlabs/inquest/blob/release/INSTALL.md#4-pre-release--local-checkout-fallback-contributors';
 
-const TYPE_EXPORT_RE =
-  /^export\s+(?:declare\s+)?(?:type|interface|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm;
-
 interface PackageManifestJson {
   name: string;
   version: string;
 }
 
-interface ManifestStandardRef {
-  source: string;
-  code?: string;
-  title: string;
-  url: string;
-}
-
-interface ManifestRuleEntry {
-  id: string;
-  group: string;
-  category: string;
-  defaultSeverity: string;
-  scope: string;
-  standards: readonly ManifestStandardRef[];
-}
-
-interface ManifestSeoGeoCheckEntry {
-  id: string;
-  dimension: string;
-  targets: readonly string[];
-  requiresNetwork: boolean;
-  standards: readonly ManifestStandardRef[];
-}
-
-interface ManifestMcpToolEntry {
-  name: string;
-  description: string;
-  inputKeys: string[];
-}
-
-interface ProtocolModuleExports {
+interface WireModuleExports {
   MCP_BRIDGE_PROTOCOL_VERSION: number;
   DEFAULT_MCP_BRIDGE_PORT: number;
   MCP_WS_CLOSE_AUTH_FAILED: number;
   MCP_WS_CLOSE_PAIRING_LOCKED: number;
-  MCP_CAPABILITIES: readonly string[];
-  MCP_ERROR_CODES: readonly string[];
-  ALL_RULE_GROUPS: readonly string[];
-  RULE_CATALOG: readonly ManifestRuleEntry[];
-  SEO_GEO_CHECK_CATALOG: readonly ManifestSeoGeoCheckEntry[];
+  MCP_WS_CLOSE_PROTOCOL_MISMATCH: number;
 }
 
-interface ToolsModuleExports {
-  registerInquestTools: (
-    server: {
-      registerTool: (name: string, meta: { description?: string; inputSchema?: unknown }) => void;
-    },
-    transport: {
-      invoke: () => Promise<{ ok: false; error: { code: 'EXECUTION_FAILED'; message: string } }>;
-    },
-  ) => void;
+interface ToolsCacheModuleExports {
+  TOOLS_CACHE_MAX_BYTES: number;
 }
 
 export interface InquestMcpManifestV1 {
@@ -87,11 +40,6 @@ export interface InquestMcpManifestV1 {
   releaseUrl: string;
   changelogUrl: string;
   artifacts: {
-    protocol: {
-      name: string;
-      version: string;
-      registry: 'npm';
-    };
     mcp: {
       name: string;
       version: string;
@@ -99,22 +47,17 @@ export interface InquestMcpManifestV1 {
       status: 'published';
     };
   };
-  protocol: {
+  relay: {
     bridgeProtocolVersion: number;
     defaultBridgePort: number;
     wsCloseCodes: {
       authFailed: number;
       pairingLocked: number;
+      protocolMismatch: number;
     };
-    capabilities: string[];
-    errorCodes: string[];
-    runtimeExports: string[];
-    typeExports: string[];
+    transport: 'jsonrpc-2.0';
+    toolsCacheMaxBytes: number;
   };
-  ruleGroups: string[];
-  rules: ManifestRuleEntry[];
-  seoGeoChecks: ManifestSeoGeoCheckEntry[];
-  mcpTools: ManifestMcpToolEntry[];
   install: {
     universalInstallUrl: string;
     fallbackInstallUrl: string;
@@ -147,131 +90,87 @@ function assertFileExists(filePath: string, hint: string) {
   }
 }
 
-function extractTypeExports(dtsContent: string) {
-  const names = new Set<string>();
+function readPositiveIntegerExport(mod: Record<string, unknown>, key: string, sourceLabel: string) {
+  const value = mod[key];
 
-  for (const match of dtsContent.matchAll(TYPE_EXPORT_RE)) {
-    const symbolName = match[1];
-
-    if (symbolName !== undefined) {
-      names.add(symbolName);
-    }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new Error(`${sourceLabel} is missing a positive integer export "${key}".`);
   }
 
-  return [...names].sort();
+  return value;
 }
 
-function extractInputKeys(inputSchema: unknown) {
-  if (typeof inputSchema !== 'object' || inputSchema === null) {
-    return [];
-  }
-
-  const candidate = inputSchema as { shape?: unknown };
-
-  if (typeof candidate.shape === 'object' && candidate.shape !== null) {
-    return Object.keys(candidate.shape as Record<string, unknown>).sort();
-  }
-
-  return Object.keys(inputSchema as Record<string, unknown>).sort();
-}
-
-function cloneJsonArray<T>(items: readonly T[]) {
-  return JSON.parse(JSON.stringify(items)) as T[];
-}
-
-function validateProtocolModule(raw: unknown): ProtocolModuleExports {
+function validateWireModule(raw: unknown): WireModuleExports {
   if (typeof raw !== 'object' || raw === null) {
-    throw new Error('Built @judexlabs/inquest-protocol module did not export an object.');
+    throw new Error('packages/mcp/src/wire.ts did not export an object.');
   }
 
   const mod = raw as Record<string, unknown>;
-  const requiredKeys = [
-    'MCP_BRIDGE_PROTOCOL_VERSION',
-    'DEFAULT_MCP_BRIDGE_PORT',
-    'MCP_WS_CLOSE_AUTH_FAILED',
-    'MCP_WS_CLOSE_PAIRING_LOCKED',
-    'MCP_CAPABILITIES',
-    'MCP_ERROR_CODES',
-    'ALL_RULE_GROUPS',
-    'RULE_CATALOG',
-    'SEO_GEO_CHECK_CATALOG',
-  ];
-
-  for (const key of requiredKeys) {
-    if (!(key in mod) || mod[key] === undefined) {
-      throw new Error(
-        `Built @judexlabs/inquest-protocol is missing required export "${key}". Run "pnpm build" first.`,
-      );
-    }
-  }
+  const label = 'packages/mcp/src/wire.ts';
 
   return {
-    MCP_BRIDGE_PROTOCOL_VERSION: mod.MCP_BRIDGE_PROTOCOL_VERSION as number,
-    DEFAULT_MCP_BRIDGE_PORT: mod.DEFAULT_MCP_BRIDGE_PORT as number,
-    MCP_WS_CLOSE_AUTH_FAILED: mod.MCP_WS_CLOSE_AUTH_FAILED as number,
-    MCP_WS_CLOSE_PAIRING_LOCKED: mod.MCP_WS_CLOSE_PAIRING_LOCKED as number,
-    MCP_CAPABILITIES: mod.MCP_CAPABILITIES as readonly string[],
-    MCP_ERROR_CODES: mod.MCP_ERROR_CODES as readonly string[],
-    ALL_RULE_GROUPS: mod.ALL_RULE_GROUPS as readonly string[],
-    RULE_CATALOG: mod.RULE_CATALOG as readonly ManifestRuleEntry[],
-    SEO_GEO_CHECK_CATALOG: mod.SEO_GEO_CHECK_CATALOG as readonly ManifestSeoGeoCheckEntry[],
+    MCP_BRIDGE_PROTOCOL_VERSION: readPositiveIntegerExport(
+      mod,
+      'MCP_BRIDGE_PROTOCOL_VERSION',
+      label,
+    ),
+    DEFAULT_MCP_BRIDGE_PORT: readPositiveIntegerExport(mod, 'DEFAULT_MCP_BRIDGE_PORT', label),
+    MCP_WS_CLOSE_AUTH_FAILED: readPositiveIntegerExport(mod, 'MCP_WS_CLOSE_AUTH_FAILED', label),
+    MCP_WS_CLOSE_PAIRING_LOCKED: readPositiveIntegerExport(
+      mod,
+      'MCP_WS_CLOSE_PAIRING_LOCKED',
+      label,
+    ),
+    MCP_WS_CLOSE_PROTOCOL_MISMATCH: readPositiveIntegerExport(
+      mod,
+      'MCP_WS_CLOSE_PROTOCOL_MISMATCH',
+      label,
+    ),
+  };
+}
+
+function validateToolsCacheModule(raw: unknown): ToolsCacheModuleExports {
+  if (typeof raw !== 'object' || raw === null) {
+    throw new Error('packages/mcp/src/tools-cache.ts did not export an object.');
+  }
+
+  const mod = raw as Record<string, unknown>;
+
+  return {
+    TOOLS_CACHE_MAX_BYTES: readPositiveIntegerExport(
+      mod,
+      'TOOLS_CACHE_MAX_BYTES',
+      'packages/mcp/src/tools-cache.ts',
+    ),
   };
 }
 
 export async function buildInquestMcpManifest(options: { repoRoot: string; tag?: string }) {
   const { repoRoot } = options;
-  const protocolPkg = readPackageJson(repoRoot, 'packages/protocol/package.json');
   const mcpPkg = readPackageJson(repoRoot, 'packages/mcp/package.json');
-  const protocolDistJs = path.join(repoRoot, 'packages/protocol/dist/index.js');
-  const protocolDistDts = path.join(repoRoot, 'packages/protocol/dist/index.d.ts');
-  const mcpToolsPath = path.join(repoRoot, 'packages/mcp/src/tools.ts');
+  const wirePath = path.join(repoRoot, 'packages/mcp/src/wire.ts');
+  const toolsCachePath = path.join(repoRoot, 'packages/mcp/src/tools-cache.ts');
+  const cliDistPath = path.join(repoRoot, 'packages/mcp/dist/cli.js');
+  const dshDistPath = path.join(repoRoot, 'packages/mcp/dist/dsh-skill.js');
+  const bootstrapDistPath = path.join(repoRoot, 'packages/mcp/dist/bootstrap-tools.json');
 
-  assertFileExists(protocolDistJs, 'Run "pnpm build" before generating the manifest.');
-
-  assertFileExists(protocolDistDts, 'Run "pnpm build" before generating the manifest.');
-
-  assertFileExists(mcpToolsPath, 'Expected packages/mcp/src/tools.ts to exist.');
-
-  const rawProtocol: unknown = await import(pathToFileURL(protocolDistJs).href);
-
-  const protocol = validateProtocolModule(rawProtocol);
-  const dtsContent = fs.readFileSync(protocolDistDts, 'utf8');
-  const runtimeExports = Object.keys(rawProtocol as Record<string, unknown>).sort();
-  const typeExports = extractTypeExports(dtsContent);
-
-  const toolsMod = (await import(pathToFileURL(mcpToolsPath).href)) as Partial<ToolsModuleExports>;
-
-  if (typeof toolsMod.registerInquestTools !== 'function') {
-    throw new Error('packages/mcp/src/tools.ts does not export registerInquestTools.');
-  }
-
-  const mcpTools: ManifestMcpToolEntry[] = [];
-
-  toolsMod.registerInquestTools(
-    {
-      registerTool(name, meta) {
-        mcpTools.push({
-          name,
-          description: meta.description ?? '',
-          inputKeys: extractInputKeys(meta.inputSchema),
-        });
-      },
-    },
-    {
-      invoke: async () => ({
-        ok: false,
-        error: { code: 'EXECUTION_FAILED', message: 'Manifest stub transport.' },
-      }),
-    },
-  );
-
-  mcpTools.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  assertFileExists(wirePath, 'Expected packages/mcp/src/wire.ts to exist.');
+  assertFileExists(toolsCachePath, 'Expected packages/mcp/src/tools-cache.ts to exist.');
+  assertFileExists(cliDistPath, 'Run "pnpm build" before generating the manifest.');
+  assertFileExists(dshDistPath, 'Run "pnpm build" before generating the manifest.');
+  assertFileExists(bootstrapDistPath, 'Run "pnpm build" before generating the manifest.');
 
   const tag = options.tag ?? `${mcpPkg.name}@${mcpPkg.version}`;
 
-  const changelogUrl = tag.startsWith('@judexlabs/inquest-protocol@')
-    ? PROTOCOL_CHANGELOG_URL
-    : MCP_CHANGELOG_URL;
+  if (!tag.startsWith(`${mcpPkg.name}@`)) {
+    throw new Error(`Unsupported release tag "${tag}". Expected "${mcpPkg.name}@<version>".`);
+  }
+
+  const rawWire: unknown = await import(pathToFileURL(wirePath).href);
+  const rawToolsCache: unknown = await import(pathToFileURL(toolsCachePath).href);
+
+  const wire = validateWireModule(rawWire);
+  const toolsCache = validateToolsCacheModule(rawToolsCache);
 
   return {
     schemaVersion: 1,
@@ -280,13 +179,8 @@ export async function buildInquestMcpManifest(options: { repoRoot: string; tag?:
     repo: REPO_SLUG,
     tag,
     releaseUrl: `https://github.com/${REPO_SLUG}/releases/tag/${tag}`,
-    changelogUrl,
+    changelogUrl: MCP_CHANGELOG_URL,
     artifacts: {
-      protocol: {
-        name: protocolPkg.name,
-        version: protocolPkg.version,
-        registry: 'npm',
-      },
       mcp: {
         name: mcpPkg.name,
         version: mcpPkg.version,
@@ -294,22 +188,17 @@ export async function buildInquestMcpManifest(options: { repoRoot: string; tag?:
         status: 'published',
       },
     },
-    protocol: {
-      bridgeProtocolVersion: protocol.MCP_BRIDGE_PROTOCOL_VERSION,
-      defaultBridgePort: protocol.DEFAULT_MCP_BRIDGE_PORT,
+    relay: {
+      bridgeProtocolVersion: wire.MCP_BRIDGE_PROTOCOL_VERSION,
+      defaultBridgePort: wire.DEFAULT_MCP_BRIDGE_PORT,
       wsCloseCodes: {
-        authFailed: protocol.MCP_WS_CLOSE_AUTH_FAILED,
-        pairingLocked: protocol.MCP_WS_CLOSE_PAIRING_LOCKED,
+        authFailed: wire.MCP_WS_CLOSE_AUTH_FAILED,
+        pairingLocked: wire.MCP_WS_CLOSE_PAIRING_LOCKED,
+        protocolMismatch: wire.MCP_WS_CLOSE_PROTOCOL_MISMATCH,
       },
-      capabilities: cloneJsonArray(protocol.MCP_CAPABILITIES),
-      errorCodes: cloneJsonArray(protocol.MCP_ERROR_CODES),
-      runtimeExports,
-      typeExports,
+      transport: 'jsonrpc-2.0',
+      toolsCacheMaxBytes: toolsCache.TOOLS_CACHE_MAX_BYTES,
     },
-    ruleGroups: cloneJsonArray(protocol.ALL_RULE_GROUPS),
-    rules: cloneJsonArray(protocol.RULE_CATALOG),
-    seoGeoChecks: cloneJsonArray(protocol.SEO_GEO_CHECK_CATALOG),
-    mcpTools,
     install: {
       universalInstallUrl: UNIVERSAL_INSTALL_URL,
       fallbackInstallUrl: FALLBACK_INSTALL_URL,
