@@ -49,9 +49,9 @@ pnpm site:preview  # Preview built Worker locally with Wrangler
 - **Cloudflare Workers Git Build settings:**
   - Root directory: `/`
   - Build command: `pnpm site:build`
-  - Deploy command: `npx wrangler deploy --config apps/site/wrangler.jsonc`
+  - Deploy command: `pnpm --filter @judexlabs/inquest-site exec wrangler deploy`
   - Custom domain: `inquest.judexlabs.com` (Worker `judexlabs-inquest`)
-  - Watch paths: `apps/site/**`, `packages/mcp/package.json`, `packages/mcp/src/**`, `pnpm-lock.yaml`
+  - Watch paths: `apps/site/*`, `packages/mcp/package.json`, `packages/mcp/src/*`, `pnpm-lock.yaml`
 
 ### Release & Changelog
 
