@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://judexlabs.com/inquest">
+  <a href="https://inquest.judexlabs.com">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/judexlabs/.github/release/brand/judex-mark-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/judexlabs/.github/release/brand/judex-mark-light.svg" />
@@ -10,8 +10,8 @@
   <p><strong>Deterministic live-DOM UI, contrast, design-drift, slop &amp; SEO/GEO auditing for Google Chrome and AI coding agents.</strong></p>
   <p>
     <a href="https://chromewebstore.google.com/detail/inquest/copoohfadmcdadhdghbckfnhaocpniid">Chrome Web Store</a> &#183;
-    <a href="https://judexlabs.com/inquest">Overview</a> &#183;
-    <a href="https://judexlabs.com/docs/inquest">Docs</a> &#183;
+    <a href="https://inquest.judexlabs.com">Overview</a> &#183;
+    <a href="https://inquest.judexlabs.com/docs">Docs</a> &#183;
     <a href="./INSTALL.md">MCP Setup</a> &#183;
     <a href="./CHANGELOG.md">Changelog</a> &#183;
     <a href="./ROADMAP.md">Roadmap</a> &#183;

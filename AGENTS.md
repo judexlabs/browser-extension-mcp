@@ -16,7 +16,6 @@
 
 - **Strictly self-contained:** never add relative `file:../` imports, workspace overrides pointing outside this repo, or references to sibling directories or unpublished private packages.
 - **No proprietary or internal artifacts:** never add closed-source extension/engine implementations, internal identifiers, internal design specs, plans, roadmaps, private datasets, or temporary agent scratch files.
-- **README links:** keep `README.md` homepage links unchanged until the `inquest.judexlabs.com` cutover (`packages/mcp/src/plugin-manifests.test.ts` pins the current links).
 - **No secrets or machine paths:** never commit pairing tokens, `~/.inquest/mcp-bridge.json`, `~/.inquest/tools-cache.json`, `.env` files (other than `.env.example`), API keys, or local absolute filesystem paths (e.g., `/Users/<user>/...`, `/home/<user>/...`).
 - **Pre-commit / pre-push review:** inspect `git status` and `git diff` (including commit messages and test fixtures) before committing, pushing, or publishing to npm.
 
@@ -68,5 +67,5 @@ pnpm release mcp [patch|minor|major|prepatch|preminor|premajor|<semver>] [--prei
 
 ### Website & Documentation Sync
 
-- The npm package version (`@judexlabs/inquest-mcp`) is fetched dynamically by `https://judexlabs.com/api/versions`.
-- Whenever changing relay protocol constants, bootstrap tools, `INSTALL.md` harness commands, or plugin docs, update `src/data/upstream/inquest-mcp.json` and `src/content/docs/{en,zh-cn}/inquest/` in `https://github.com/judexlabs/website` and verify with `pnpm build && pnpm check && pnpm test`.
+- `apps/site` (`https://inquest.judexlabs.com`) is self-contained inside this repository and reads MCP metadata directly from `packages/mcp/` — normal MCP releases require zero sync to `judexlabs/website`.
+- The npm package version (`@judexlabs/inquest-mcp`) is still fetched dynamically by `https://judexlabs.com/api/versions`.
