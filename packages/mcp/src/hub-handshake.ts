@@ -1,18 +1,19 @@
+import type WebSocket from 'ws';
+import { type parseBridgeWireFrame, sendBridgeWireFrame, verifyTokenTimingSafe } from './auth.ts';
+import { runConfigStoreOp } from './config-guard.ts';
+import type { BridgeConfigStore } from './config.ts';
+import { HUB_MESSAGES } from './hub-helpers.ts';
 import {
   MCP_BRIDGE_PROTOCOL_VERSION,
   MCP_WS_CLOSE_AUTH_FAILED,
   MCP_WS_CLOSE_PAIRING_LOCKED,
   MCP_WS_CLOSE_PROTOCOL_MISMATCH,
-} from '@judexlabs/inquest-protocol';
-import type WebSocket from 'ws';
-import { type parseMcpWireFrame, sendMcpWireFrame, verifyTokenTimingSafe } from './auth.ts';
-import { runConfigStoreOp } from './config-guard.ts';
-import type { BridgeConfigStore } from './config.ts';
-import { HUB_MESSAGES } from './hub-helpers.ts';
+} from './wire.ts';
 
 interface ExtensionAuthState {
   origin: string;
   token: string;
+  clientVersion?: string;
 }
 
 interface HandshakeDeps {
@@ -22,17 +23,13 @@ interface HandshakeDeps {
   isExtensionConnected: () => boolean;
   revokeActiveExtension: () => void;
   clearAuthTimer: (ws: WebSocket) => void;
-  promoteExtensionSocket: (
-    ws: WebSocket,
-    nextAuth: ExtensionAuthState,
-    capabilities?: readonly string[],
-  ) => void;
+  promoteExtensionSocket: (ws: WebSocket, nextAuth: ExtensionAuthState) => void;
   startHeartbeat: (ws: WebSocket, role: 'extension' | 'client') => void;
+  onExtensionReady: (ws: WebSocket, clientVersion?: string) => void;
   completeAuth: (
     ws: WebSocket,
     role: 'extension' | 'client',
     nextExtensionAuth?: ExtensionAuthState,
-    capabilities?: readonly string[],
   ) => void;
   failAuth: (
     ws: WebSocket,
@@ -55,7 +52,7 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
     role: 'extension' | 'client',
     origin: string | undefined,
     protocolVersion: unknown,
-    capabilities?: readonly string[],
+    clientVersion?: string,
   ) {
     if (role !== 'extension' || origin === undefined) {
       deps.failAuth(
@@ -73,7 +70,7 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
         ws,
         'PROTOCOL_MISMATCH',
         MCP_WS_CLOSE_PROTOCOL_MISMATCH,
-        'Protocol version mismatch.',
+        HUB_MESSAGES.protocolMismatch,
       );
 
       return false;
@@ -107,18 +104,23 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
 
     deps.clearAuthTimer(ws);
 
-    deps.promoteExtensionSocket(ws, { origin, token: locked.token }, capabilities);
+    deps.promoteExtensionSocket(ws, {
+      origin,
+      token: locked.token,
+      ...(clientVersion === undefined ? {} : { clientVersion }),
+    });
 
     deps.startHeartbeat(ws, 'extension');
 
-    sendMcpWireFrame(ws, {
+    sendBridgeWireFrame(ws, {
       type: 'pair_ok',
       protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
       token: locked.token,
       hubId: deps.hubId,
       extensionConnected: deps.isExtensionConnected(),
-      ...(capabilities === undefined ? {} : { capabilities: [...capabilities] }),
     });
+
+    deps.onExtensionReady(ws, clientVersion);
 
     return true;
   }
@@ -127,13 +129,13 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
     ws: WebSocket,
     role: 'extension' | 'client',
     origin: string | undefined,
-    frame: ReturnType<typeof parseMcpWireFrame>,
+    frame: ReturnType<typeof parseBridgeWireFrame>,
   ) {
-    if (frame !== null && frame.type === 'pair') {
-      return handlePairFrame(ws, role, origin, frame.protocolVersion, frame.capabilities);
+    if (frame !== null && !('jsonrpc' in frame) && frame.type === 'pair') {
+      return handlePairFrame(ws, role, origin, frame.protocolVersion, frame.clientVersion);
     }
 
-    if (frame === null || frame.type !== 'auth') {
+    if (frame === null || 'jsonrpc' in frame || frame.type !== 'auth') {
       deps.failAuth(ws, 'AUTH_FAILED', MCP_WS_CLOSE_AUTH_FAILED, 'Authentication required.');
 
       return false;
@@ -144,7 +146,7 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
         ws,
         'PROTOCOL_MISMATCH',
         MCP_WS_CLOSE_PROTOCOL_MISMATCH,
-        'Protocol version mismatch.',
+        HUB_MESSAGES.protocolMismatch,
       );
 
       return false;
@@ -185,7 +187,11 @@ export function createHandshakeHandler(deps: HandshakeDeps) {
         return false;
       }
 
-      deps.completeAuth(ws, 'extension', { origin, token: locked.token }, frame.capabilities);
+      deps.completeAuth(ws, 'extension', {
+        origin,
+        token: locked.token,
+        ...(frame.clientVersion === undefined ? {} : { clientVersion: frame.clientVersion }),
+      });
 
       return true;
     }

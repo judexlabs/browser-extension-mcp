@@ -1,4 +1,4 @@
-import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/inquest-protocol';
+import { DEFAULT_MCP_BRIDGE_PORT } from './wire.ts';
 import {
   ensureBridgeConfig,
   generateBridgeToken,
@@ -17,6 +17,7 @@ export interface BridgeConfigFileData {
 export interface BridgeConfigStore {
   readonly configPath: string;
   readonly port: number;
+  readonly homeDir?: string;
   load: () => BridgeConfigFileData;
   lockPairing: (origin: string) => BridgeConfigFileData;
   unpairAndRotate: () => BridgeConfigFileData;
@@ -98,6 +99,7 @@ export function createFileBridgeConfigStore(options: BridgeConfigOptions = {}) {
   return {
     configPath,
     port,
+    ...(options.homeDir === undefined ? {} : { homeDir: options.homeDir }),
     load: () => ensureBridgeConfig(options).data,
     lockPairing: (origin: string) => {
       assertValidExtensionOrigin(origin);

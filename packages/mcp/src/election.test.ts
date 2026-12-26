@@ -3,12 +3,6 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  MCP_BRIDGE_PROTOCOL_VERSION,
-  MCP_WS_CLOSE_AUTH_FAILED,
-  MCP_WS_CLOSE_PROTOCOL_MISMATCH,
-  type McpWireFrame,
-} from '@judexlabs/inquest-protocol';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import WebSocket, { WebSocketServer } from 'ws';
 import {
@@ -17,9 +11,34 @@ import {
   type BridgeConfigStore,
 } from './config.ts';
 import { createBridgeTransport, type BridgeTransport } from './election.ts';
+import { loadBootstrapTools, loadToolsCache } from './tools-cache.ts';
+import {
+  MCP_BRIDGE_PROTOCOL_VERSION,
+  MCP_WS_CLOSE_AUTH_FAILED,
+  MCP_WS_CLOSE_PROTOCOL_MISMATCH,
+  type BridgeWireFrame,
+  type McpToolDescriptor,
+} from './wire.ts';
 
 const TEST_TOKEN = 'election-secret-token';
 const EXT_ORIGIN = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
+
+const CACHED_TOOLS: McpToolDescriptor[] = [
+  {
+    name: 'inquest_cached_tool',
+    description: 'Cached tool from Hub.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
+
+const UPDATED_TOOLS: McpToolDescriptor[] = [
+  ...CACHED_TOOLS,
+  {
+    name: 'inquest_promoted_tool',
+    description: 'Tool added after promotion.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
 
 const activeTransports: BridgeTransport[] = [];
 const activeSockets: WebSocket[] = [];
@@ -103,11 +122,11 @@ function rawToText(raw: WebSocket.RawData) {
 }
 
 function waitForFrame(ws: WebSocket) {
-  return new Promise<McpWireFrame>((resolve, reject) => {
+  return new Promise<BridgeWireFrame>((resolve, reject) => {
     const onMessage = (raw: WebSocket.RawData) => {
       ws.off('error', onError);
 
-      resolve(JSON.parse(rawToText(raw)) as McpWireFrame);
+      resolve(JSON.parse(rawToText(raw)) as BridgeWireFrame);
     };
 
     const onError = (error: Error) => {
@@ -126,38 +145,60 @@ function sendJson(ws: WebSocket, payload: unknown) {
   ws.send(JSON.stringify(payload));
 }
 
-async function connectEchoExtension(port: number, token: string, label: string) {
+async function connectEchoExtension(
+  port: number,
+  token: string,
+  label: string,
+  tools: McpToolDescriptor[] = CACHED_TOOLS,
+) {
   const ws = trackSocket(
     new WebSocket(`ws://127.0.0.1:${port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
   );
 
   await waitForOpen(ws);
 
-  const authReplyPromise = waitForFrame(ws);
+  ws.on('message', (raw) => {
+    const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
+
+    if ('jsonrpc' in frame && 'method' in frame && 'id' in frame) {
+      if (frame.method === 'tools/list') {
+        sendJson(ws, { jsonrpc: '2.0', id: frame.id, result: { tools } });
+      } else if (frame.method === 'tools/call') {
+        sendJson(ws, {
+          jsonrpc: '2.0',
+          id: frame.id,
+          result: { label, method: frame.method, params: frame.params },
+        });
+      }
+    }
+  });
+
+  const authReplyPromise = new Promise<BridgeWireFrame>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Timed out waiting for auth_ok')), 2_000);
+    const onMessage = (raw: WebSocket.RawData) => {
+      const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
+
+      if (!('jsonrpc' in frame) && frame.type === 'auth_ok') {
+        clearTimeout(timer);
+        ws.off('message', onMessage);
+        resolve(frame);
+      }
+    };
+
+    ws.on('message', onMessage);
+  });
 
   sendJson(ws, {
     type: 'auth',
     protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
     token,
     role: 'extension',
+    clientVersion: '0.5.0',
   });
 
   const authReply = await authReplyPromise;
 
   expect(authReply).toMatchObject({ type: 'auth_ok', extensionConnected: true });
-
-  ws.on('message', (raw) => {
-    const frame = JSON.parse(rawToText(raw)) as McpWireFrame;
-
-    if (frame.type === 'request') {
-      sendJson(ws, {
-        type: 'response',
-        requestId: frame.requestId,
-        ok: true,
-        data: { label, method: frame.method, params: frame.params },
-      });
-    }
-  });
 
   return ws;
 }
@@ -187,9 +228,8 @@ afterEach(async () => {
 });
 
 describe('createBridgeTransport', () => {
-  it('elects first instance as hub and second as relay, both invoking extension RPCs', async () => {
+  it('elects first instance as hub and second as relay, both invoking tools/call over JSON-RPC 2.0', async () => {
     const port = await allocateFreePort();
-
     const configStore = createMemoryBridgeConfigStore({ port, token: TEST_TOKEN });
 
     const first = trackTransport(
@@ -217,29 +257,42 @@ describe('createBridgeTransport', () => {
     await connectEchoExtension(port, TEST_TOKEN, 'ext-1');
 
     const [firstResult, secondResult] = await Promise.all([
-      first.invoke('list_tabs', { caller: 'first' }, 5_000),
-      second.invoke('get_page_state', { caller: 'second' }, 5_000),
+      first.callTool('inquest_list_tabs', { caller: 'first' }, 5_000),
+      second.callTool('inquest_get_page_state', { caller: 'second' }, 5_000),
     ]);
 
     expect(firstResult).toEqual({
       ok: true,
-      data: { label: 'ext-1', method: 'list_tabs', params: { caller: 'first' } },
+      result: {
+        label: 'ext-1',
+        method: 'tools/call',
+        params: { name: 'inquest_list_tabs', arguments: { caller: 'first' } },
+      },
     });
 
     expect(secondResult).toEqual({
       ok: true,
-      data: { label: 'ext-1', method: 'get_page_state', params: { caller: 'second' } },
+      result: {
+        label: 'ext-1',
+        method: 'tools/call',
+        params: { name: 'inquest_get_page_state', arguments: { caller: 'second' } },
+      },
     });
   });
 
-  it('promotes surviving relay to hub after jitter when first hub closes', async () => {
-    const port = await allocateFreePort();
+  it('promotes surviving relay to hub, loads tools-cache.json before accepting connections, and keeps listeners alive', async () => {
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'inquest-mcp-failover-cache-'));
 
-    const configStore = createMemoryBridgeConfigStore({ port, token: TEST_TOKEN });
+    tempDirs.push(homeDir);
+
+    const port = await allocateFreePort();
+    const configStore = createFileBridgeConfigStore({ homeDir });
+    const token = configStore.load().token;
 
     const first = trackTransport(
       createBridgeTransport({
         configStore,
+        port,
         failoverDelayRangeMs: [10, 40],
       }),
     );
@@ -247,29 +300,75 @@ describe('createBridgeTransport', () => {
     const second = trackTransport(
       createBridgeTransport({
         configStore,
+        port,
         failoverDelayRangeMs: [10, 40],
       }),
     );
 
-    await first.start();
+    let notifiedOnSecond = 0;
 
+    second.onToolsListChanged(() => {
+      notifiedOnSecond += 1;
+    });
+
+    await first.start();
     await second.start();
 
     expect(first.getRole()).toBe('hub');
-
     expect(second.getRole()).toBe('relay');
+
+    const ext1 = await connectEchoExtension(port, token, 'ext-before', CACHED_TOOLS);
+
+    await expect.poll(() => notifiedOnSecond, { timeout: 2_000, interval: 10 }).toBe(1);
+
+    expect(await second.listTools()).toEqual(CACHED_TOOLS);
+
+    expect(loadToolsCache(homeDir)?.tools).toEqual(CACHED_TOOLS);
+
+    ext1.terminate();
 
     await first.close();
 
     await expect.poll(() => second.getRole(), { timeout: 2_000, interval: 10 }).toBe('hub');
 
-    await connectEchoExtension(port, TEST_TOKEN, 'ext-after-failover');
+    const probeClient = trackSocket(new WebSocket(`ws://127.0.0.1:${port}/client`));
 
-    const result = await second.invoke('get_dossier', { after: true }, 5_000);
+    await waitForOpen(probeClient);
+
+    const probeAuthReply = waitForFrame(probeClient);
+
+    sendJson(probeClient, {
+      type: 'auth',
+      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+      token,
+      role: 'client',
+    });
+
+    expect(await probeAuthReply).toMatchObject({ type: 'auth_ok', extensionConnected: false });
+
+    const probeListReply = waitForFrame(probeClient);
+
+    sendJson(probeClient, { jsonrpc: '2.0', id: 'after-promote', method: 'tools/list' });
+
+    expect(await probeListReply).toEqual({
+      jsonrpc: '2.0',
+      id: 'after-promote',
+      result: { tools: CACHED_TOOLS },
+    });
+
+    await connectEchoExtension(port, token, 'ext-after-failover', UPDATED_TOOLS);
+
+    await expect.poll(() => notifiedOnSecond, { timeout: 2_000, interval: 10 }).toBe(2);
+
+    const result = await second.callTool('inquest_get_dossier', { after: true }, 5_000);
 
     expect(result).toEqual({
       ok: true,
-      data: { label: 'ext-after-failover', method: 'get_dossier', params: { after: true } },
+      result: {
+        label: 'ext-after-failover',
+        method: 'tools/call',
+        params: { name: 'inquest_get_dossier', arguments: { after: true } },
+      },
     });
   });
 
@@ -290,7 +389,11 @@ describe('createBridgeTransport', () => {
       clientConnections += 1;
 
       ws.on('message', (raw) => {
-        const frame = JSON.parse(rawToText(raw)) as McpWireFrame;
+        const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
+
+        if ('jsonrpc' in frame) {
+          return;
+        }
 
         if (frame.type === 'auth') {
           if (frame.token === TEST_TOKEN && frame.protocolVersion === MCP_BRIDGE_PROTOCOL_VERSION) {
@@ -345,7 +448,7 @@ describe('createBridgeTransport', () => {
     await vi.advanceTimersByTimeAsync(80);
   }
 
-  it('latches auth_mismatch, stops retrying, and returns AUTH_FAILED on wrong token', async () => {
+  it('latches auth_mismatch, stops retrying, returns AUTH_FAILED, and falls back to bootstrap tools', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     const port = await allocateFreePort();
@@ -370,12 +473,12 @@ describe('createBridgeTransport', () => {
 
     expect(server.getClientConnections()).toBe(1);
 
-    const callResult = await relay.invoke('list_tabs', undefined, 5_000);
-
-    expect(callResult).toMatchObject({
+    expect(await relay.callTool('inquest_list_tabs', undefined, 5_000)).toMatchObject({
       ok: false,
       error: { code: 'AUTH_FAILED' },
     });
+
+    expect(await relay.listTools()).toEqual(loadBootstrapTools());
 
     await verifyNoRetryAfterWindow(port);
 
@@ -384,7 +487,7 @@ describe('createBridgeTransport', () => {
     expect(relay.getRole()).toBe('auth_mismatch');
   });
 
-  it('latches protocol_mismatch, stops retrying, and returns PROTOCOL_MISMATCH', async () => {
+  it('latches protocol_mismatch, stops retrying, and returns PROTOCOL_MISMATCH with upgrade hint', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     const port = await allocateFreePort();
@@ -393,7 +496,7 @@ describe('createBridgeTransport', () => {
       port,
       'PROTOCOL_MISMATCH',
       MCP_WS_CLOSE_PROTOCOL_MISMATCH,
-      'Protocol version mismatch.',
+      'Protocol mismatch: update extension to 0.5.0+ and @judexlabs/inquest-mcp to 0.4.0+.',
     );
 
     const relay = trackTransport(
@@ -409,12 +512,17 @@ describe('createBridgeTransport', () => {
 
     expect(server.getClientConnections()).toBe(1);
 
-    const callResult = await relay.invoke('list_tabs', undefined, 5_000);
+    const callResult = await relay.callTool('inquest_list_tabs', undefined, 5_000);
 
     expect(callResult).toMatchObject({
       ok: false,
       error: { code: 'PROTOCOL_MISMATCH' },
     });
+
+    const failureMessage = callResult.ok ? '' : callResult.error.message;
+
+    expect(failureMessage).toContain('0.5.0+');
+    expect(failureMessage).toContain('0.4.0+');
 
     await verifyNoRetryAfterWindow(port);
 
@@ -501,9 +609,7 @@ describe('createBridgeTransport', () => {
     tempDirs.push(homeDir);
 
     const port = await allocateFreePort();
-
     const configStore = createFileBridgeConfigStore({ homeDir });
-
     const initialToken = configStore.load().token;
 
     const first = trackTransport(
@@ -515,11 +621,9 @@ describe('createBridgeTransport', () => {
     );
 
     await first.start();
-
     await second.start();
 
     expect(first.getRole()).toBe('hub');
-
     expect(second.getRole()).toBe('relay');
 
     const ext = trackSocket(
@@ -534,7 +638,19 @@ describe('createBridgeTransport', () => {
 
     expect(await pairReplyPromise).toMatchObject({ type: 'pair_ok', token: initialToken });
 
-    const unpairReplyPromise = waitForFrame(ext);
+    const unpairReplyPromise = new Promise<BridgeWireFrame>((resolve) => {
+      const onMessage = (raw: WebSocket.RawData) => {
+        const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
+
+        if (!('jsonrpc' in frame) && frame.type === 'unpair_ok') {
+          ext.off('message', onMessage);
+
+          resolve(frame);
+        }
+      };
+
+      ext.on('message', onMessage);
+    });
 
     sendJson(ext, { type: 'unpair' });
 
@@ -558,9 +674,13 @@ describe('createBridgeTransport', () => {
 
     await connectEchoExtension(port, rotatedToken, 'ext-rotated');
 
-    expect(await third.invoke('list_tabs', undefined, 5_000)).toEqual({
+    expect(await third.callTool('inquest_list_tabs', undefined, 5_000)).toEqual({
       ok: true,
-      data: { label: 'ext-rotated', method: 'list_tabs', params: undefined },
+      result: {
+        label: 'ext-rotated',
+        method: 'tools/call',
+        params: { name: 'inquest_list_tabs' },
+      },
     });
   });
 
@@ -666,7 +786,6 @@ describe('createBridgeTransport', () => {
       await relayA.start();
 
       expect(relayA.getRole()).toBe('relay');
-
       expect(connectLoads).toBe(3);
 
       let rotationLoads = 0;
@@ -701,17 +820,11 @@ describe('createBridgeTransport', () => {
       await relayB.start();
 
       expect(relayB.getRole()).toBe('relay');
-
       expect(server.getClientConnections()).toBeGreaterThanOrEqual(3);
-
       expect(rotationLoads).toBeGreaterThanOrEqual(3);
-
       expect(capturedStderr).toContain('EACCES');
-
       expect(capturedStderr).not.toContain('secret-path-');
-
       expect(capturedStderr).not.toContain('fake-leak');
-
       expect(capturedStderr).not.toContain(TEST_TOKEN);
     } finally {
       process.stderr.write = originalWrite;

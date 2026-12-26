@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/inquest-protocol';
+import { DEFAULT_MCP_BRIDGE_PORT } from './wire.ts';
 import type { BridgeConfigFileData } from './config.ts';
 
 interface BridgeConfigOptions {

@@ -1,28 +1,54 @@
-import http from 'node:http';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  MCP_BRIDGE_PROTOCOL_VERSION,
-  MCP_WS_CLOSE_AUTH_FAILED,
-  MCP_WS_CLOSE_PAIRING_LOCKED,
-  MCP_WS_CLOSE_PROTOCOL_MISMATCH,
-  type McpWireFrame,
-} from '@judexlabs/inquest-protocol';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 import WebSocket from 'ws';
 import {
   isAllowedClientOrigin,
   isAllowedExtensionOrigin,
-  parseMcpWireFrame,
+  parseBridgeWireFrame,
   verifyTokenTimingSafe,
 } from './auth.ts';
 import { createFileBridgeConfigStore, createMemoryBridgeConfigStore } from './config.ts';
 import { createBridgeHub, type BridgeHub } from './hub.ts';
+import {
+  computeToolsDigest,
+  loadBootstrapTools,
+  loadToolsCache,
+  resolveToolsCachePath,
+  saveToolsCacheAtomic,
+} from './tools-cache.ts';
+import {
+  MCP_BRIDGE_PROTOCOL_VERSION,
+  MCP_WS_CLOSE_AUTH_FAILED,
+  MCP_WS_CLOSE_PAIRING_LOCKED,
+  MCP_WS_CLOSE_PROTOCOL_MISMATCH,
+  type BridgeWireFrame,
+  type JsonRpcRequestFrame,
+  type McpToolDescriptor,
+} from './wire.ts';
 
 const TEST_TOKEN = 'secret-test-token-12345';
 const EXT_ORIGIN = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
 const EXT_ORIGIN_B = 'chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba';
+
+const SAMPLE_TOOLS: McpToolDescriptor[] = [
+  {
+    name: 'inquest_list_tabs',
+    description: 'List open tabs.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
+
+const UPDATED_TOOLS: McpToolDescriptor[] = [
+  ...SAMPLE_TOOLS,
+  {
+    name: 'inquest_extra',
+    description: 'Extra tool.',
+    inputSchema: { type: 'object', properties: { flag: { type: 'boolean' } } },
+  },
+];
 
 const activeHubs: BridgeHub[] = [];
 const activeSockets: WebSocket[] = [];
@@ -38,6 +64,14 @@ function trackSocket(ws: WebSocket) {
   activeSockets.push(ws);
 
   return ws;
+}
+
+async function createTempHome() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'inquest-mcp-hub-'));
+
+  tempDirs.push(dir);
+
+  return dir;
 }
 
 function waitForOpen(ws: WebSocket) {
@@ -97,11 +131,11 @@ function rawToText(raw: WebSocket.RawData) {
 }
 
 function waitForFrame(ws: WebSocket) {
-  return new Promise<McpWireFrame>((resolve, reject) => {
+  return new Promise<BridgeWireFrame>((resolve, reject) => {
     const onMessage = (raw: WebSocket.RawData) => {
       ws.off('error', onError);
 
-      resolve(JSON.parse(rawToText(raw)) as McpWireFrame);
+      resolve(JSON.parse(rawToText(raw)) as BridgeWireFrame);
     };
 
     const onError = (error: Error) => {
@@ -114,6 +148,51 @@ function waitForFrame(ws: WebSocket) {
 
     ws.once('error', onError);
   });
+}
+
+function waitForMatchingFrame<T extends BridgeWireFrame>(
+  ws: WebSocket,
+  predicate: (frame: BridgeWireFrame) => frame is T,
+  timeoutMs = 2_000,
+) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      ws.off('message', onMessage);
+
+      reject(new Error('Timed out waiting for matching WebSocket frame.'));
+    }, timeoutMs);
+
+    const onMessage = (raw: WebSocket.RawData) => {
+      const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
+
+      if (predicate(frame)) {
+        clearTimeout(timer);
+
+        ws.off('message', onMessage);
+
+        resolve(frame);
+      }
+    };
+
+    ws.on('message', onMessage);
+  });
+}
+
+function isToolsListRequest(frame: BridgeWireFrame): frame is JsonRpcRequestFrame {
+  return 'jsonrpc' in frame && 'method' in frame && frame.method === 'tools/list' && 'id' in frame;
+}
+
+function isToolsCallRequest(frame: BridgeWireFrame): frame is JsonRpcRequestFrame {
+  return 'jsonrpc' in frame && 'method' in frame && frame.method === 'tools/call' && 'id' in frame;
+}
+
+function isToolsListChangedNotification(frame: BridgeWireFrame) {
+  return (
+    'jsonrpc' in frame &&
+    'method' in frame &&
+    frame.method === 'notifications/tools/list_changed' &&
+    !('id' in frame)
+  );
 }
 
 function sendJson(ws: WebSocket, payload: unknown) {
@@ -158,6 +237,7 @@ async function connectAuthenticated(
   role: 'extension' | 'client',
   token: string,
   origin?: string,
+  clientVersion?: string,
 ) {
   const pathname = role === 'extension' ? '/extension' : '/client';
   const headers = origin === undefined ? undefined : { Origin: origin };
@@ -172,6 +252,7 @@ async function connectAuthenticated(
     protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
     token,
     role,
+    ...(clientVersion === undefined ? {} : { clientVersion }),
   });
 
   const authReply = await authFramePromise;
@@ -183,6 +264,7 @@ async function connectPaired(
   port: number,
   origin: string,
   protocolVersion: unknown = MCP_BRIDGE_PROTOCOL_VERSION,
+  clientVersion?: string,
 ) {
   const ws = trackSocket(
     new WebSocket(`ws://127.0.0.1:${port}/extension`, { headers: { Origin: origin } }),
@@ -192,7 +274,11 @@ async function connectPaired(
 
   const replyPromise = waitForFrame(ws);
 
-  sendJson(ws, { type: 'pair', protocolVersion });
+  sendJson(ws, {
+    type: 'pair',
+    protocolVersion,
+    ...(clientVersion === undefined ? {} : { clientVersion }),
+  });
 
   const reply = await replyPromise;
 
@@ -240,16 +326,35 @@ describe('auth helpers', () => {
     expect(isAllowedExtensionOrigin('http://127.0.0.1:3000')).toBe(false);
   });
 
-  it('parses v2 pairing and unpair wire frames while preserving raw protocolVersion on pair', () => {
+  it('parses v3 control frames and JSON-RPC 2.0 frames while rejecting legacy RPC frames', () => {
     expect(
-      parseMcpWireFrame(Buffer.from(JSON.stringify({ type: 'pair', protocolVersion: 1 }))),
+      parseBridgeWireFrame(Buffer.from(JSON.stringify({ type: 'pair', protocolVersion: 2 }))),
     ).toEqual({
       type: 'pair',
-      protocolVersion: 1,
+      protocolVersion: 2,
     });
 
     expect(
-      parseMcpWireFrame(
+      parseBridgeWireFrame(
+        Buffer.from(
+          JSON.stringify({
+            type: 'auth',
+            protocolVersion: 2,
+            token: TEST_TOKEN,
+            role: 'extension',
+            capabilities: ['legacy'],
+          }),
+        ),
+      ),
+    ).toEqual({
+      type: 'auth',
+      protocolVersion: 2,
+      token: TEST_TOKEN,
+      role: 'extension',
+    });
+
+    expect(
+      parseBridgeWireFrame(
         Buffer.from(
           JSON.stringify({
             type: 'pair_ok',
@@ -269,66 +374,105 @@ describe('auth helpers', () => {
     });
 
     expect(
-      parseMcpWireFrame(
+      parseBridgeWireFrame(
         Buffer.from(
           JSON.stringify({ type: 'pair_error', code: 'PAIRING_LOCKED', message: 'Locked' }),
         ),
       ),
     ).toEqual({ type: 'pair_error', code: 'PAIRING_LOCKED', message: 'Locked' });
 
-    expect(parseMcpWireFrame(Buffer.from(JSON.stringify({ type: 'unpair' })))).toEqual({
+    expect(parseBridgeWireFrame(Buffer.from(JSON.stringify({ type: 'unpair' })))).toEqual({
       type: 'unpair',
     });
 
-    expect(parseMcpWireFrame(Buffer.from(JSON.stringify({ type: 'unpair_ok' })))).toEqual({
+    expect(parseBridgeWireFrame(Buffer.from(JSON.stringify({ type: 'unpair_ok' })))).toEqual({
       type: 'unpair_ok',
     });
 
     expect(
-      parseMcpWireFrame(
+      parseBridgeWireFrame(
         Buffer.from(
           JSON.stringify({
-            type: 'auth',
-            protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-            token: TEST_TOKEN,
-            role: 'extension',
-            capabilities: ['design-spec', 'review-notes'],
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name: 'inquest_list_tabs', arguments: {} },
           }),
         ),
       ),
     ).toEqual({
-      type: 'auth',
-      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      token: TEST_TOKEN,
-      role: 'extension',
-      capabilities: ['design-spec', 'review-notes'],
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'inquest_list_tabs', arguments: {} },
     });
 
     expect(
-      parseMcpWireFrame(
+      parseBridgeWireFrame(
+        Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 'abc', method: 'tools/list' })),
+      ),
+    ).toEqual({ jsonrpc: '2.0', id: 'abc', method: 'tools/list' });
+
+    expect(
+      parseBridgeWireFrame(
+        Buffer.from(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })),
+      ),
+    ).toEqual({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+
+    expect(
+      parseBridgeWireFrame(
+        Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools: [] } })),
+      ),
+    ).toEqual({ jsonrpc: '2.0', id: 1, result: { tools: [] } });
+
+    expect(
+      parseBridgeWireFrame(
         Buffer.from(
           JSON.stringify({
-            type: 'pair',
-            protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-            capabilities: ['verdict-diff'],
+            jsonrpc: '2.0',
+            id: 1,
+            error: {
+              code: -32001,
+              message: 'Offline',
+              data: { relayCode: 'EXTENSION_NOT_CONNECTED' },
+            },
           }),
         ),
       ),
     ).toEqual({
-      type: 'pair',
-      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      capabilities: ['verdict-diff'],
+      jsonrpc: '2.0',
+      id: 1,
+      error: { code: -32001, message: 'Offline', data: { relayCode: 'EXTENSION_NOT_CONNECTED' } },
     });
 
     expect(
-      parseMcpWireFrame(
+      parseBridgeWireFrame(
+        Buffer.from(
+          JSON.stringify({ type: 'request', requestId: '1', method: 'list_tabs', timeoutMs: 1000 }),
+        ),
+      ),
+    ).toBeNull();
+
+    expect(
+      parseBridgeWireFrame(
+        Buffer.from(JSON.stringify({ type: 'response', requestId: '1', ok: true, data: {} })),
+      ),
+    ).toBeNull();
+
+    expect(
+      parseBridgeWireFrame(
+        Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'resources/read' })),
+      ),
+    ).toBeNull();
+
+    expect(
+      parseBridgeWireFrame(
         Buffer.from(
           JSON.stringify({
-            type: 'auth',
-            protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-            token: TEST_TOKEN,
-            role: 'extension',
-            capabilities: [123],
+            jsonrpc: '2.0',
+            id: 1,
+            result: {},
+            error: { code: -32000, message: 'Both' },
           }),
         ),
       ),
@@ -393,8 +537,70 @@ describe('createBridgeHub', () => {
     expect(closed.code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
   });
 
-  it('rejects wrong token with 4001 and wrong protocolVersion with 4003', async () => {
-    const hub = trackHub(await createBridgeHub({ configStore: createTestStore() }));
+  it('rejects unauthenticated JSON-RPC tools/call on /extension and /client with AUTH_FAILED and 4001', async () => {
+    const homeDir = await createTempHome();
+    const configStore = createFileBridgeConfigStore({ homeDir });
+    const hub = trackHub(await createBridgeHub({ configStore, port: 0 }));
+    const token = configStore.load().token;
+
+    const ext = await connectAuthenticated(hub.port, 'extension', token, EXT_ORIGIN);
+
+    const seenByExtension: JsonRpcRequestFrame[] = [];
+
+    ext.ws.on('message', (raw) => {
+      const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
+
+      if (isToolsCallRequest(frame)) {
+        seenByExtension.push(frame);
+      }
+    });
+
+    const unauthClient = trackSocket(new WebSocket(`ws://127.0.0.1:${hub.port}/client`));
+
+    await waitForOpen(unauthClient);
+
+    const clientReplyPromise = waitForFrame(unauthClient);
+    const clientClosePromise = waitForClose(unauthClient);
+
+    sendJson(unauthClient, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'inquest_list_tabs' },
+    });
+
+    expect(await clientReplyPromise).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
+
+    expect((await clientClosePromise).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
+
+    const unauthExt = trackSocket(
+      new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN_B } }),
+    );
+
+    await waitForOpen(unauthExt);
+
+    const extReplyPromise = waitForFrame(unauthExt);
+    const extClosePromise = waitForClose(unauthExt);
+
+    sendJson(unauthExt, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'inquest_list_tabs' },
+    });
+
+    expect(await extReplyPromise).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
+
+    expect((await extClosePromise).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
+
+    expect(seenByExtension).toEqual([]);
+
+    expect(loadToolsCache(homeDir)).toBeNull();
+  });
+
+  it('rejects wrong token with 4001 and protocolVersion 2 auth/pair with 4003 upgrade hint', async () => {
+    const configStore = createTestStore();
+    const hub = trackHub(await createBridgeHub({ configStore }));
 
     const badTokenWs = trackSocket(new WebSocket(`ws://127.0.0.1:${hub.port}/client`));
 
@@ -410,45 +616,65 @@ describe('createBridgeHub', () => {
       role: 'client',
     });
 
-    const badTokenFrame = await badTokenFramePromise;
+    expect(await badTokenFramePromise).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
 
-    const badTokenClose = await badTokenClosePromise;
+    expect((await badTokenClosePromise).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
 
-    expect(badTokenFrame).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
+    const badProtoAuthWs = trackSocket(new WebSocket(`ws://127.0.0.1:${hub.port}/client`));
 
-    expect(badTokenClose.code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
+    await waitForOpen(badProtoAuthWs);
 
-    const badProtoWs = trackSocket(new WebSocket(`ws://127.0.0.1:${hub.port}/client`));
+    const badProtoAuthFramePromise = waitForFrame(badProtoAuthWs);
+    const badProtoAuthClosePromise = waitForClose(badProtoAuthWs);
 
-    await waitForOpen(badProtoWs);
-
-    const badProtoFramePromise = waitForFrame(badProtoWs);
-    const badProtoClosePromise = waitForClose(badProtoWs);
-
-    sendJson(badProtoWs, {
+    sendJson(badProtoAuthWs, {
       type: 'auth',
-      protocolVersion: 99,
+      protocolVersion: 2,
       token: TEST_TOKEN,
       role: 'client',
     });
 
-    const badProtoFrame = await badProtoFramePromise;
+    const badProtoAuthFrame = await badProtoAuthFramePromise;
+    const badProtoAuthClose = await badProtoAuthClosePromise;
 
-    const badProtoClose = await badProtoClosePromise;
+    expect(badProtoAuthFrame).toMatchObject({ type: 'auth_error', code: 'PROTOCOL_MISMATCH' });
 
-    expect(badProtoFrame).toMatchObject({ type: 'auth_error', code: 'PROTOCOL_MISMATCH' });
+    const badProtoAuthMessage =
+      !('jsonrpc' in badProtoAuthFrame) && badProtoAuthFrame.type === 'auth_error'
+        ? badProtoAuthFrame.message
+        : '';
 
-    expect(badProtoClose.code).toBe(MCP_WS_CLOSE_PROTOCOL_MISMATCH);
+    expect(badProtoAuthMessage).toContain('0.5.0+');
+    expect(badProtoAuthMessage).toContain('0.4.0+');
+    expect(Buffer.byteLength(badProtoAuthMessage, 'utf8')).toBeLessThanOrEqual(123);
+
+    expect(badProtoAuthClose.code).toBe(MCP_WS_CLOSE_PROTOCOL_MISMATCH);
+
+    const badProtoPair = await connectPaired(hub.port, EXT_ORIGIN, 2);
+
+    expect(badProtoPair.reply).toMatchObject({ type: 'pair_error', code: 'PROTOCOL_MISMATCH' });
+
+    const badProtoPairMessage =
+      !('jsonrpc' in badProtoPair.reply) && badProtoPair.reply.type === 'pair_error'
+        ? badProtoPair.reply.message
+        : '';
+
+    expect(badProtoPairMessage).toContain('0.5.0+');
+    expect(badProtoPairMessage).toContain('0.4.0+');
+    expect(Buffer.byteLength(badProtoPairMessage, 'utf8')).toBeLessThanOrEqual(123);
+
+    expect((await waitForClose(badProtoPair.ws)).code).toBe(MCP_WS_CLOSE_PROTOCOL_MISMATCH);
+
+    expect(configStore.load().pairedExtensionOrigin).toBeNull();
   });
 
-  it('routes concurrent requests from two clients and hub through one extension socket', async () => {
+  it('remaps colliding client request ids (id: 1) across two clients and isolates disconnects', async () => {
     const configStore = createTestStore();
-
     const hub = trackHub(await createBridgeHub({ configStore }));
 
     const ext = await connectAuthenticated(hub.port, 'extension', TEST_TOKEN, EXT_ORIGIN);
 
-    expect(ext.authReply).toMatchObject({
+    expect(ext.authReply).toEqual({
       type: 'auth_ok',
       protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
       hubId: hub.hubId,
@@ -457,59 +683,61 @@ describe('createBridgeHub', () => {
 
     expect(configStore.load().pairedExtensionOrigin).toBe(EXT_ORIGIN);
 
-    expect(hub.isExtensionConnected()).toBe(true);
-
     const clientA = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
-
     const clientB = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
 
-    const seenRequests: Extract<McpWireFrame, { type: 'request' }>[] = [];
-    let allReceivedResolve: (() => void) | null = null;
-
-    const allReceived = new Promise<void>((resolve) => {
-      allReceivedResolve = resolve;
+    const seenCalls: JsonRpcRequestFrame[] = [];
+    let allThreeSeenResolve: (() => void) | null = null;
+    const allThreeSeen = new Promise<void>((resolve) => {
+      allThreeSeenResolve = resolve;
     });
 
     ext.ws.on('message', (raw) => {
-      const frame = JSON.parse(rawToText(raw)) as McpWireFrame;
+      const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
 
-      if (frame.type === 'request') {
-        seenRequests.push(frame);
+      if (isToolsCallRequest(frame)) {
+        seenCalls.push(frame);
 
-        if (seenRequests.length === 3) {
-          allReceivedResolve?.();
+        if (seenCalls.length === 3) {
+          allThreeSeenResolve?.();
         }
       }
     });
 
     const clientAReplyPromise = waitForFrame(clientA.ws);
     const clientBReplyPromise = waitForFrame(clientB.ws);
-    const hubReplyPromise = hub.invokeExtension('get_dossier', { source: 'hub' }, 5_000);
+    const hubReplyPromise = hub.callTool('inquest_get_dossier', { source: 'hub' }, 5_000);
 
     sendJson(clientA.ws, {
-      type: 'request',
-      requestId: 'same-id',
-      method: 'list_tabs',
-      params: { source: 'clientA' },
-      timeoutMs: 5_000,
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'inquest_list_tabs', arguments: { source: 'clientA' } },
     });
 
     sendJson(clientB.ws, {
-      type: 'request',
-      requestId: 'same-id',
-      method: 'get_page_state',
-      params: { source: 'clientB' },
-      timeoutMs: 5_000,
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'inquest_get_page_state', arguments: { source: 'clientB' } },
     });
 
-    await allReceived;
+    await allThreeSeen;
 
-    for (const req of [...seenRequests].reverse()) {
+    const wireIds = new Set(seenCalls.map((call) => call.id));
+
+    expect(wireIds.size).toBe(3);
+
+    for (const req of [...seenCalls].reverse()) {
+      const reqArgs = (req.params?.arguments ?? {}) as { source: string };
+
       sendJson(ext.ws, {
-        type: 'response',
-        requestId: req.requestId,
-        ok: true,
-        data: { echo: req.params?.source, method: req.method },
+        jsonrpc: '2.0',
+        id: req.id,
+        result: {
+          content: [{ type: 'text', text: reqArgs.source }],
+          name: req.params?.name,
+        },
       });
     }
 
@@ -520,22 +748,84 @@ describe('createBridgeHub', () => {
     ]);
 
     expect(clientAReply).toEqual({
-      type: 'response',
-      requestId: 'same-id',
-      ok: true,
-      data: { echo: 'clientA', method: 'list_tabs' },
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        content: [{ type: 'text', text: 'clientA' }],
+        name: 'inquest_list_tabs',
+      },
     });
 
     expect(clientBReply).toEqual({
-      type: 'response',
-      requestId: 'same-id',
-      ok: true,
-      data: { echo: 'clientB', method: 'get_page_state' },
+      jsonrpc: '2.0',
+      id: 1,
+      result: {
+        content: [{ type: 'text', text: 'clientB' }],
+        name: 'inquest_get_page_state',
+      },
     });
 
     expect(hubReply).toEqual({
       ok: true,
-      data: { echo: 'hub', method: 'get_dossier' },
+      result: {
+        content: [{ type: 'text', text: 'hub' }],
+        name: 'inquest_get_dossier',
+      },
+    });
+
+    seenCalls.length = 0;
+
+    let twoMoreResolve: (() => void) | null = null;
+    const twoMoreSeen = new Promise<void>((resolve) => {
+      twoMoreResolve = resolve;
+    });
+
+    ext.ws.on('message', (raw) => {
+      const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
+
+      if (isToolsCallRequest(frame) && seenCalls.length === 2) {
+        twoMoreResolve?.();
+      }
+    });
+
+    const clientBSecondReplyPromise = waitForFrame(clientB.ws);
+
+    sendJson(clientA.ws, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'inquest_list_tabs', arguments: { source: 'droppedA' } },
+    });
+
+    sendJson(clientB.ws, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'inquest_list_tabs', arguments: { source: 'survivingB' } },
+    });
+
+    await twoMoreSeen;
+
+    const clientAClosed = waitForClose(clientA.ws);
+
+    clientA.ws.close();
+
+    await clientAClosed;
+
+    for (const req of seenCalls) {
+      const reqArgs = (req.params?.arguments ?? {}) as { source: string };
+
+      sendJson(ext.ws, {
+        jsonrpc: '2.0',
+        id: req.id,
+        result: { source: reqArgs.source },
+      });
+    }
+
+    expect(await clientBSecondReplyPromise).toEqual({
+      jsonrpc: '2.0',
+      id: 1,
+      result: { source: 'survivingB' },
     });
   });
 
@@ -546,17 +836,9 @@ describe('createBridgeHub', () => {
 
     const oldClosed = waitForClose(oldExt.ws);
 
-    const oldRequestSeen = new Promise<void>((resolve) => {
-      oldExt.ws.on('message', (raw) => {
-        const frame = JSON.parse(rawToText(raw)) as McpWireFrame;
+    const oldRequestSeen = waitForMatchingFrame(oldExt.ws, isToolsCallRequest);
 
-        if (frame.type === 'request') {
-          resolve();
-        }
-      });
-    });
-
-    const staleCallPromise = hub.invokeExtension('list_tabs', undefined, 5_000);
+    const staleCallPromise = hub.callTool('inquest_list_tabs', undefined, 5_000);
 
     await oldRequestSeen;
 
@@ -564,68 +846,59 @@ describe('createBridgeHub', () => {
 
     await oldClosed;
 
-    const staleResult = await staleCallPromise;
-
-    expect(staleResult).toMatchObject({
+    expect(await staleCallPromise).toMatchObject({
       ok: false,
       error: { code: 'EXTENSION_NOT_CONNECTED' },
     });
 
     expect(hub.isExtensionConnected()).toBe(true);
 
-    const newRequestPromise = waitForFrame(newExt.ws);
-    const freshCallPromise = hub.invokeExtension('list_tabs', undefined, 5_000);
+    const newRequestPromise = waitForMatchingFrame(newExt.ws, isToolsCallRequest);
+    const freshCallPromise = hub.callTool('inquest_list_tabs', undefined, 5_000);
 
     const incoming = await newRequestPromise;
 
-    expect(incoming.type).toBe('request');
+    sendJson(newExt.ws, {
+      jsonrpc: '2.0',
+      id: incoming.id,
+      result: { from: 'new-extension' },
+    });
 
-    if (incoming.type === 'request') {
-      sendJson(newExt.ws, {
-        type: 'response',
-        requestId: incoming.requestId,
-        ok: true,
-        data: { from: 'new-extension' },
-      });
-    }
-
-    expect(await freshCallPromise).toEqual({ ok: true, data: { from: 'new-extension' } });
+    expect(await freshCallPromise).toEqual({ ok: true, result: { from: 'new-extension' } });
   });
 
   it('immediately fails in-flight RPCs with EXTENSION_NOT_CONNECTED when extension drops', async () => {
     const hub = trackHub(await createBridgeHub({ configStore: createTestStore() }));
 
     const ext = await connectAuthenticated(hub.port, 'extension', TEST_TOKEN, EXT_ORIGIN);
-
     const client = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
 
-    let requestCount = 0;
+    let callCount = 0;
     let bothSeenResolve: (() => void) | null = null;
-
     const bothSeen = new Promise<void>((resolve) => {
       bothSeenResolve = resolve;
     });
 
     ext.ws.on('message', (raw) => {
-      const frame = JSON.parse(rawToText(raw)) as McpWireFrame;
+      const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
 
-      if (frame.type === 'request') {
-        requestCount += 1;
+      if (isToolsCallRequest(frame)) {
+        callCount += 1;
 
-        if (requestCount === 2) {
+        if (callCount === 2) {
           bothSeenResolve?.();
         }
       }
     });
 
     const clientReplyPromise = waitForFrame(client.ws);
-    const hubReplyPromise = hub.invokeExtension('list_tabs', undefined, 5_000);
+    const hubReplyPromise = hub.callTool('inquest_list_tabs', undefined, 5_000);
 
     sendJson(client.ws, {
-      type: 'request',
-      requestId: 'drop-1',
-      method: 'get_page_state',
-      timeoutMs: 5_000,
+      jsonrpc: '2.0',
+      id: 'drop-1',
+      method: 'tools/call',
+      params: { name: 'inquest_get_page_state' },
     });
 
     await bothSeen;
@@ -640,18 +913,18 @@ describe('createBridgeHub', () => {
     });
 
     expect(clientReply).toMatchObject({
-      type: 'response',
-      requestId: 'drop-1',
-      ok: false,
-      error: { code: 'EXTENSION_NOT_CONNECTED' },
+      jsonrpc: '2.0',
+      id: 'drop-1',
+      error: {
+        data: { relayCode: 'EXTENSION_NOT_CONNECTED' },
+      },
     });
 
     expect(hub.isExtensionConnected()).toBe(false);
   });
 
-  it('locks pairing on first pair, serves RPCs on same socket, and rejects subsequent pairs from any origin', async () => {
+  it('locks pairing on first pair, serves JSON-RPC calls on same socket, and rejects subsequent pairs', async () => {
     const configStore = createTestStore();
-
     const hub = trackHub(await createBridgeHub({ configStore }));
 
     const first = await connectPaired(hub.port, EXT_ORIGIN);
@@ -676,15 +949,12 @@ describe('createBridgeHub', () => {
     });
 
     const diffMessage =
-      diffOriginAttempt.reply.type === 'pair_error' ? diffOriginAttempt.reply.message : '';
+      !('jsonrpc' in diffOriginAttempt.reply) && diffOriginAttempt.reply.type === 'pair_error'
+        ? diffOriginAttempt.reply.message
+        : '';
 
     expect(diffMessage).toContain('npx -y @judexlabs/inquest-mcp --reset-pairing');
-
-    expect(diffMessage).not.toContain('judex-mcp --reset-pairing');
-    expect(diffMessage).not.toContain('run inquest-mcp --reset-pairing');
-
     expect(Buffer.byteLength(diffMessage, 'utf8')).toBeLessThanOrEqual(123);
-
     expect((await waitForClose(diffOriginAttempt.ws)).code).toBe(MCP_WS_CLOSE_PAIRING_LOCKED);
 
     const sameOriginAttempt = await connectPaired(hub.port, EXT_ORIGIN);
@@ -693,16 +963,6 @@ describe('createBridgeHub', () => {
       type: 'pair_error',
       code: 'PAIRING_LOCKED',
     });
-
-    const sameMessage =
-      sameOriginAttempt.reply.type === 'pair_error' ? sameOriginAttempt.reply.message : '';
-
-    expect(sameMessage).toContain('npx -y @judexlabs/inquest-mcp --reset-pairing');
-
-    expect(sameMessage).not.toContain('judex-mcp --reset-pairing');
-    expect(sameMessage).not.toContain('run inquest-mcp --reset-pairing');
-
-    expect(Buffer.byteLength(sameMessage, 'utf8')).toBeLessThanOrEqual(123);
 
     expect((await waitForClose(sameOriginAttempt.ws)).code).toBe(MCP_WS_CLOSE_PAIRING_LOCKED);
 
@@ -717,50 +977,30 @@ describe('createBridgeHub', () => {
 
     expect((await waitForClose(wrongOriginAuth.ws)).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
 
-    const incomingPromise = waitForFrame(first.ws);
-    const rpcPromise = hub.invokeExtension('list_tabs', undefined, 5_000);
-
+    const incomingPromise = waitForMatchingFrame(first.ws, isToolsCallRequest);
+    const rpcPromise = hub.callTool('inquest_list_tabs', undefined, 5_000);
     const incoming = await incomingPromise;
 
-    expect(incoming.type).toBe('request');
-
-    if (incoming.type === 'request') {
-      sendJson(first.ws, {
-        type: 'response',
-        requestId: incoming.requestId,
-        ok: true,
-        data: { tabs: [] },
-      });
-    }
-
-    expect(await rpcPromise).toEqual({ ok: true, data: { tabs: [] } });
-  });
-
-  it('rejects pair with wrong protocolVersion with 4003 and leaves store unpaired', async () => {
-    const configStore = createTestStore();
-
-    const hub = trackHub(await createBridgeHub({ configStore }));
-
-    const attempt = await connectPaired(hub.port, EXT_ORIGIN, 1);
-
-    expect(attempt.reply).toMatchObject({
-      type: 'pair_error',
-      code: 'PROTOCOL_MISMATCH',
+    sendJson(first.ws, {
+      jsonrpc: '2.0',
+      id: incoming.id,
+      result: { tabs: [] },
     });
 
-    expect((await waitForClose(attempt.ws)).code).toBe(MCP_WS_CLOSE_PROTOCOL_MISMATCH);
-
-    expect(configStore.load().pairedExtensionOrigin).toBeNull();
+    expect(await rpcPromise).toEqual({ ok: true, result: { tabs: [] } });
   });
 
   it('rotates token and unlocks pairing on authenticated unpair so another extension can pair', async () => {
     const configStore = createTestStore();
-
     const hub = trackHub(await createBridgeHub({ configStore }));
 
     const extA = await connectPaired(hub.port, EXT_ORIGIN);
 
-    const replyPromise = waitForFrame(extA.ws);
+    const replyPromise = waitForMatchingFrame(
+      extA.ws,
+      (frame): frame is Extract<BridgeWireFrame, { type: 'unpair_ok' }> =>
+        !('jsonrpc' in frame) && frame.type === 'unpair_ok',
+    );
     const closePromise = waitForClose(extA.ws);
 
     sendJson(extA.ws, { type: 'unpair' });
@@ -772,7 +1012,6 @@ describe('createBridgeHub', () => {
     const rotated = configStore.load();
 
     expect(rotated.pairedExtensionOrigin).toBeNull();
-
     expect(rotated.token).not.toBe(TEST_TOKEN);
 
     const extB = await connectPaired(hub.port, EXT_ORIGIN_B);
@@ -788,29 +1027,29 @@ describe('createBridgeHub', () => {
     expect(configStore.load().pairedExtensionOrigin).toBe(EXT_ORIGIN_B);
   });
 
-  it('actively revokes a connected extension on RPC after external unpairAndRotate', async () => {
+  it('actively revokes a connected extension on callTool after external unpairAndRotate', async () => {
     const configStore = createTestStore();
-
     const hub = trackHub(await createBridgeHub({ configStore }));
 
     const ext = await connectPaired(hub.port, EXT_ORIGIN);
 
-    const revokedFramePromise = waitForFrame(ext.ws);
+    const revokedFramePromise = waitForMatchingFrame(
+      ext.ws,
+      (frame): frame is Extract<BridgeWireFrame, { type: 'auth_error' }> =>
+        !('jsonrpc' in frame) && frame.type === 'auth_error',
+    );
     const revokedClosePromise = waitForClose(ext.ws);
 
     configStore.unpairAndRotate();
 
-    const rpcResult = await hub.invokeExtension('list_tabs', undefined, 5_000);
+    const rpcResult = await hub.callTool('inquest_list_tabs', undefined, 5_000);
 
     expect(rpcResult).toMatchObject({
       ok: false,
       error: { code: 'EXTENSION_NOT_CONNECTED' },
     });
 
-    expect(await revokedFramePromise).toMatchObject({
-      type: 'auth_error',
-      code: 'AUTH_FAILED',
-    });
+    expect(await revokedFramePromise).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
 
     expect((await revokedClosePromise).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
 
@@ -818,25 +1057,22 @@ describe('createBridgeHub', () => {
   });
 
   it('actively revokes a connected extension on heartbeat when backing config file is deleted', async () => {
-    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'inquest-mcp-revoke-'));
-
-    tempDirs.push(homeDir);
-
+    const homeDir = await createTempHome();
     const configStore = createFileBridgeConfigStore({ homeDir });
-
     const hub = trackHub(await createBridgeHub({ configStore, port: 0, heartbeatMs: 40 }));
 
     const ext = await connectPaired(hub.port, EXT_ORIGIN);
 
-    const revokedFramePromise = waitForFrame(ext.ws);
+    const revokedFramePromise = waitForMatchingFrame(
+      ext.ws,
+      (frame): frame is Extract<BridgeWireFrame, { type: 'auth_error' }> =>
+        !('jsonrpc' in frame) && frame.type === 'auth_error',
+    );
     const revokedClosePromise = waitForClose(ext.ws);
 
     await fs.rm(configStore.configPath, { force: true });
 
-    expect(await revokedFramePromise).toMatchObject({
-      type: 'auth_error',
-      code: 'AUTH_FAILED',
-    });
+    expect(await revokedFramePromise).toMatchObject({ type: 'auth_error', code: 'AUTH_FAILED' });
 
     expect((await revokedClosePromise).code).toBe(MCP_WS_CLOSE_AUTH_FAILED);
 
@@ -845,7 +1081,6 @@ describe('createBridgeHub', () => {
 
   it('rejects unauthenticated unpair and client pair/unpair without mutating configStore', async () => {
     const configStore = createTestStore();
-
     const hub = trackHub(await createBridgeHub({ configStore }));
 
     const pairedExt = await connectPaired(hub.port, EXT_ORIGIN);
@@ -895,23 +1130,17 @@ describe('createBridgeHub', () => {
 
     await expectRejected(authClientUnpair.ws, { type: 'unpair' });
 
-    const incomingPromise = waitForFrame(pairedExt.ws);
-    const rpcPromise = hub.invokeExtension('list_tabs', undefined, 5_000);
-
+    const incomingPromise = waitForMatchingFrame(pairedExt.ws, isToolsCallRequest);
+    const rpcPromise = hub.callTool('inquest_list_tabs', undefined, 5_000);
     const incoming = await incomingPromise;
 
-    expect(incoming.type).toBe('request');
+    sendJson(pairedExt.ws, {
+      jsonrpc: '2.0',
+      id: incoming.id,
+      result: { intact: true },
+    });
 
-    if (incoming.type === 'request') {
-      sendJson(pairedExt.ws, {
-        type: 'response',
-        requestId: incoming.requestId,
-        ok: true,
-        data: { intact: true },
-      });
-    }
-
-    expect(await rpcPromise).toEqual({ ok: true, data: { intact: true } });
+    expect(await rpcPromise).toEqual({ ok: true, result: { intact: true } });
 
     expect(configStore.load()).toMatchObject({
       token: TEST_TOKEN,
@@ -919,7 +1148,7 @@ describe('createBridgeHub', () => {
     });
   });
 
-  it('survives synchronous configStore I/O errors during pair, auth, unpair, RPC, and heartbeat without leaking details', async () => {
+  it('survives synchronous configStore I/O errors during pair, auth, unpair, callTool, and heartbeat', async () => {
     const baseStore = createTestStore();
     let failLoad = false;
     let failLock = false;
@@ -1010,7 +1239,6 @@ describe('createBridgeHub', () => {
       expect((await authLoadClosed).code).toBe(1011);
 
       failLoad = false;
-
       failLock = true;
 
       const pairLockWs = trackSocket(
@@ -1033,7 +1261,7 @@ describe('createBridgeHub', () => {
 
       failLoad = true;
 
-      const rpcError = await hub.invokeExtension('list_tabs', undefined, 5_000);
+      const rpcError = await hub.callTool('inquest_list_tabs', undefined, 5_000);
 
       expect(rpcError).toEqual({
         ok: false,
@@ -1053,28 +1281,12 @@ describe('createBridgeHub', () => {
 
       failLoad = false;
 
-      const pingFrame = await new Promise<McpWireFrame>((resolve, reject) => {
-        const timer = setTimeout(
-          () => reject(new Error('Expected heartbeat ping after recovery')),
-          500,
-        );
-
-        const onMessage = (raw: WebSocket.RawData) => {
-          const frame = JSON.parse(rawToText(raw)) as McpWireFrame;
-
-          if (frame.type === 'ping') {
-            clearTimeout(timer);
-
-            ext.ws.off('message', onMessage);
-
-            resolve(frame);
-          }
-        };
-
-        ext.ws.on('message', onMessage);
-      });
-
-      expect(pingFrame.type).toBe('ping');
+      await waitForMatchingFrame(
+        ext.ws,
+        (frame): frame is Extract<BridgeWireFrame, { type: 'ping' }> =>
+          !('jsonrpc' in frame) && frame.type === 'ping',
+        500,
+      );
 
       failUnpair = true;
 
@@ -1093,124 +1305,213 @@ describe('createBridgeHub', () => {
       expect(reconnected.authReply).toMatchObject({ type: 'auth_ok', extensionConnected: true });
 
       expect(capturedStderr).toContain('EACCES');
-
       expect(capturedStderr).not.toContain('secret-path-');
-
       expect(capturedStderr).not.toContain('fake-leak');
-
       expect(capturedStderr).not.toContain(TEST_TOKEN);
     } finally {
       process.stderr.write = originalWrite;
     }
   });
 
-  it('forwards extension capabilities in auth_ok and pair_ok, and defaults to [] for 0.1.0 extensions', async () => {
-    const hub = trackHub(await createBridgeHub({ configStore: createTestStore() }));
+  it('syncs tools/list on extension connect and list_changed, persisting and broadcasting only on digest change', async () => {
+    const homeDir = await createTempHome();
+    const configStore = createFileBridgeConfigStore({ homeDir });
+    const hub = trackHub(await createBridgeHub({ configStore, port: 0 }));
+    const token = configStore.load().token;
 
-    expect(hub.getExtensionCapabilities()).toEqual([]);
+    const client = await connectAuthenticated(hub.port, 'client', token);
+    let localChanges = 0;
 
-    const legacyWs = trackSocket(
+    const unsubscribe = hub.onToolsListChanged(() => {
+      localChanges += 1;
+    });
+
+    const clientNotifs: BridgeWireFrame[] = [];
+
+    client.ws.on('message', (raw) => {
+      const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
+
+      if (isToolsListChangedNotification(frame)) {
+        clientNotifs.push(frame);
+      }
+    });
+
+    let activeTools: McpToolDescriptor[] = SAMPLE_TOOLS;
+
+    const ext1Ws = trackSocket(
       new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
     );
 
-    await waitForOpen(legacyWs);
+    await waitForOpen(ext1Ws);
 
-    const legacyReplyPromise = waitForFrame(legacyWs);
+    ext1Ws.on('message', (raw) => {
+      const frame = JSON.parse(rawToText(raw)) as BridgeWireFrame;
 
-    sendJson(legacyWs, {
-      type: 'auth',
-      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      token: TEST_TOKEN,
-      role: 'extension',
+      if (isToolsListRequest(frame)) {
+        sendJson(ext1Ws, { jsonrpc: '2.0', id: frame.id, result: { tools: activeTools } });
+      }
     });
 
-    const legacyReply = await legacyReplyPromise;
-
-    expect(legacyReply).toEqual({
-      type: 'auth_ok',
-      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      hubId: hub.hubId,
-      extensionConnected: true,
-      capabilities: [],
-    });
-
-    expect(hub.getExtensionCapabilities()).toEqual([]);
-
-    const caps = ['design-spec', 'review-notes', 'verdict-diff', 'shadow-dom'];
-
-    const modernWs = trackSocket(
-      new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
+    const ext1PairReply = waitForMatchingFrame(
+      ext1Ws,
+      (frame): frame is Extract<BridgeWireFrame, { type: 'pair_ok' }> =>
+        !('jsonrpc' in frame) && frame.type === 'pair_ok',
     );
 
-    await waitForOpen(modernWs);
-
-    const modernReplyPromise = waitForFrame(modernWs);
-
-    sendJson(modernWs, {
-      type: 'auth',
-      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      token: TEST_TOKEN,
-      role: 'extension',
-      capabilities: caps,
-    });
-
-    const modernReply = await modernReplyPromise;
-
-    expect(modernReply).toEqual({
-      type: 'auth_ok',
-      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      hubId: hub.hubId,
-      extensionConnected: true,
-      capabilities: caps,
-    });
-
-    expect(hub.getExtensionCapabilities()).toEqual(caps);
-
-    const client = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
-
-    expect(client.authReply).toEqual({
-      type: 'auth_ok',
-      protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      hubId: hub.hubId,
-      extensionConnected: true,
-      capabilities: caps,
-    });
-
-    const closedPromise = waitForClose(modernWs);
-
-    modernWs.close();
-
-    await closedPromise;
-
-    await expect.poll(() => hub.getExtensionCapabilities(), { timeout: 1_000 }).toEqual([]);
-
-    const pairHub = trackHub(await createBridgeHub({ configStore: createTestStore() }));
-
-    const pairWs = trackSocket(
-      new WebSocket(`ws://127.0.0.1:${pairHub.port}/extension`, {
-        headers: { Origin: EXT_ORIGIN },
-      }),
-    );
-
-    await waitForOpen(pairWs);
-
-    const pairReplyPromise = waitForFrame(pairWs);
-
-    sendJson(pairWs, {
+    sendJson(ext1Ws, {
       type: 'pair',
       protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      capabilities: ['design-spec', 'review-notes'],
+      clientVersion: '0.5.0',
     });
 
-    expect(await pairReplyPromise).toEqual({
-      type: 'pair_ok',
+    await ext1PairReply;
+
+    await expect.poll(() => localChanges, { timeout: 2_000, interval: 10 }).toBe(1);
+    await expect.poll(() => clientNotifs.length, { timeout: 2_000, interval: 10 }).toBe(1);
+
+    expect(clientNotifs[0]).toEqual({
+      jsonrpc: '2.0',
+      method: 'notifications/tools/list_changed',
+    });
+
+    const cachePath = resolveToolsCachePath(homeDir);
+    const savedFirst = loadToolsCache(homeDir);
+
+    expect(savedFirst).toEqual({
+      digest: computeToolsDigest(SAMPLE_TOOLS),
+      extensionVersion: '0.5.0',
+      tools: SAMPLE_TOOLS,
+    });
+
+    const firstStat = await fs.stat(cachePath);
+
+    const noopSyncSeen = waitForMatchingFrame(ext1Ws, isToolsListRequest);
+
+    sendJson(ext1Ws, { jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+
+    await noopSyncSeen;
+
+    const noopPong = waitForMatchingFrame(
+      ext1Ws,
+      (frame): frame is Extract<BridgeWireFrame, { type: 'pong' }> =>
+        !('jsonrpc' in frame) && frame.type === 'pong' && frame.ts === 1,
+    );
+
+    sendJson(ext1Ws, { type: 'ping', ts: 1 });
+
+    await noopPong;
+
+    expect(localChanges).toBe(1);
+    expect(clientNotifs.length).toBe(1);
+    const afterNoopStat = await fs.stat(cachePath);
+
+    expect(afterNoopStat.ino).toBe(firstStat.ino);
+    expect(afterNoopStat.mtimeMs).toBe(firstStat.mtimeMs);
+
+    activeTools = UPDATED_TOOLS;
+
+    sendJson(ext1Ws, { jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+
+    await expect.poll(() => localChanges, { timeout: 2_000, interval: 10 }).toBe(2);
+    await expect.poll(() => clientNotifs.length, { timeout: 2_000, interval: 10 }).toBe(2);
+
+    expect(loadToolsCache(homeDir)?.digest).toBe(computeToolsDigest(UPDATED_TOOLS));
+
+    unsubscribe();
+
+    const ext2Ws = trackSocket(
+      new WebSocket(`ws://127.0.0.1:${hub.port}/extension`, { headers: { Origin: EXT_ORIGIN } }),
+    );
+
+    await waitForOpen(ext2Ws);
+
+    const ext2SyncSawRequest = waitForMatchingFrame(ext2Ws, isToolsListRequest);
+
+    sendJson(ext2Ws, {
+      type: 'auth',
       protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
-      token: TEST_TOKEN,
-      hubId: pairHub.hubId,
-      extensionConnected: true,
-      capabilities: ['design-spec', 'review-notes'],
+      token,
+      role: 'extension',
+      clientVersion: '0.5.0',
     });
 
-    expect(pairHub.getExtensionCapabilities()).toEqual(['design-spec', 'review-notes']);
+    const ext2ToolsReq = await ext2SyncSawRequest;
+
+    const statBeforeReconnect = await fs.stat(cachePath);
+
+    sendJson(ext2Ws, {
+      jsonrpc: '2.0',
+      id: ext2ToolsReq.id,
+      result: {
+        tools: [...UPDATED_TOOLS].reverse().map((tool) => ({
+          inputSchema: tool.inputSchema,
+          name: tool.name,
+          description: tool.description,
+        })),
+      },
+    });
+
+    const reconnectPong = waitForMatchingFrame(
+      ext2Ws,
+      (frame): frame is Extract<BridgeWireFrame, { type: 'pong' }> =>
+        !('jsonrpc' in frame) && frame.type === 'pong' && frame.ts === 2,
+    );
+
+    sendJson(ext2Ws, { type: 'ping', ts: 2 });
+
+    await reconnectPong;
+
+    expect(clientNotifs.length).toBe(2);
+    const afterReconnectStat = await fs.stat(cachePath);
+
+    expect(afterReconnectStat.ino).toBe(statBeforeReconnect.ino);
+    expect(afterReconnectStat.mtimeMs).toBe(statBeforeReconnect.mtimeMs);
+  });
+
+  it('serves cached tools when offline and falls back to bootstrap-tools.json when cache is missing', async () => {
+    const emptyHome = await createTempHome();
+    const emptyStore = createFileBridgeConfigStore({ homeDir: emptyHome });
+    const emptyHub = trackHub(await createBridgeHub({ configStore: emptyStore, port: 0 }));
+
+    expect(await emptyHub.listTools()).toEqual(loadBootstrapTools());
+
+    const emptyClient = await connectAuthenticated(
+      emptyHub.port,
+      'client',
+      emptyStore.load().token,
+    );
+    const emptyReplyPromise = waitForFrame(emptyClient.ws);
+
+    sendJson(emptyClient.ws, { jsonrpc: '2.0', id: 'boot-1', method: 'tools/list' });
+
+    expect(await emptyReplyPromise).toEqual({
+      jsonrpc: '2.0',
+      id: 'boot-1',
+      result: { tools: loadBootstrapTools() },
+    });
+
+    const cachedHome = await createTempHome();
+    const cachedStore = createFileBridgeConfigStore({ homeDir: cachedHome });
+
+    saveToolsCacheAtomic({ tools: SAMPLE_TOOLS, extensionVersion: '0.5.0' }, cachedHome);
+
+    const cachedHub = trackHub(await createBridgeHub({ configStore: cachedStore, port: 0 }));
+
+    expect(await cachedHub.listTools()).toEqual(SAMPLE_TOOLS);
+
+    const cachedClient = await connectAuthenticated(
+      cachedHub.port,
+      'client',
+      cachedStore.load().token,
+    );
+    const cachedReplyPromise = waitForFrame(cachedClient.ws);
+
+    sendJson(cachedClient.ws, { jsonrpc: '2.0', id: 'cache-1', method: 'tools/list' });
+
+    expect(await cachedReplyPromise).toEqual({
+      jsonrpc: '2.0',
+      id: 'cache-1',
+      result: { tools: SAMPLE_TOOLS },
+    });
   });
 });

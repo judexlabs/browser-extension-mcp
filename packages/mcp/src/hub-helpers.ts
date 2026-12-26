@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import type http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { MCP_WS_CLOSE_AUTH_FAILED, type McpRpcMethod } from '@judexlabs/inquest-protocol';
 import WebSocket, { type WebSocketServer } from 'ws';
-import { isAllowedClientOrigin, isAllowedExtensionOrigin, sendMcpWireFrame } from './auth.ts';
-import type { BridgeRpcResult } from './hub.ts';
+import { isAllowedClientOrigin, isAllowedExtensionOrigin, sendBridgeWireFrame } from './auth.ts';
+import type { RelayResult } from './hub.ts';
+import { MCP_WS_CLOSE_AUTH_FAILED } from './wire.ts';
 
 type SocketTimer = ReturnType<typeof setTimeout>;
 
@@ -12,13 +12,15 @@ interface PendingRequest {
   targetExtension: WebSocket;
   clientSocket?: WebSocket;
   timer: SocketTimer;
-  resolve: (result: BridgeRpcResult) => void;
+  resolve: (result: RelayResult) => void;
 }
 
 export const HUB_MESSAGES = {
   pairingReset: 'Bridge pairing was reset on the host. Click Re-pair in Inquest Options #mcp.',
   pairingLocked:
     'Bridge is already paired. Unpair in the paired browser or run npx -y @judexlabs/inquest-mcp --reset-pairing.',
+  protocolMismatch:
+    'Protocol mismatch: update extension to 0.5.0+ and @judexlabs/inquest-mcp to 0.4.0+.',
   clientPairingForbidden: 'Pairing commands are only permitted from an extension connection.',
   configUnavailable: 'Bridge config unavailable.',
 } as const;
@@ -98,7 +100,7 @@ export function createSocketControls(authTimeoutMs: number, heartbeatMs: number)
         return;
       }
 
-      sendMcpWireFrame(ws, { type: 'ping', ts: Date.now() });
+      sendBridgeWireFrame(ws, { type: 'ping', ts: Date.now() });
     }, heartbeatMs);
 
     timer.unref();
@@ -114,7 +116,7 @@ export function createSocketControls(authTimeoutMs: number, heartbeatMs: number)
   ) {
     clearTimer(authTimers, ws, clearTimeout);
 
-    sendMcpWireFrame(ws, { type: 'auth_error', code, message });
+    sendBridgeWireFrame(ws, { type: 'auth_error', code, message });
 
     ws.close(closeCode, message);
   }
@@ -127,7 +129,7 @@ export function createSocketControls(authTimeoutMs: number, heartbeatMs: number)
   ) {
     clearTimer(authTimers, ws, clearTimeout);
 
-    sendMcpWireFrame(ws, { type: 'pair_error', code, message });
+    sendBridgeWireFrame(ws, { type: 'pair_error', code, message });
 
     ws.close(closeCode, message);
   }
@@ -164,7 +166,7 @@ export function createSocketControls(authTimeoutMs: number, heartbeatMs: number)
 export function createPendingTracker(defaultTimeoutMs: number) {
   const pending = new Map<string, PendingRequest>();
 
-  function settle(wireRequestId: string, result: BridgeRpcResult) {
+  function settle(wireRequestId: string, result: RelayResult) {
     const entry = pending.get(wireRequestId);
 
     if (entry === undefined) {
@@ -178,7 +180,7 @@ export function createPendingTracker(defaultTimeoutMs: number) {
     entry.resolve(result);
   }
 
-  function settleIfOwner(wireRequestId: string, ws: WebSocket, result: BridgeRpcResult) {
+  function settleIfOwner(wireRequestId: string, ws: WebSocket, result: RelayResult) {
     const entry = pending.get(wireRequestId);
 
     if (entry !== undefined && entry.targetExtension === ws) {
@@ -187,7 +189,7 @@ export function createPendingTracker(defaultTimeoutMs: number) {
   }
 
   function failForExtension(targetExtension: WebSocket | null, message: string) {
-    const errorResult: BridgeRpcResult = {
+    const errorResult: RelayResult = {
       ok: false,
       error: { code: 'EXTENSION_NOT_CONNECTED', message },
     };
@@ -211,10 +213,10 @@ export function createPendingTracker(defaultTimeoutMs: number) {
 
   function dispatch(
     targetExtension: WebSocket,
-    method: McpRpcMethod,
+    method: 'tools/list' | 'tools/call',
     params: Record<string, unknown> | undefined,
     timeoutMs: number,
-    resolve: (result: BridgeRpcResult) => void,
+    resolve: (result: RelayResult) => void,
     clientSocket?: WebSocket,
   ) {
     const effectiveTimeoutMs =
@@ -225,7 +227,7 @@ export function createPendingTracker(defaultTimeoutMs: number) {
     const timer = setTimeout(() => {
       settle(wireRequestId, {
         ok: false,
-        error: { code: 'TIMEOUT', message: `RPC ${method} timed out.` },
+        error: { code: 'TIMEOUT', message: `JSON-RPC ${method} timed out.` },
       });
     }, effectiveTimeoutMs);
 
@@ -233,12 +235,11 @@ export function createPendingTracker(defaultTimeoutMs: number) {
 
     pending.set(wireRequestId, { targetExtension, clientSocket, timer, resolve });
 
-    const sent = sendMcpWireFrame(targetExtension, {
-      type: 'request',
-      requestId: wireRequestId,
+    const sent = sendBridgeWireFrame(targetExtension, {
+      jsonrpc: '2.0',
+      id: wireRequestId,
       method,
       ...(params === undefined ? {} : { params }),
-      timeoutMs: effectiveTimeoutMs,
     });
 
     if (!sent) {

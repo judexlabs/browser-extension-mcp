@@ -1,6 +1,15 @@
 import crypto from 'node:crypto';
-import { MCP_BRIDGE_PROTOCOL_VERSION, type McpWireFrame } from '@judexlabs/inquest-protocol';
 import WebSocket from 'ws';
+import {
+  MCP_BRIDGE_PROTOCOL_VERSION,
+  type BridgeControlFrame,
+  type BridgeWireFrame,
+  type JsonRpcErrorFrame,
+  type JsonRpcId,
+  type JsonRpcNotificationFrame,
+  type JsonRpcRequestFrame,
+  type JsonRpcSuccessFrame,
+} from './wire.ts';
 
 interface ParsedAuthCandidate {
   type: 'auth';
@@ -8,15 +17,22 @@ interface ParsedAuthCandidate {
   token: string;
   role: 'extension' | 'client';
   clientVersion?: string;
-  capabilities?: string[];
 }
 
 interface ParsedPairCandidate {
   type: 'pair';
   protocolVersion: unknown;
   clientVersion?: string;
-  capabilities?: string[];
 }
+
+type ParsedBridgeWireFrame =
+  | Exclude<BridgeControlFrame, { type: 'auth' | 'pair' }>
+  | ParsedAuthCandidate
+  | ParsedPairCandidate
+  | JsonRpcRequestFrame
+  | JsonRpcNotificationFrame
+  | JsonRpcSuccessFrame
+  | JsonRpcErrorFrame;
 
 const EXTENSION_ORIGIN_PATTERN = /^chrome-extension:\/\/[a-z0-9-]+$/i;
 
@@ -32,8 +48,8 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+function isJsonRpcId(value: unknown): value is JsonRpcId {
+  return typeof value === 'string' || isFiniteNumber(value);
 }
 
 function rawDataToString(raw: WebSocket.RawData) {
@@ -50,6 +66,174 @@ function rawDataToString(raw: WebSocket.RawData) {
   }
 
   return Buffer.from(raw).toString('utf8');
+}
+
+function parseJsonRpcFrame(parsed: Record<string, unknown>): ParsedBridgeWireFrame | null {
+  if ('method' in parsed) {
+    if (parsed.params !== undefined && !isPlainObject(parsed.params)) {
+      return null;
+    }
+
+    const paramsPart = parsed.params === undefined ? {} : { params: parsed.params };
+
+    if (parsed.method === 'notifications/tools/list_changed' && !('id' in parsed)) {
+      return {
+        jsonrpc: '2.0',
+        method: 'notifications/tools/list_changed',
+        ...paramsPart,
+      };
+    }
+
+    if (
+      (parsed.method === 'tools/list' || parsed.method === 'tools/call') &&
+      isJsonRpcId(parsed.id)
+    ) {
+      return {
+        jsonrpc: '2.0',
+        id: parsed.id,
+        method: parsed.method,
+        ...paramsPart,
+      };
+    }
+
+    return null;
+  }
+
+  const hasResult = 'result' in parsed;
+  const hasError = 'error' in parsed;
+
+  if (hasResult === hasError) {
+    return null;
+  }
+
+  if (hasResult) {
+    return isJsonRpcId(parsed.id) ? { jsonrpc: '2.0', id: parsed.id, result: parsed.result } : null;
+  }
+
+  if (
+    !('id' in parsed) ||
+    (parsed.id !== null && !isJsonRpcId(parsed.id)) ||
+    !isPlainObject(parsed.error) ||
+    !isFiniteNumber(parsed.error.code) ||
+    typeof parsed.error.message !== 'string'
+  ) {
+    return null;
+  }
+
+  return {
+    jsonrpc: '2.0',
+    id: parsed.id,
+    error: {
+      code: parsed.error.code,
+      message: parsed.error.message,
+      ...('data' in parsed.error ? { data: parsed.error.data } : {}),
+    },
+  };
+}
+
+function parseControlFrame(parsed: Record<string, unknown>): ParsedBridgeWireFrame | null {
+  if (typeof parsed.type !== 'string') {
+    return null;
+  }
+
+  switch (parsed.type) {
+    case 'auth': {
+      if (
+        typeof parsed.token !== 'string' ||
+        (parsed.role !== 'extension' && parsed.role !== 'client') ||
+        (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string')
+      ) {
+        return null;
+      }
+
+      return {
+        type: 'auth',
+        protocolVersion: parsed.protocolVersion,
+        token: parsed.token,
+        role: parsed.role,
+        ...(parsed.clientVersion === undefined ? {} : { clientVersion: parsed.clientVersion }),
+      };
+    }
+
+    case 'auth_ok': {
+      if (
+        parsed.protocolVersion !== MCP_BRIDGE_PROTOCOL_VERSION ||
+        typeof parsed.hubId !== 'string' ||
+        typeof parsed.extensionConnected !== 'boolean'
+      ) {
+        return null;
+      }
+
+      return {
+        type: 'auth_ok',
+        protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+        hubId: parsed.hubId,
+        extensionConnected: parsed.extensionConnected,
+      };
+    }
+
+    case 'auth_error': {
+      return (parsed.code === 'AUTH_FAILED' || parsed.code === 'PROTOCOL_MISMATCH') &&
+        typeof parsed.message === 'string'
+        ? { type: 'auth_error', code: parsed.code, message: parsed.message }
+        : null;
+    }
+
+    case 'pair': {
+      if (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string') {
+        return null;
+      }
+
+      return {
+        type: 'pair',
+        protocolVersion: parsed.protocolVersion,
+        ...(parsed.clientVersion === undefined ? {} : { clientVersion: parsed.clientVersion }),
+      };
+    }
+
+    case 'pair_ok': {
+      if (
+        parsed.protocolVersion !== MCP_BRIDGE_PROTOCOL_VERSION ||
+        !isNonEmptyString(parsed.token) ||
+        typeof parsed.hubId !== 'string' ||
+        typeof parsed.extensionConnected !== 'boolean'
+      ) {
+        return null;
+      }
+
+      return {
+        type: 'pair_ok',
+        protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
+        token: parsed.token,
+        hubId: parsed.hubId,
+        extensionConnected: parsed.extensionConnected,
+      };
+    }
+
+    case 'pair_error': {
+      return (parsed.code === 'PAIRING_LOCKED' || parsed.code === 'PROTOCOL_MISMATCH') &&
+        typeof parsed.message === 'string'
+        ? { type: 'pair_error', code: parsed.code, message: parsed.message }
+        : null;
+    }
+
+    case 'unpair': {
+      return { type: 'unpair' };
+    }
+
+    case 'unpair_ok': {
+      return { type: 'unpair_ok' };
+    }
+
+    case 'ping':
+    case 'pong': {
+      return isFiniteNumber(parsed.ts) ? { type: parsed.type, ts: parsed.ts } : null;
+    }
+
+    default: {
+      return null;
+    }
+  }
 }
 
 export function isAllowedExtensionOrigin(origin: string | undefined) {
@@ -71,7 +255,7 @@ export function verifyTokenTimingSafe(expected: string, actual: string) {
   return crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
-export function parseMcpWireFrame(raw: WebSocket.RawData) {
+export function parseBridgeWireFrame(raw: WebSocket.RawData): ParsedBridgeWireFrame | null {
   let parsed: unknown;
 
   try {
@@ -80,133 +264,18 @@ export function parseMcpWireFrame(raw: WebSocket.RawData) {
     return null;
   }
 
-  if (!isPlainObject(parsed) || typeof parsed.type !== 'string') {
+  if (!isPlainObject(parsed)) {
     return null;
   }
 
-  switch (parsed.type) {
-    case 'auth': {
-      if (
-        typeof parsed.token !== 'string' ||
-        (parsed.role !== 'extension' && parsed.role !== 'client') ||
-        (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string') ||
-        (parsed.capabilities !== undefined && !isStringArray(parsed.capabilities))
-      ) {
-        return null;
-      }
-
-      const candidate: ParsedAuthCandidate = {
-        type: 'auth',
-        protocolVersion: parsed.protocolVersion,
-        token: parsed.token,
-        role: parsed.role,
-        ...(parsed.clientVersion === undefined ? {} : { clientVersion: parsed.clientVersion }),
-        ...(parsed.capabilities === undefined ? {} : { capabilities: [...parsed.capabilities] }),
-      };
-
-      return candidate;
-    }
-
-    case 'auth_ok': {
-      return parsed.protocolVersion === MCP_BRIDGE_PROTOCOL_VERSION &&
-        typeof parsed.hubId === 'string' &&
-        typeof parsed.extensionConnected === 'boolean' &&
-        (parsed.capabilities === undefined || isStringArray(parsed.capabilities))
-        ? (parsed as Extract<McpWireFrame, { type: 'auth_ok' }>)
-        : null;
-    }
-
-    case 'auth_error': {
-      return (parsed.code === 'AUTH_FAILED' || parsed.code === 'PROTOCOL_MISMATCH') &&
-        typeof parsed.message === 'string'
-        ? (parsed as Extract<McpWireFrame, { type: 'auth_error' }>)
-        : null;
-    }
-
-    case 'pair': {
-      if (
-        (parsed.clientVersion !== undefined && typeof parsed.clientVersion !== 'string') ||
-        (parsed.capabilities !== undefined && !isStringArray(parsed.capabilities))
-      ) {
-        return null;
-      }
-
-      const candidate: ParsedPairCandidate = {
-        type: 'pair',
-        protocolVersion: parsed.protocolVersion,
-        ...(parsed.clientVersion === undefined ? {} : { clientVersion: parsed.clientVersion }),
-        ...(parsed.capabilities === undefined ? {} : { capabilities: [...parsed.capabilities] }),
-      };
-
-      return candidate;
-    }
-
-    case 'pair_ok': {
-      return parsed.protocolVersion === MCP_BRIDGE_PROTOCOL_VERSION &&
-        isNonEmptyString(parsed.token) &&
-        typeof parsed.hubId === 'string' &&
-        typeof parsed.extensionConnected === 'boolean' &&
-        (parsed.capabilities === undefined || isStringArray(parsed.capabilities))
-        ? (parsed as Extract<McpWireFrame, { type: 'pair_ok' }>)
-        : null;
-    }
-
-    case 'pair_error': {
-      return (parsed.code === 'PAIRING_LOCKED' || parsed.code === 'PROTOCOL_MISMATCH') &&
-        typeof parsed.message === 'string'
-        ? (parsed as Extract<McpWireFrame, { type: 'pair_error' }>)
-        : null;
-    }
-
-    case 'unpair': {
-      return { type: 'unpair' } as Extract<McpWireFrame, { type: 'unpair' }>;
-    }
-
-    case 'unpair_ok': {
-      return { type: 'unpair_ok' } as Extract<McpWireFrame, { type: 'unpair_ok' }>;
-    }
-
-    case 'ping':
-    case 'pong': {
-      return isFiniteNumber(parsed.ts)
-        ? (parsed as Extract<McpWireFrame, { type: 'ping' | 'pong' }>)
-        : null;
-    }
-
-    case 'request': {
-      return isNonEmptyString(parsed.requestId) &&
-        isNonEmptyString(parsed.method) &&
-        (parsed.params === undefined || isPlainObject(parsed.params)) &&
-        isFiniteNumber(parsed.timeoutMs)
-        ? (parsed as Extract<McpWireFrame, { type: 'request' }>)
-        : null;
-    }
-
-    case 'response': {
-      if (!isNonEmptyString(parsed.requestId) || typeof parsed.ok !== 'boolean') {
-        return null;
-      }
-
-      if (parsed.ok) {
-        return 'data' in parsed
-          ? (parsed as Extract<McpWireFrame, { type: 'response'; ok: true }>)
-          : null;
-      }
-
-      return isPlainObject(parsed.error) &&
-        typeof parsed.error.code === 'string' &&
-        typeof parsed.error.message === 'string'
-        ? (parsed as Extract<McpWireFrame, { type: 'response'; ok: false }>)
-        : null;
-    }
-
-    default: {
-      return null;
-    }
+  if (parsed.jsonrpc === '2.0') {
+    return parseJsonRpcFrame(parsed);
   }
+
+  return parseControlFrame(parsed);
 }
 
-export function sendMcpWireFrame(ws: WebSocket, frame: McpWireFrame) {
+export function sendBridgeWireFrame(ws: WebSocket, frame: BridgeWireFrame) {
   if (ws.readyState !== WebSocket.OPEN) {
     return false;
   }

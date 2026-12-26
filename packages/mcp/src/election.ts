@@ -1,17 +1,24 @@
-import crypto from 'node:crypto';
-import {
-  MCP_BRIDGE_PROTOCOL_VERSION,
-  MCP_CAPABILITIES,
-  MCP_WS_CLOSE_AUTH_FAILED,
-  MCP_WS_CLOSE_PROTOCOL_MISMATCH,
-  type McpRpcMethod,
-} from '@judexlabs/inquest-protocol';
 import WebSocket from 'ws';
-import { parseMcpWireFrame, sendMcpWireFrame } from './auth.ts';
+import { parseBridgeWireFrame, sendBridgeWireFrame } from './auth.ts';
 import { runConfigStoreOp } from './config-guard.ts';
 import type { BridgeConfigStore } from './config.ts';
-import { closeSocketGracefully, isAddrInUse, randomDelayMs } from './election-helpers.ts';
-import { createBridgeHub, type BridgeHub, type BridgeRpcResult } from './hub.ts';
+import {
+  closeSocketGracefully,
+  handleRelayFrame,
+  isAddrInUse,
+  randomDelayMs,
+  sendRelayJsonRpc,
+} from './election-helpers.ts';
+import { HUB_MESSAGES } from './hub-helpers.ts';
+import { parseToolsListResult, TOOLS_LIST_TIMEOUT_MS } from './hub-tools.ts';
+import { createBridgeHub, type BridgeHub, type RelayResult } from './hub.ts';
+import { loadBootstrapTools } from './tools-cache.ts';
+import {
+  MCP_BRIDGE_PROTOCOL_VERSION,
+  MCP_WS_CLOSE_AUTH_FAILED,
+  MCP_WS_CLOSE_PROTOCOL_MISMATCH,
+  type McpToolDescriptor,
+} from './wire.ts';
 
 const DEFAULT_FAILOVER_DELAY_RANGE_MS: [number, number] = [100, 400];
 const DEFAULT_RPC_TIMEOUT_MS = 30_000;
@@ -27,6 +34,7 @@ export type BridgeTransportRole =
 export interface BridgeTransportOptions {
   configStore: BridgeConfigStore;
   port?: number;
+  homeDir?: string;
   authTimeoutMs?: number;
   heartbeatMs?: number;
   failoverDelayRangeMs?: [number, number];
@@ -35,38 +43,47 @@ export interface BridgeTransportOptions {
 export interface BridgeTransport {
   start: () => Promise<void>;
   getRole: () => BridgeTransportRole;
-  invoke: (
-    method: McpRpcMethod,
-    params?: Record<string, unknown>,
-    timeoutMs?: number,
-  ) => Promise<BridgeRpcResult>;
+  listTools: (timeoutMs?: number) => Promise<McpToolDescriptor[]>;
+  callTool: (name: string, args: unknown, timeoutMs?: number) => Promise<RelayResult>;
+  onToolsListChanged: (listener: () => void) => () => void;
   close: () => Promise<void>;
 }
 
 interface PendingRelayCall {
   timer: ReturnType<typeof setTimeout>;
-  resolve: (result: BridgeRpcResult) => void;
+  resolve: (result: RelayResult) => void;
 }
 
 export function createBridgeTransport(options: BridgeTransportOptions) {
   const port = options.port ?? options.configStore.port;
   const failoverRange = options.failoverDelayRangeMs ?? DEFAULT_FAILOVER_DELAY_RANGE_MS;
   const pendingRelay = new Map<string, PendingRelayCall>();
+  const toolsListChangedListeners = new Set<() => void>();
 
   let role: BridgeTransportRole = 'stopped';
   let hub: BridgeHub | null = null;
+  let unsubscribeHubTools: (() => void) | null = null;
   let relaySocket: WebSocket | null = null;
   let failoverTimer: ReturnType<typeof setTimeout> | null = null;
   let startPromise: Promise<void> | null = null;
   let pendingStartSettle: (() => void) | null = null;
+  let authFailureMessage: string | null = null;
   let retriedStaleToken = false;
   let disposed = false;
 
+  function notifyToolsListChanged() {
+    for (const listener of toolsListChangedListeners) {
+      try {
+        listener();
+      } catch {
+        process.stderr.write('[inquest-mcp] Warning: tools list change listener failed.\n');
+      }
+    }
+  }
+
   function flushStartSettle() {
     const settle = pendingStartSettle;
-
     pendingStartSettle = null;
-
     settle?.();
   }
 
@@ -77,42 +94,35 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
   function clearFailoverTimer() {
     if (failoverTimer !== null) {
       clearTimeout(failoverTimer);
-
       failoverTimer = null;
     }
 
     flushStartSettle();
   }
 
-  function settlePendingRelay(requestId: string, result: BridgeRpcResult) {
+  function settlePendingRelay(requestId: string, result: RelayResult) {
     const entry = pendingRelay.get(requestId);
-
     if (entry === undefined) {
       return;
     }
 
     pendingRelay.delete(requestId);
-
     clearTimeout(entry.timer);
-
     entry.resolve(result);
   }
 
-  function failAllPendingRelay(result: BridgeRpcResult) {
-    const ids = [...pendingRelay.keys()];
-
-    for (const id of ids) {
+  function failAllPendingRelay(result: RelayResult) {
+    for (const id of pendingRelay.keys()) {
       settlePendingRelay(id, result);
     }
   }
 
   function latchAuthFailure(nextRole: 'auth_mismatch' | 'protocol_mismatch', message: string) {
     role = nextRole;
-
+    authFailureMessage = message;
     clearFailoverTimer();
 
     const code = nextRole === 'protocol_mismatch' ? 'PROTOCOL_MISMATCH' : 'AUTH_FAILED';
-
     failAllPendingRelay({ ok: false, error: { code, message } });
   }
 
@@ -204,12 +214,11 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
         return;
       }
 
-      sendMcpWireFrame(ws, {
+      sendBridgeWireFrame(ws, {
         type: 'auth',
         protocolVersion: MCP_BRIDGE_PROTOCOL_VERSION,
         token: attemptToken,
         role: 'client',
-        capabilities: [...MCP_CAPABILITIES],
       });
     });
 
@@ -218,61 +227,34 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
         return;
       }
 
-      const frame = parseMcpWireFrame(raw);
+      const frame = parseBridgeWireFrame(raw);
 
       if (frame === null) {
         return;
       }
 
-      if (frame.type === 'auth_ok') {
-        authenticated = true;
+      handleRelayFrame(frame, {
+        ws,
+        attemptToken,
+        isAuthenticated: () => authenticated,
+        onAuthenticated: () => {
+          authenticated = true;
 
-        retriedStaleToken = false;
+          retriedStaleToken = false;
 
-        role = 'relay';
+          role = 'relay';
 
-        finish();
-
-        return;
-      }
-
-      if (frame.type === 'auth_error') {
-        if (frame.code === 'AUTH_FAILED' && checkRotatedToken(attemptToken) !== 'mismatch') {
+          finish();
+        },
+        onToolsListChanged: notifyToolsListChanged,
+        settlePendingRelay,
+        checkRotatedToken,
+        onRetryingForRotatedToken: () => {
           retryingForRotatedToken = true;
-
-          ws.close();
-
-          return;
-        }
-
-        latchAuthFailure(
-          frame.code === 'PROTOCOL_MISMATCH' ? 'protocol_mismatch' : 'auth_mismatch',
-          frame.message,
-        );
-
-        ws.close();
-
-        finish();
-
-        return;
-      }
-
-      if (!authenticated) {
-        return;
-      }
-
-      if (frame.type === 'ping') {
-        sendMcpWireFrame(ws, { type: 'pong', ts: frame.ts });
-
-        return;
-      }
-
-      if (frame.type === 'response') {
-        settlePendingRelay(
-          frame.requestId,
-          frame.ok ? { ok: true, data: frame.data } : { ok: false, error: frame.error },
-        );
-      }
+        },
+        latchAuthFailure,
+        finish,
+      });
     });
 
     ws.on('error', () => {
@@ -285,7 +267,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       }
 
       if (code === MCP_WS_CLOSE_PROTOCOL_MISMATCH && !isLatched()) {
-        latchAuthFailure('protocol_mismatch', 'Protocol version mismatch.');
+        latchAuthFailure('protocol_mismatch', HUB_MESSAGES.protocolMismatch);
       } else if (code === MCP_WS_CLOSE_AUTH_FAILED && !isLatched()) {
         if (retryingForRotatedToken || checkRotatedToken(attemptToken) !== 'mismatch') {
           retryingForRotatedToken = true;
@@ -329,6 +311,7 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       const createdHub = await createBridgeHub({
         configStore: options.configStore,
         port,
+        ...(options.homeDir === undefined ? {} : { homeDir: options.homeDir }),
         ...(options.authTimeoutMs === undefined ? {} : { authTimeoutMs: options.authTimeoutMs }),
         ...(options.heartbeatMs === undefined ? {} : { heartbeatMs: options.heartbeatMs }),
       });
@@ -342,9 +325,8 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       }
 
       hub = createdHub;
-
+      unsubscribeHubTools = createdHub.onToolsListChanged(notifyToolsListChanged);
       role = 'hub';
-
       onSettled?.();
     } catch (error: unknown) {
       if (isAddrInUse(error)) {
@@ -385,15 +367,42 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
     return startPromise;
   }
 
-  function invoke(
-    method: McpRpcMethod,
-    params?: Record<string, unknown>,
-    timeoutMs = DEFAULT_RPC_TIMEOUT_MS,
-  ) {
+  async function listTools(timeoutMs = TOOLS_LIST_TIMEOUT_MS): Promise<McpToolDescriptor[]> {
+    if (role === 'hub' && hub !== null) {
+      return hub.listTools(timeoutMs);
+    }
+
+    const ws = relaySocket;
+
+    if (role !== 'relay' || ws === null || ws.readyState !== WebSocket.OPEN) {
+      return loadBootstrapTools();
+    }
+
+    const outcome = await sendRelayJsonRpc(
+      ws,
+      pendingRelay,
+      'tools/list',
+      undefined,
+      timeoutMs,
+      TOOLS_LIST_TIMEOUT_MS,
+      settlePendingRelay,
+    );
+
+    if (!outcome.ok) {
+      return loadBootstrapTools();
+    }
+
+    return parseToolsListResult(outcome.result) ?? loadBootstrapTools();
+  }
+
+  function callTool(name: string, args: unknown, timeoutMs = DEFAULT_RPC_TIMEOUT_MS) {
     if (role === 'auth_mismatch') {
       return Promise.resolve({
         ok: false as const,
-        error: { code: 'AUTH_FAILED' as const, message: 'MCP bridge authentication failed.' },
+        error: {
+          code: 'AUTH_FAILED' as const,
+          message: authFailureMessage ?? 'MCP bridge authentication failed.',
+        },
       });
     }
 
@@ -402,13 +411,13 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
         ok: false as const,
         error: {
           code: 'PROTOCOL_MISMATCH' as const,
-          message: 'MCP bridge protocol version mismatch.',
+          message: authFailureMessage ?? HUB_MESSAGES.protocolMismatch,
         },
       });
     }
 
     if (role === 'hub' && hub !== null) {
-      return hub.invokeExtension(method, params, timeoutMs);
+      return hub.callTool(name, args, timeoutMs);
     }
 
     const ws = relaySocket;
@@ -423,65 +432,43 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
       });
     }
 
-    const requestId = crypto.randomUUID();
+    return sendRelayJsonRpc(
+      ws,
+      pendingRelay,
+      'tools/call',
+      { name, ...(args === undefined ? {} : { arguments: args }) },
+      timeoutMs,
+      DEFAULT_RPC_TIMEOUT_MS,
+      settlePendingRelay,
+    );
+  }
 
-    const effectiveTimeoutMs =
-      Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_RPC_TIMEOUT_MS;
+  function onToolsListChanged(listener: () => void) {
+    toolsListChangedListeners.add(listener);
 
-    return new Promise<BridgeRpcResult>((resolve) => {
-      const timer = setTimeout(() => {
-        settlePendingRelay(requestId, {
-          ok: false,
-          error: { code: 'TIMEOUT', message: `RPC ${method} timed out.` },
-        });
-      }, effectiveTimeoutMs);
-
-      timer.unref();
-
-      pendingRelay.set(requestId, { timer, resolve });
-
-      const sent = sendMcpWireFrame(ws, {
-        type: 'request',
-        requestId,
-        method,
-        ...(params === undefined ? {} : { params }),
-        timeoutMs: effectiveTimeoutMs,
-      });
-
-      if (!sent) {
-        settlePendingRelay(requestId, {
-          ok: false,
-          error: {
-            code: 'EXTENSION_NOT_CONNECTED',
-            message: 'Bridge relay socket is unavailable.',
-          },
-        });
-      }
-    });
+    return () => {
+      toolsListChangedListeners.delete(listener);
+    };
   }
 
   async function close() {
     disposed = true;
-
     clearFailoverTimer();
-
     failAllPendingRelay({
       ok: false,
       error: { code: 'EXTENSION_NOT_CONNECTED', message: 'Bridge transport closed.' },
     });
+    unsubscribeHubTools?.();
+    unsubscribeHubTools = null;
 
     const activeRelay = relaySocket;
-
     relaySocket = null;
-
     if (activeRelay !== null && activeRelay.readyState !== WebSocket.CLOSED) {
       await closeSocketGracefully(activeRelay, CLOSE_GRACE_MS);
     }
 
     const activeHub = hub;
-
     hub = null;
-
     if (activeHub !== null) {
       await activeHub.close();
     }
@@ -492,7 +479,9 @@ export function createBridgeTransport(options: BridgeTransportOptions) {
   return {
     start,
     getRole: () => role,
-    invoke,
+    listTools,
+    callTool,
+    onToolsListChanged,
     close,
   } satisfies BridgeTransport;
 }

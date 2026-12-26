@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_MCP_BRIDGE_PORT } from '@judexlabs/inquest-protocol';
+import { DEFAULT_MCP_BRIDGE_PORT } from './wire.ts';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 import * as configFileModule from './config-file.ts';
 import * as configModule from './config.ts';
