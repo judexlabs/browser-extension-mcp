@@ -1,0 +1,1223 @@
+{
+  "chromeDataUseCertifications": [
+    "Data is NOT sold to third parties",
+    "Data is NOT used for purposes unrelated to the extension's core functionality",
+    "Data is NOT used for creditworthiness or lending purposes"
+  ],
+  "dataDisclosures": [
+    {
+      "dataProcessed": "DOM layout, computed styles, colors, contrast, text snippets",
+      "destination": "None",
+      "featureMode": "Core Audit, Element Probe, Theme Sandbox",
+      "transmittedOffDevice": "No (processed locally in browser)"
+    },
+    {
+      "dataProcessed": "Locale, theme, toolbar rules, pinned origins, API key/endpoint",
+      "destination": "None",
+      "featureMode": "Preferences & Settings",
+      "transmittedOffDevice": "No (stored in local browser storage)"
+    },
+    {
+      "dataProcessed": "Audit verdict, pinned probe snapshot, requested viewport screenshot",
+      "destination": "ws://127.0.0.1:<port> on user's machine",
+      "featureMode": "Optional Local Agent Bridge",
+      "transmittedOffDevice": "No (loopback only)"
+    },
+    {
+      "dataProcessed": "Structured page summary (websiteContent) and optional visible-tab JPEG screenshot",
+      "destination": "User-configured OpenAI-compatible API endpoint",
+      "featureMode": "Optional BYOK AI Critique",
+      "transmittedOffDevice": "Yes — only when explicitly configured and triggered by user"
+    },
+    {
+      "dataProcessed": "Same-origin raw HTML, /robots.txt, sitemap, /llms.txt, and /llms-full.txt fetched anonymously (credentials: 'omit', cache: 'no-store')",
+      "destination": "Active page's own origin",
+      "featureMode": "On-Demand SEO/GEO Network Probe",
+      "transmittedOffDevice": "Yes — user browser ↔ active site only (zero Judex Labs reporting)"
+    },
+    {
+      "dataProcessed": "Text-only structured SEO/GEO findings and snippet context (websiteContent; no screenshot)",
+      "destination": "User-configured OpenAI-compatible API endpoint",
+      "featureMode": "Optional BYOK AI SEO/GEO Suggestions",
+      "transmittedOffDevice": "Yes — only when explicitly configured and triggered by user"
+    },
+    {
+      "dataProcessed": "OAuth account identifier, email, subscription/license/trial status, and signed entitlement ticket (zero webpage DOM, screenshots, SEO probes, or BYOK keys)",
+      "destination": "https://id.judexlabs.com (Judex Labs)",
+      "featureMode": "Optional Judex Labs Account & Pro License",
+      "transmittedOffDevice": "Yes — only when user signs in to start a trial or activate Pro"
+    }
+  ],
+  "errorCodes": [
+    "EXTENSION_NOT_CONNECTED",
+    "AUTH_FAILED",
+    "PAIRING_LOCKED",
+    "PROTOCOL_MISMATCH",
+    "ORIGIN_NOT_ALLOWED",
+    "RESTRICTED_PAGE",
+    "NO_AUTHORIZED_TAB",
+    "AMBIGUOUS_TARGET_TAB",
+    "TAB_NOT_FOUND",
+    "TAB_NOT_ACTIVE",
+    "ELEMENT_NOT_FOUND",
+    "NO_PINNED_PROBE",
+    "INJECTION_FAILED",
+    "EXECUTION_FAILED",
+    "TIMEOUT",
+    "PRO_REQUIRED"
+  ],
+  "mcpTools": [
+    {
+      "description": "Capture the visible viewport of an active authorized tab as a JPEG image (hiding overlays by default).",
+      "inputKeys": [
+        "includeOverlays",
+        "tabId"
+      ],
+      "name": "inquest_capture_viewport"
+    },
+    {
+      "description": "Clear inquest overlays, selector highlights, active Probe session, and temporary theme preview on a tab (preserves Review Notes unless clearNotes: true).",
+      "inputKeys": [
+        "clearNotes",
+        "tabId"
+      ],
+      "name": "inquest_clear_overlay"
+    },
+    {
+      "description": "Scroll to and highlight a single findingId or CSS selector on the target tab (provide exactly one).",
+      "inputKeys": [
+        "findingId",
+        "selector",
+        "tabId"
+      ],
+      "name": "inquest_focus_target"
+    },
+    {
+      "description": "Retrieve the bound DesignSpec contract for the target tab origin (or report auto :root baseline mode).",
+      "inputKeys": [
+        "format",
+        "tabId"
+      ],
+      "name": "inquest_get_design_spec"
+    },
+    {
+      "description": "Retrieve or extract the structured PageDossier (palette, :root tokens, typography, regions, interaction patterns).",
+      "inputKeys": [
+        "format",
+        "tabId"
+      ],
+      "name": "inquest_get_dossier"
+    },
+    {
+      "description": "Read cached Inquest state for a tab (probe, verdict summary, dossier readiness, design spec summary, review notes summary, theme preview, optional AI critique).",
+      "inputKeys": [
+        "format",
+        "includeAiCritique",
+        "tabId"
+      ],
+      "name": "inquest_get_page_state"
+    },
+    {
+      "description": "List pinned Review Notes left on the target tab route filtered by status (open, resolved, or all).",
+      "inputKeys": [
+        "format",
+        "status",
+        "tabId"
+      ],
+      "name": "inquest_get_review_notes"
+    },
+    {
+      "description": "Retrieve the cached SEO/GEO audit report (and optional AI optimization advice) for a tab without re-running network probes.",
+      "inputKeys": [
+        "format",
+        "includeAiAdvice",
+        "tabId"
+      ],
+      "name": "inquest_get_seo_geo_report"
+    },
+    {
+      "description": "List authorized inspectable browser tabs (localhost and allowlisted origins).",
+      "inputKeys": [],
+      "name": "inquest_list_tabs"
+    },
+    {
+      "description": "Preview a presetId, partial WCAG-guarded theme patch, or toggle comparingOriginal on a tab and return :root CSS.",
+      "inputKeys": [
+        "comparingOriginal",
+        "patch",
+        "presetId",
+        "tabId"
+      ],
+      "name": "inquest_preview_theme"
+    },
+    {
+      "description": "Inspect the live pinned Probe element (when selector is omitted) or a CSS selector, with optional distance measurement, component source hints, and highlight.",
+      "inputKeys": [
+        "compareToSelector",
+        "detail",
+        "format",
+        "highlight",
+        "includeSourceHints",
+        "selector",
+        "tabId"
+      ],
+      "name": "inquest_probe_element"
+    },
+    {
+      "description": "Mark one or more Review Notes on the target tab route as resolved or reopened with an optional resolution note.",
+      "inputKeys": [
+        "noteIds",
+        "resolutionNote",
+        "status",
+        "tabId"
+      ],
+      "name": "inquest_resolve_review_notes"
+    },
+    {
+      "description": "Remove the active Inquest theme preview stylesheet and attributes from the target tab.",
+      "inputKeys": [
+        "tabId"
+      ],
+      "name": "inquest_restore_theme"
+    },
+    {
+      "description": "Run deterministic Inquest visual/layout/contrast/design-drift/slop inquest on a tab and return Verdict (with optional baseline diff and source hints) plus optional PageDossier.",
+      "inputKeys": [
+        "format",
+        "includeDiff",
+        "includeDossier",
+        "includeSourceHints",
+        "resetBaseline",
+        "ruleGroups",
+        "showOverlay",
+        "tabId"
+      ],
+      "name": "inquest_run"
+    },
+    {
+      "description": "Run deterministic 19-check SEO/GEO audit on a tab with optional same-origin anonymous network probes, environment mode (auto/dev/prod), pageType (auto/article/landing/product), baseline diff, and source hints.",
+      "inputKeys": [
+        "environmentMode",
+        "format",
+        "includeNetworkProbes",
+        "includeSourceHints",
+        "pageType",
+        "resetBaseline",
+        "tabId"
+      ],
+      "name": "inquest_run_seo_geo"
+    },
+    {
+      "description": "Bind, parse from DESIGN.md/CSS tokens, lock from current page, or clear the DesignSpec contract for the target tab origin (provide exactly one mode).",
+      "inputKeys": [
+        "clear",
+        "format",
+        "lockCurrentPage",
+        "rawText",
+        "spec",
+        "tabId"
+      ],
+      "name": "inquest_set_design_spec"
+    }
+  ],
+  "permissions": [
+    {
+      "justification": "Hosts the persistent Inquest Side Panel workspace alongside the active webpage so users can inspect audit findings, element details, and theme previews without closing the panel.",
+      "permission": "sidePanel",
+      "type": "permissions"
+    },
+    {
+      "justification": "Reads the active tab's URL and title to determine whether the page is inspectable (skipping restricted browser/store URLs), updates panel context when switching tabs, captures the visible tab screenshot only when explicitly requested for optional AI critique or a paired local Agent, and handles optional account sign-in handoff on id.judexlabs.com and checkout completion detection.",
+      "permission": "tabs",
+      "type": "permissions"
+    },
+    {
+      "justification": "Grants user-gesture access to the currently active tab when the user clicks the extension icon, runs an audit, or toggles Element Probe with the keyboard shortcut.",
+      "permission": "activeTab",
+      "type": "permissions"
+    },
+    {
+      "justification": "Injects the on-page inspection overlay, Element Probe UI, and theme preview styles on demand when the user audits or probes a webpage, and detects page framework metadata in the page context without requiring permanent script injection on every page load.",
+      "permission": "scripting",
+      "type": "permissions"
+    },
+    {
+      "justification": "Saves user preferences locally (language, appearance theme, floating toolbar mode, pinned origins, optional BYOK AI configuration, and optional local Agent bridge settings), as well as optional OAuth session tokens, cached JWKS public keys, and the signed entitlement ticket.",
+      "permission": "storage",
+      "type": "permissions"
+    },
+    {
+      "justification": "Schedules lightweight periodic keepalive checks when the user enables the optional local loopback Agent bridge so the connection recovers reliably when the browser wakes up, and runs periodic background entitlement refreshes while signed in.",
+      "permission": "alarms",
+      "type": "permissions"
+    },
+    {
+      "justification": "Allows developers to audit, probe, highlight, and preview theme adjustments on local HTTP development servers (such as http://localhost and http://127.0.0.1) and staging HTTP websites from the persistent Side Panel.",
+      "permission": "http://*/*",
+      "type": "host_permissions"
+    },
+    {
+      "justification": "Allows developers to audit, probe, highlight, and preview theme adjustments on any HTTPS website they open directly from the persistent Side Panel, and to send optional BYOK AI critique requests to the HTTPS endpoint configured by the user.",
+      "permission": "https://*/*",
+      "type": "host_permissions"
+    }
+  ],
+  "productId": "inquest",
+  "releasedAt": "2026-12-25",
+  "ruleGroups": [
+    "hard-defects",
+    "visual-order",
+    "interaction-craft",
+    "design-drift",
+    "slop"
+  ],
+  "rules": [
+    {
+      "category": "layout",
+      "defaultSeverity": "veto",
+      "group": "hard-defects",
+      "id": "layout/horizontal-overflow",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSS Overflow 3",
+          "source": "W3C",
+          "title": "CSS Overflow Module Level 3",
+          "url": "https://www.w3.org/TR/css-overflow-3/"
+        },
+        {
+          "code": "2.1 SC 1.4.10",
+          "source": "WCAG",
+          "title": "Reflow",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/reflow.html"
+        },
+        {
+          "source": "MDN",
+          "title": "overflow-x",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-x"
+        }
+      ]
+    },
+    {
+      "category": "layout",
+      "defaultSeverity": "veto",
+      "group": "hard-defects",
+      "id": "layout/silent-text-clipping",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSS Overflow 3",
+          "source": "W3C",
+          "title": "Overflow Properties",
+          "url": "https://www.w3.org/TR/css-overflow-3/#overflow-properties"
+        },
+        {
+          "source": "MDN",
+          "title": "text-overflow",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/text-overflow"
+        },
+        {
+          "source": "MDN",
+          "title": "line-clamp",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/line-clamp"
+        }
+      ]
+    },
+    {
+      "category": "layout",
+      "defaultSeverity": "veto",
+      "group": "hard-defects",
+      "id": "layout/hit-test-occlusion",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSSOM View",
+          "source": "W3C",
+          "title": "elementsFromPoint()",
+          "url": "https://www.w3.org/TR/cssom-view-1/#dom-document-elementsfrompoint"
+        },
+        {
+          "source": "MDN",
+          "title": "pointer-events",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/pointer-events"
+        },
+        {
+          "source": "MDN",
+          "title": "Document.elementsFromPoint()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/API/Document/elementsFromPoint"
+        }
+      ]
+    },
+    {
+      "category": "layout",
+      "defaultSeverity": "veto",
+      "group": "hard-defects",
+      "id": "layout/element-collision",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSS Box Model 3",
+          "source": "W3C",
+          "title": "CSS Box Model Module Level 3",
+          "url": "https://www.w3.org/TR/css-box-3/"
+        },
+        {
+          "source": "MDN",
+          "title": "Introduction to the CSS basic box model",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_box_model/Introduction_to_the_CSS_box_model"
+        }
+      ]
+    },
+    {
+      "category": "style",
+      "defaultSeverity": "warn",
+      "group": "visual-order",
+      "id": "style/low-contrast",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "2.1 SC 1.4.3",
+          "source": "WCAG",
+          "title": "Contrast (Minimum)",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html"
+        },
+        {
+          "code": "2.1 SC 1.4.6",
+          "source": "WCAG",
+          "title": "Contrast (Enhanced)",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/contrast-enhanced.html"
+        },
+        {
+          "source": "MDN",
+          "title": "Color contrast",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Understanding_WCAG/Perceivable/Color_contrast"
+        }
+      ]
+    },
+    {
+      "category": "layout",
+      "defaultSeverity": "warn",
+      "group": "visual-order",
+      "id": "layout/distorted-image",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSS Images 3",
+          "source": "W3C",
+          "title": "object-fit",
+          "url": "https://www.w3.org/TR/css-images-3/#the-object-fit"
+        },
+        {
+          "source": "MDN",
+          "title": "object-fit",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/object-fit"
+        },
+        {
+          "source": "MDN",
+          "title": "aspect-ratio",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/aspect-ratio"
+        }
+      ]
+    },
+    {
+      "category": "style",
+      "defaultSeverity": "warn",
+      "group": "visual-order",
+      "id": "style/palette-disorder",
+      "scope": "inquest-only",
+      "standards": [
+        {
+          "code": "CSS Color 4",
+          "source": "W3C",
+          "title": "OKLCH Color Notation",
+          "url": "https://www.w3.org/TR/css-color-4/#ok-lab-ok-lch"
+        },
+        {
+          "source": "MDN",
+          "title": "oklch()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch"
+        }
+      ]
+    },
+    {
+      "category": "layout",
+      "defaultSeverity": "warn",
+      "group": "visual-order",
+      "id": "layout/spacing-rhythm",
+      "scope": "inquest-only",
+      "standards": [
+        {
+          "code": "CSS Box Alignment 3",
+          "source": "W3C",
+          "title": "Gaps Between Boxes",
+          "url": "https://www.w3.org/TR/css-align-3/#gaps"
+        },
+        {
+          "source": "MDN",
+          "title": "gap",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/gap"
+        }
+      ]
+    },
+    {
+      "category": "layout",
+      "defaultSeverity": "warn",
+      "group": "visual-order",
+      "id": "layout/micro-misalignment",
+      "scope": "inquest-only",
+      "standards": [
+        {
+          "code": "CSS Box Alignment 3",
+          "source": "W3C",
+          "title": "CSS Box Alignment Module Level 3",
+          "url": "https://www.w3.org/TR/css-align-3/"
+        },
+        {
+          "source": "MDN",
+          "title": "CSS Box Alignment",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_box_alignment"
+        }
+      ]
+    },
+    {
+      "category": "style",
+      "defaultSeverity": "warn",
+      "group": "visual-order",
+      "id": "style/weak-hierarchy",
+      "scope": "inquest-only",
+      "standards": [
+        {
+          "code": "2.1 SC 1.3.1",
+          "source": "WCAG",
+          "title": "Info and Relationships",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/info-and-relationships.html"
+        },
+        {
+          "code": "2.1 SC 2.4.6",
+          "source": "WCAG",
+          "title": "Headings and Labels",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/headings-and-labels.html"
+        },
+        {
+          "source": "MDN",
+          "title": "Heading elements (<h1>–<h6>)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements"
+        }
+      ]
+    },
+    {
+      "category": "layout",
+      "defaultSeverity": "warn",
+      "group": "interaction-craft",
+      "id": "layout/small-touch-target",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "2.2 SC 2.5.8",
+          "source": "WCAG",
+          "title": "Target Size (Minimum)",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html"
+        },
+        {
+          "code": "2.2 SC 2.5.5",
+          "source": "WCAG",
+          "title": "Target Size (Enhanced)",
+          "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html"
+        },
+        {
+          "source": "MDN",
+          "title": "Target size",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Understanding_WCAG/Operable#target_size_minimum"
+        }
+      ]
+    },
+    {
+      "category": "layout",
+      "defaultSeverity": "warn",
+      "group": "interaction-craft",
+      "id": "layout/stacking-z-index",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSS Positioned Layout 3",
+          "source": "W3C",
+          "title": "z-index",
+          "url": "https://www.w3.org/TR/css-position-3/#z-index"
+        },
+        {
+          "source": "MDN",
+          "title": "Stacking context",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Understanding_z-index/Stacking_context"
+        },
+        {
+          "source": "MDN",
+          "title": "z-index",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/z-index"
+        }
+      ]
+    },
+    {
+      "category": "interaction",
+      "defaultSeverity": "warn",
+      "group": "interaction-craft",
+      "id": "interaction/missing-state-feedback",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "2.1 SC 2.4.7",
+          "source": "WCAG",
+          "title": "Focus Visible",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/focus-visible.html"
+        },
+        {
+          "source": "MDN",
+          "title": ":focus-visible",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/:focus-visible"
+        },
+        {
+          "source": "MDN",
+          "title": ":hover",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/:hover"
+        }
+      ]
+    },
+    {
+      "category": "interaction",
+      "defaultSeverity": "warn",
+      "group": "interaction-craft",
+      "id": "interaction/form-usability",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "2.1 SC 3.3.2",
+          "source": "WCAG",
+          "title": "Labels or Instructions",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/labels-or-instructions.html"
+        },
+        {
+          "code": "APG",
+          "source": "WAI-ARIA",
+          "title": "Accessible Names and Descriptions",
+          "url": "https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/"
+        },
+        {
+          "source": "MDN",
+          "title": "<label>: The Label element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label"
+        }
+      ]
+    },
+    {
+      "category": "design-drift",
+      "defaultSeverity": "warn",
+      "group": "design-drift",
+      "id": "design-drift/color-token-bypass",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSS Color 4",
+          "source": "W3C",
+          "title": "OKLCH Color Notation",
+          "url": "https://www.w3.org/TR/css-color-4/#ok-lab-ok-lch"
+        },
+        {
+          "code": "CSS Custom Properties 1",
+          "source": "W3C",
+          "title": "CSS Custom Properties for Cascading Variables",
+          "url": "https://www.w3.org/TR/css-variables-1/"
+        },
+        {
+          "source": "MDN",
+          "title": "oklch()",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch"
+        }
+      ]
+    },
+    {
+      "category": "design-drift",
+      "defaultSeverity": "warn",
+      "group": "design-drift",
+      "id": "design-drift/typography-drift",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSS Fonts 4",
+          "source": "W3C",
+          "title": "CSS Fonts Module Level 4",
+          "url": "https://www.w3.org/TR/css-fonts-4/"
+        },
+        {
+          "source": "MDN",
+          "title": "font-family",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/font-family"
+        }
+      ]
+    },
+    {
+      "category": "design-drift",
+      "defaultSeverity": "warn",
+      "group": "design-drift",
+      "id": "design-drift/radius-scale-drift",
+      "scope": "inquest-only",
+      "standards": [
+        {
+          "code": "CSS Backgrounds 3",
+          "source": "W3C",
+          "title": "Rounded Corners",
+          "url": "https://www.w3.org/TR/css-backgrounds-3/#corners"
+        },
+        {
+          "source": "MDN",
+          "title": "border-radius",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/border-radius"
+        }
+      ]
+    },
+    {
+      "category": "design-drift",
+      "defaultSeverity": "warn",
+      "group": "design-drift",
+      "id": "design-drift/forbidden-pattern",
+      "scope": "inquest-only",
+      "standards": [
+        {
+          "code": "CSS Compositing 1",
+          "source": "W3C",
+          "title": "Compositing and Blending Level 1",
+          "url": "https://www.w3.org/TR/compositing-1/"
+        },
+        {
+          "code": "Filter Effects 1",
+          "source": "W3C",
+          "title": "Filter Effects Module Level 1",
+          "url": "https://www.w3.org/TR/filter-effects-1/"
+        },
+        {
+          "source": "MDN",
+          "title": "backdrop-filter",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter"
+        }
+      ]
+    },
+    {
+      "category": "slop",
+      "defaultSeverity": "warn",
+      "group": "slop",
+      "id": "slop/placeholder-or-dead-affordance",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "HTML Standard",
+          "source": "W3C",
+          "title": "The a element",
+          "url": "https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element"
+        },
+        {
+          "source": "MDN",
+          "title": "<a>: The Anchor element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a"
+        }
+      ]
+    },
+    {
+      "category": "slop",
+      "defaultSeverity": "warn",
+      "group": "slop",
+      "id": "slop/fake-live-telemetry",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "2.1 SC 2.2.2",
+          "source": "WCAG",
+          "title": "Pause, Stop, Hide",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/pause-stop-hide.html"
+        },
+        {
+          "code": "status",
+          "source": "WAI-ARIA",
+          "title": "status role",
+          "url": "https://www.w3.org/TR/wai-aria-1.2/#status"
+        }
+      ]
+    },
+    {
+      "category": "slop",
+      "defaultSeverity": "warn",
+      "group": "slop",
+      "id": "slop/eyebrow-pill-spam",
+      "scope": "inquest-only",
+      "standards": [
+        {
+          "code": "2.1 SC 1.3.1",
+          "source": "WCAG",
+          "title": "Info and Relationships",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/info-and-relationships.html"
+        },
+        {
+          "source": "MDN",
+          "title": "text-transform",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/text-transform"
+        }
+      ]
+    },
+    {
+      "category": "slop",
+      "defaultSeverity": "warn",
+      "group": "slop",
+      "id": "slop/heavy-ai-decoration",
+      "scope": "inquest-and-probe",
+      "standards": [
+        {
+          "code": "CSS Transitions 1",
+          "source": "W3C",
+          "title": "CSS Transitions",
+          "url": "https://www.w3.org/TR/css-transitions-1/"
+        },
+        {
+          "code": "Filter Effects 1",
+          "source": "W3C",
+          "title": "Filter Effects Module Level 1",
+          "url": "https://www.w3.org/TR/filter-effects-1/"
+        },
+        {
+          "source": "MDN",
+          "title": "transition-property",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/transition-property"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1,
+  "seoGeoChecks": [
+    {
+      "dimension": "crawlability",
+      "id": "crawl/http-status-and-headers",
+      "requiresNetwork": true,
+      "standards": [
+        {
+          "code": "RFC 9110",
+          "source": "IETF",
+          "title": "HTTP Semantics",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html"
+        },
+        {
+          "code": "RFC 8288",
+          "source": "IETF",
+          "title": "Web Linking",
+          "url": "https://www.rfc-editor.org/rfc/rfc8288.html"
+        },
+        {
+          "source": "Google Search Central",
+          "title": "HTTP status codes and network errors",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/http-network-errors"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "crawlability",
+      "id": "crawl/https-and-render-resources",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Secure your site with HTTPS",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/https"
+        },
+        {
+          "source": "Google Search Central",
+          "title": "Understand the JavaScript SEO basics",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "crawlability",
+      "id": "crawl/indexability",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Robots meta tag and X-Robots-Tag specifications",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "crawlability",
+      "id": "crawl/ssr-content-parity",
+      "requiresNetwork": true,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Understand the JavaScript SEO basics",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "crawlability",
+      "id": "crawl/canonical-consistency",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Consolidate duplicate URLs",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls"
+        },
+        {
+          "source": "MDN",
+          "title": "<link>: The External Resource Link element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/link"
+        }
+      ],
+      "targets": [
+        "seo"
+      ]
+    },
+    {
+      "dimension": "crawlability",
+      "id": "crawl/hreflang-and-sitemap",
+      "requiresNetwork": true,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Localized versions of your pages",
+          "url": "https://developers.google.com/search/docs/specialty/international/localized-versions"
+        },
+        {
+          "source": "Google Search Central",
+          "title": "Learn about sitemaps",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview"
+        }
+      ],
+      "targets": [
+        "seo"
+      ]
+    },
+    {
+      "dimension": "ai-access",
+      "id": "ai/crawler-policy",
+      "requiresNetwork": true,
+      "standards": [
+        {
+          "code": "RFC 9309",
+          "source": "IETF",
+          "title": "Robots Exclusion Protocol",
+          "url": "https://www.rfc-editor.org/rfc/rfc9309.html"
+        },
+        {
+          "source": "Google Search Central",
+          "title": "Introduction to robots.txt",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/robots/intro"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "ai-access",
+      "id": "ai/content-usage-signals",
+      "requiresNetwork": true,
+      "standards": [
+        {
+          "source": "Content-Signal",
+          "title": "Content Signals Policy",
+          "url": "https://contentsignals.org/"
+        },
+        {
+          "code": "draft-ietf-aipref-vocab",
+          "source": "IETF aipref",
+          "title": "A Vocabulary For Expressing AI Usage Preferences",
+          "url": "https://datatracker.ietf.org/doc/draft-ietf-aipref-vocab/"
+        }
+      ],
+      "targets": [
+        "geo"
+      ]
+    },
+    {
+      "dimension": "ai-access",
+      "id": "ai/llms-txt",
+      "requiresNetwork": true,
+      "standards": [
+        {
+          "source": "llms.txt",
+          "title": "The /llms.txt file proposal",
+          "url": "https://llmstxt.org/"
+        },
+        {
+          "code": "RFC 9110 §12.5.1",
+          "source": "IETF",
+          "title": "HTTP Semantics — Accept Content Negotiation (Markdown discovery)",
+          "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.1"
+        }
+      ],
+      "targets": [
+        "geo"
+      ]
+    },
+    {
+      "dimension": "ai-access",
+      "id": "ai/raw-html-meta-exposure",
+      "requiresNetwork": true,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "JavaScript SEO basics",
+          "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+        },
+        {
+          "source": "W3C",
+          "title": "HTML Standard — Document metadata",
+          "url": "https://html.spec.whatwg.org/multipage/semantics.html"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "metadata",
+      "id": "meta/title",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Influencing your title links in search results",
+          "url": "https://developers.google.com/search/docs/appearance/title-link"
+        },
+        {
+          "code": "2.1 SC 2.4.2",
+          "source": "WCAG",
+          "title": "Page Titled",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/page-titled.html"
+        },
+        {
+          "source": "MDN",
+          "title": "<title>: The Document Title element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/title"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "metadata",
+      "id": "meta/description",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Control your snippets in search results",
+          "url": "https://developers.google.com/search/docs/appearance/snippet"
+        },
+        {
+          "source": "MDN",
+          "title": "Standard metadata names",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/meta/name"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "metadata",
+      "id": "meta/document-basics",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "code": "2.1 SC 3.1.1",
+          "source": "WCAG",
+          "title": "Language of Page",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/language-of-page.html"
+        },
+        {
+          "code": "RFC 5646",
+          "source": "IETF",
+          "title": "Tags for Identifying Languages (BCP 47)",
+          "url": "https://www.rfc-editor.org/rfc/rfc5646.html"
+        },
+        {
+          "source": "MDN",
+          "title": "Viewport meta tag",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Viewport_meta_tag"
+        }
+      ],
+      "targets": [
+        "seo"
+      ]
+    },
+    {
+      "dimension": "metadata",
+      "id": "meta/social-cards",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Open Graph",
+          "title": "The Open Graph protocol",
+          "url": "https://ogp.me/"
+        }
+      ],
+      "targets": [
+        "seo"
+      ]
+    },
+    {
+      "dimension": "structured-data",
+      "id": "schema/json-ld-validity",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Schema.org",
+          "title": "Getting started with schema.org using Microdata and JSON-LD",
+          "url": "https://schema.org/docs/gs.html"
+        },
+        {
+          "source": "Google Search Central",
+          "title": "Introduction to structured data markup",
+          "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "structured-data",
+      "id": "schema/entity-and-authorship",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Creating helpful, reliable, people-first content",
+          "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+        },
+        {
+          "source": "Schema.org",
+          "title": "Article",
+          "url": "https://schema.org/Article"
+        }
+      ],
+      "targets": [
+        "geo"
+      ]
+    },
+    {
+      "dimension": "content",
+      "id": "content/heading-hierarchy",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "code": "2.1 SC 1.3.1",
+          "source": "WCAG",
+          "title": "Info and Relationships",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/info-and-relationships.html"
+        },
+        {
+          "code": "2.1 SC 2.4.6",
+          "source": "WCAG",
+          "title": "Headings and Labels",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/headings-and-labels.html"
+        },
+        {
+          "source": "MDN",
+          "title": "Heading elements (<h1>–<h6>)",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    },
+    {
+      "dimension": "content",
+      "id": "content/extractability",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "source": "Google Search Central",
+          "title": "Creating helpful, reliable, people-first content",
+          "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+        },
+        {
+          "source": "MDN",
+          "title": "<main>: The Main element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/main"
+        }
+      ],
+      "targets": [
+        "geo"
+      ]
+    },
+    {
+      "dimension": "content",
+      "id": "content/media-and-links",
+      "requiresNetwork": false,
+      "standards": [
+        {
+          "code": "2.1 SC 1.1.1",
+          "source": "WCAG",
+          "title": "Non-text Content",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/non-text-content.html"
+        },
+        {
+          "code": "2.1 SC 2.4.4",
+          "source": "WCAG",
+          "title": "Link Purpose (In Context)",
+          "url": "https://www.w3.org/WAI/WCAG21/Understanding/link-purpose-in-context.html"
+        },
+        {
+          "source": "MDN",
+          "title": "<img>: The Image Embed element",
+          "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/img"
+        }
+      ],
+      "targets": [
+        "seo",
+        "geo"
+      ]
+    }
+  ],
+  "sourceId": "inquest-extension",
+  "stores": {
+    "chrome": {
+      "extensionId": "copoohfadmcdadhdghbckfnhaocpniid",
+      "liveVersion": "0.4.0",
+      "status": "live",
+      "url": "https://chromewebstore.google.com/detail/inquest/copoohfadmcdadhdghbckfnhaocpniid"
+    }
+  },
+  "themePresets": [
+    "deep-obsidian",
+    "high-contrast",
+    "local-fix",
+    "precision-slate",
+    "warm-editorial"
+  ],
+  "version": "0.4.0"
+}
