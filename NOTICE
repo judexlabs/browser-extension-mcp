@@ -1,0 +1,16 @@
+Judex Labs — Inquest
+Copyright (c) 2026 Judex Labs
+
+Source code, protocol contracts, the @judexlabs/inquest-mcp server, and the
+agent plugin in this repository are licensed under the MIT License (see LICENSE).
+
+The Inquest Google Chrome extension distributed via the Chrome Web Store is
+separate commercial software and is not covered by the MIT License in this
+repository.
+
+Trademarks and brand assets:
+"Judex", "Judex Labs", "Inquest", and the 06B Meridian Split logo mark are
+trademarks and reserved brand assets of Judex Labs. All rights in these marks
+are reserved. They are excluded from the MIT License and may not be used to
+endorse, impersonate, or redistribute derivative products without written
+permission from Judex Labs, other than for truthful nominative reference.

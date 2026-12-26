@@ -585,3 +585,87 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
     }
   });
 });
+
+describe('flagship public hub files and leak guards', () => {
+  const FLAGSHIP_FILES = [
+    'README.md',
+    'NOTICE',
+    'ROADMAP.md',
+    'CHANGELOG.md',
+    '.github/ISSUE_TEMPLATE/bug_report.yml',
+    '.github/ISSUE_TEMPLATE/feature_request.yml',
+    '.github/ISSUE_TEMPLATE/rule_proposal.yml',
+    '.github/ISSUE_TEMPLATE/config.yml',
+  ] as const;
+
+  it('ships non-empty NOTICE, ROADMAP, root CHANGELOG, and issue templates with unified 06B README', () => {
+    for (const relPath of FLAGSHIP_FILES) {
+      const fullPath = path.join(REPO_ROOT, relPath);
+
+      expect(fs.existsSync(fullPath), `missing ${relPath}`).toBe(true);
+      expect(fs.readFileSync(fullPath, 'utf8').trim().length).toBeGreaterThan(0);
+    }
+
+    const readme = fs.readFileSync(path.join(REPO_ROOT, 'README.md'), 'utf8');
+
+    for (const snippet of [
+      'https://raw.githubusercontent.com/judexlabs/.github/release/brand/judex-mark-dark.svg',
+      'https://raw.githubusercontent.com/judexlabs/.github/release/brand/judex-mark-light.svg',
+      'https://chromewebstore.google.com/detail/inquest/copoohfadmcdadhdghbckfnhaocpniid',
+      '0.4.0',
+      '$19',
+      'DevTools',
+      'MIT',
+      'https://github.com/orgs/judexlabs/discussions',
+      'Judex Labs Ecosystem:',
+      'https://judexlabs.com',
+      'https://github.com/judexlabs/docket',
+      'https://github.com/judexlabs/remand',
+      'https://github.com/judexlabs/inquest',
+      'https://github.com/judexlabs/rubric',
+      'https://github.com/judexlabs/website',
+    ]) {
+      expect(readme).toContain(snippet);
+    }
+
+    const issueConfig = fs.readFileSync(
+      path.join(REPO_ROOT, '.github/ISSUE_TEMPLATE/config.yml'),
+      'utf8',
+    );
+
+    expect(issueConfig).toContain('https://github.com/orgs/judexlabs/discussions');
+
+    const rootChangelog = fs.readFileSync(path.join(REPO_ROOT, 'CHANGELOG.md'), 'utf8');
+
+    for (const version of ['0.4.0', '0.3.0', '0.2.0', '0.1.0']) {
+      expect(rootChangelog).toContain(`## [${version}]`);
+    }
+
+    expect(rootChangelog).toContain('./packages/mcp/CHANGELOG.md');
+    expect(rootChangelog).toContain('./packages/protocol/CHANGELOG.md');
+  });
+
+  it('prevents private repo, internal domain, and core engine leaks across all flagship hub files', () => {
+    const forbiddenTokens = [
+      'judexlabs/inquest-private',
+      '../inquest-private',
+      'judexlabs/curia',
+      'curia.judexlabs.com',
+      '@judexlabs/inquest-core',
+      '@judexlabs/inquest-extension',
+      'normalizeThemePatch',
+      'wcag-guard',
+      'docs/superpowers/',
+      'github.com/judexlabs/inquest-mcp',
+      'raw.githubusercontent.com/judexlabs/inquest-mcp',
+    ];
+
+    for (const relPath of FLAGSHIP_FILES) {
+      const content = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
+
+      for (const token of forbiddenTokens) {
+        expect(content, `${relPath} leaked ${token}`).not.toContain(token);
+      }
+    }
+  });
+});

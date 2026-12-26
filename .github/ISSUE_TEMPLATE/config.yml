@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Judex Labs Discussions
+    url: https://github.com/orgs/judexlabs/discussions
+    about: Ask questions, share workflows, or discuss ideas with the community.
+  - name: Documentation
+    url: https://judexlabs.com/docs/inquest
+    about: Read guides, rule references, MCP setup, and troubleshooting docs.
+  - name: Security Policy
+    url: https://github.com/judexlabs/.github/blob/release/SECURITY.md
+    about: Report security vulnerabilities privately (do not open a public issue).

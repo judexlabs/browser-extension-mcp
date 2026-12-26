@@ -1,0 +1,31 @@
+name: Feature Request
+description: Suggest an improvement for Inquest, the MCP bridge, or agent harness support.
+title: '[feat]: '
+labels: ['enhancement']
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Chrome Extension UI / Workflow
+        - Element Probe / Review Notes
+        - Theme Sandbox / DESIGN.md
+        - SEO / GEO Audit
+        - MCP Bridge / Agent Plugin / Harness Support
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Describe the real workflow friction you hit (especially in localhost or coding-agent loops).
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Share how you would expect this to behave and any alternatives you tried.
+    validations:
+      required: true

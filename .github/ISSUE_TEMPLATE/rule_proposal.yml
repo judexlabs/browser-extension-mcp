@@ -1,0 +1,37 @@
+name: Rule Proposal
+description: Propose a new deterministic DOM, accessibility, design-drift, slop, or SEO/GEO rule.
+title: '[rule]: '
+labels: ['rule-proposal']
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Rule group
+      options:
+        - hard-defects
+        - visual-order
+        - interaction-craft
+        - design-drift
+        - slop
+        - seo-geo
+    validations:
+      required: true
+  - type: textarea
+    id: defect
+    attributes:
+      label: Objective defect & deterministic signal
+      description: How can this be measured reliably in milliseconds with zero LLM guessing?
+    validations:
+      required: true
+  - type: textarea
+    id: standards
+    attributes:
+      label: Standard references
+      description: Link relevant W3C, WCAG, WAI-ARIA, MDN, or search specification references.
+    validations:
+      required: true
+  - type: textarea
+    id: false_positives
+    attributes:
+      label: Known false positives & exceptions
+      description: Cases where this pattern is intentional and should NOT be flagged.
