@@ -1514,4 +1514,43 @@ describe('createBridgeHub', () => {
       result: { tools: SAMPLE_TOOLS },
     });
   });
+
+  it('honors INQUEST_MCP_TOOL_TIMEOUT_MS for relayed /client tools/call frames', async () => {
+    const previous = process.env.INQUEST_MCP_TOOL_TIMEOUT_MS;
+
+    process.env.INQUEST_MCP_TOOL_TIMEOUT_MS = '60';
+
+    try {
+      const hub = trackHub(await createBridgeHub({ configStore: createTestStore() }));
+
+      await connectAuthenticated(hub.port, 'extension', TEST_TOKEN, EXT_ORIGIN);
+
+      const client = await connectAuthenticated(hub.port, 'client', TEST_TOKEN);
+      const replyPromise = waitForFrame(client.ws);
+
+      sendJson(client.ws, {
+        jsonrpc: '2.0',
+        id: 'timeout-1',
+        method: 'tools/call',
+        params: { name: 'inquest_list_tabs' },
+      });
+
+      const reply = await replyPromise;
+
+      expect(reply).toMatchObject({
+        jsonrpc: '2.0',
+        id: 'timeout-1',
+        error: {
+          code: -32005,
+          data: { relayCode: 'TIMEOUT' },
+        },
+      });
+    } finally {
+      if (previous === undefined) {
+        delete process.env.INQUEST_MCP_TOOL_TIMEOUT_MS;
+      } else {
+        process.env.INQUEST_MCP_TOOL_TIMEOUT_MS = previous;
+      }
+    }
+  });
 });

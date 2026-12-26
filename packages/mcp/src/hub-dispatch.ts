@@ -6,8 +6,7 @@ import { HUB_MESSAGES } from './hub-helpers.ts';
 import { parseToolsListResult, TOOLS_LIST_TIMEOUT_MS } from './hub-tools.ts';
 import type { RelayResult } from './hub.ts';
 import { MCP_WS_CLOSE_AUTH_FAILED, type JsonRpcId, type McpToolDescriptor } from './wire.ts';
-
-const DEFAULT_RPC_TIMEOUT_MS = 30_000;
+import { resolveToolTimeoutMs } from './wire-constants.ts';
 
 interface AuthenticatedHandlerDeps {
   configStore: BridgeConfigStore;
@@ -153,7 +152,7 @@ export function createAuthenticatedHandler(deps: AuthenticatedHandlerDeps) {
       deps.dispatchToExtension(
         'tools/call',
         frame.params,
-        DEFAULT_RPC_TIMEOUT_MS,
+        resolveToolTimeoutMs(),
         (outcome) => deps.sendClientReply(ws, clientRequestId, outcome),
         ws,
       );

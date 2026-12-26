@@ -6,9 +6,8 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import packageJson from '../package.json' with { type: 'json' };
 import type { BridgeTransport } from './election.ts';
+import { resolveToolTimeoutMs } from './wire-constants.ts';
 import type { RelayErrorCode } from './wire.ts';
-
-const DEFAULT_TOOL_TIMEOUT_MS = 30_000;
 
 const INQUEST_APP_ICON_SVG = [
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">',
@@ -42,21 +41,7 @@ const RELAY_ERROR_HINTS: Record<RelayErrorCode, string> = {
 
 type RelayBridgeTransport = Pick<BridgeTransport, 'listTools' | 'callTool' | 'onToolsListChanged'>;
 
-export function resolveToolTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env.INQUEST_MCP_TOOL_TIMEOUT_MS?.trim();
-
-  if (raw === undefined || raw.length === 0) {
-    return DEFAULT_TOOL_TIMEOUT_MS;
-  }
-
-  const parsed = Number(raw);
-
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return DEFAULT_TOOL_TIMEOUT_MS;
-  }
-
-  return parsed;
-}
+export { resolveToolTimeoutMs };
 
 export function formatRelayError(error: { code: RelayErrorCode; message: string }): CallToolResult {
   const text = `[${error.code}] ${error.message}\nGuidance: ${RELAY_ERROR_HINTS[error.code]}`;
