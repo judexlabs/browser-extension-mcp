@@ -1,0 +1,608 @@
+[
+  {
+    "name": "inquest_list_tabs",
+    "description": "List authorized inspectable browser tabs (localhost and allowlisted origins).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_get_page_state",
+    "description": "Read cached Inquest state for a tab (probe, verdict summary, dossier readiness, design spec summary, review notes summary, theme preview, optional AI critique).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "includeAiCritique": {
+          "default": true,
+          "type": "boolean"
+        },
+        "format": {
+          "default": "both",
+          "type": "string",
+          "enum": ["json", "markdown", "both"]
+        }
+      },
+      "required": ["includeAiCritique", "format"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_run",
+    "description": "Run deterministic Inquest visual/layout/contrast/design-drift/slop inquest on a tab and return Verdict (with optional baseline diff and source hints) plus optional PageDossier.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "ruleGroups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["hard-defects", "visual-order", "interaction-craft", "design-drift", "slop"]
+          }
+        },
+        "includeDossier": {
+          "default": true,
+          "type": "boolean"
+        },
+        "showOverlay": {
+          "default": true,
+          "type": "boolean"
+        },
+        "includeDiff": {
+          "type": "boolean"
+        },
+        "resetBaseline": {
+          "type": "boolean"
+        },
+        "includeSourceHints": {
+          "type": "boolean"
+        },
+        "format": {
+          "default": "both",
+          "type": "string",
+          "enum": ["json", "markdown", "both"]
+        }
+      },
+      "required": ["includeDossier", "showOverlay", "format"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_get_dossier",
+    "description": "Retrieve or extract the structured PageDossier (palette, :root tokens, typography, regions, interaction patterns).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "format": {
+          "default": "both",
+          "type": "string",
+          "enum": ["json", "markdown", "both"]
+        }
+      },
+      "required": ["format"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_probe_element",
+    "description": "Inspect the live pinned Probe element (when selector is omitted) or a CSS selector, with optional distance measurement, component source hints, and highlight.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "selector": {
+          "type": "string",
+          "minLength": 1
+        },
+        "compareToSelector": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "default": "full",
+          "type": "string",
+          "enum": ["summary", "full"]
+        },
+        "highlight": {
+          "default": false,
+          "type": "boolean"
+        },
+        "includeSourceHints": {
+          "type": "boolean"
+        },
+        "format": {
+          "default": "both",
+          "type": "string",
+          "enum": ["json", "markdown", "both"]
+        }
+      },
+      "required": ["detail", "highlight", "format"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_capture_viewport",
+    "description": "Capture the visible viewport of an active authorized tab as a JPEG image (hiding overlays by default).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "includeOverlays": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": ["includeOverlays"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_focus_target",
+    "description": "Scroll to and highlight a single findingId or CSS selector on the target tab (provide exactly one).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "findingId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selector": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_clear_overlay",
+    "description": "Clear inquest overlays, selector highlights, active Probe session, and temporary theme preview on a tab (preserves Review Notes unless clearNotes: true).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "clearNotes": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": ["clearNotes"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_preview_theme",
+    "description": "Preview a presetId, partial WCAG-guarded theme patch, or toggle comparingOriginal on a tab and return :root CSS.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "presetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "patch": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "targetMode": {
+              "type": "string",
+              "enum": ["light", "dark"]
+            },
+            "rationale": {
+              "type": "string"
+            },
+            "roles": {
+              "type": "object",
+              "properties": {
+                "canvas": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "surface": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "surfaceSubtle": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "textPrimary": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "textMuted": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "border": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "accent": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "accentText": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            "tokenOverrides": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["name", "targetMode", "rationale", "roles"],
+          "additionalProperties": false
+        },
+        "comparingOriginal": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_restore_theme",
+    "description": "Remove the active Inquest theme preview stylesheet and attributes from the target tab.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_get_design_spec",
+    "description": "Retrieve the bound DesignSpec contract for the target tab origin (or report auto :root baseline mode).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "format": {
+          "default": "both",
+          "type": "string",
+          "enum": ["json", "markdown", "both"]
+        }
+      },
+      "required": ["format"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_set_design_spec",
+    "description": "Bind, parse from DESIGN.md/CSS tokens, lock from current page, or clear the DesignSpec contract for the target tab origin (provide exactly one mode).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "spec": {
+          "type": "object",
+          "properties": {
+            "schemaVersion": {
+              "default": 1,
+              "type": "number",
+              "const": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "default": "manual-json",
+              "type": "string",
+              "enum": ["design-md", "tailwind-theme", "page-baseline", "manual-json"]
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "colors": {
+              "type": "object",
+              "properties": {
+                "allowed": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "light": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "dark": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "oklchTolerance": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            "typography": {
+              "type": "object",
+              "properties": {
+                "allowedFonts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "allowedSizesPx": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "bodySizeRangePx": {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "max": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": ["min", "max"],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["allowedFonts"],
+              "additionalProperties": false
+            },
+            "radii": {
+              "type": "object",
+              "properties": {
+                "allowedPx": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              "required": ["allowedPx"],
+              "additionalProperties": false
+            },
+            "forbidden": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "gradient-text",
+                  "heavy-backdrop-blur",
+                  "native-select",
+                  "three-col-icon-cards",
+                  "inline-hardcoded-style",
+                  "drop-shadow-glow"
+                ]
+              }
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": ["schemaVersion", "name", "source"],
+          "additionalProperties": false
+        },
+        "rawText": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "type": "string",
+          "enum": ["auto", "design-md", "css-tokens"]
+        },
+        "lockCurrentPage": {
+          "type": "boolean"
+        },
+        "clear": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_get_review_notes",
+    "description": "List pinned Review Notes left on the target tab route filtered by status (open, resolved, or all).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "status": {
+          "default": "open",
+          "type": "string",
+          "enum": ["open", "resolved", "all"]
+        },
+        "format": {
+          "default": "both",
+          "type": "string",
+          "enum": ["json", "markdown", "both"]
+        }
+      },
+      "required": ["status", "format"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_resolve_review_notes",
+    "description": "Mark one or more Review Notes on the target tab route as resolved or reopened with an optional resolution note.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "noteIds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "resolutionNote": {
+          "type": "string"
+        },
+        "status": {
+          "default": "resolved",
+          "type": "string",
+          "enum": ["resolved", "open"]
+        }
+      },
+      "required": ["noteIds", "status"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_run_seo_geo",
+    "description": "Run deterministic SEO/GEO audit on a tab with optional same-origin anonymous network probes, environment mode (auto/dev/prod), baseline diff, and source hints.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "environmentMode": {
+          "default": "auto",
+          "type": "string",
+          "enum": ["auto", "dev", "prod"]
+        },
+        "includeNetworkProbes": {
+          "default": true,
+          "type": "boolean"
+        },
+        "resetBaseline": {
+          "default": false,
+          "type": "boolean"
+        },
+        "includeSourceHints": {
+          "type": "boolean"
+        },
+        "format": {
+          "default": "both",
+          "type": "string",
+          "enum": ["json", "markdown", "both"]
+        }
+      },
+      "required": ["environmentMode", "includeNetworkProbes", "resetBaseline", "format"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "inquest_get_seo_geo_report",
+    "description": "Retrieve the cached SEO/GEO audit report (and optional AI optimization advice) for a tab without re-running network probes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tabId": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "includeAiAdvice": {
+          "default": true,
+          "type": "boolean"
+        },
+        "format": {
+          "default": "both",
+          "type": "string",
+          "enum": ["json", "markdown", "both"]
+        }
+      },
+      "required": ["includeAiAdvice", "format"],
+      "additionalProperties": false
+    }
+  }
+]

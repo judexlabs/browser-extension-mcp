@@ -1,4 +1,4 @@
-export const MCP_BRIDGE_PROTOCOL_VERSION = 2 as const;
+export const MCP_BRIDGE_PROTOCOL_VERSION = 3 as const;
 
 export const DEFAULT_MCP_BRIDGE_PORT = 17395 as const;
 

@@ -29,13 +29,6 @@ export default defineConfig({
     projects: [
       {
         test: {
-          name: 'protocol',
-          environment: 'jsdom',
-          include: ['packages/protocol/**/*.test.ts'],
-        },
-      },
-      {
-        test: {
           name: 'mcp',
           environment: 'node',
           include: ['packages/mcp/**/*.test.ts'],

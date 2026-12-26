@@ -50,9 +50,6 @@ export default defineConfig({
     outDir: 'dist',
     clean: true,
     fixedExtension: false,
-    deps: {
-      alwaysBundle: ['@judexlabs/inquest-protocol'],
-    },
     hooks: {
       'build:done'() {
         syncBundleAssets();
