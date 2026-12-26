@@ -615,6 +615,8 @@ describe('flagship public hub files and leak guards', () => {
       '0.4.0',
       '$19',
       'DevTools',
+      'chrome://extensions',
+      'service worker',
       'MIT',
       'https://github.com/orgs/judexlabs/discussions',
       'Judex Labs Ecosystem:',

@@ -56,9 +56,9 @@ Core local capabilities have **no artificial usage caps and no pseudo-subscripti
 
 Core local features report **zero webpage DOM, screenshots, or telemetry** to Judex Labs servers. You can verify this yourself directly in Chrome:
 
-1. Open Chrome **DevTools** (`F12` or `Cmd+Opt+I`) and switch to the **Network** tab (check **Preserve log**).
+1. Open `chrome://extensions`, enable **Developer mode**, and under **Inquest** click **Inspect views: service worker** to open its **DevTools** → **Network** tab (check **Preserve log**). _(Optionally also open Side Panel or page DevTools `F12` / `Cmd+Opt+I` to watch both contexts.)_
 2. Run a local DOM **Audit**, inspect elements with **Element Probe**, and toggle a **Theme Sandbox** preset on any `localhost` or public page.
-3. Confirm **zero outbound requests** are sent to `judexlabs.com` (optional account sign-in connects only when you explicitly sign in to start a trial or activate Pro; optional SEO/GEO probes fetch strictly from the active site's own origin with `credentials: 'omit'`; optional BYOK requests go strictly to your configured endpoint).
+3. Confirm **zero outbound requests** are sent to `judexlabs.com` from the service worker, Side Panel, or page (optional account sign-in connects only when you explicitly sign in to start a trial or activate Pro; optional SEO/GEO probes fetch strictly from the active site's own origin with `credentials: 'omit'`; optional BYOK requests go strictly to your configured endpoint).
 
 Full permissions and Chrome Web Store data-use disclosures live at [`judexlabs.com/privacy/inquest`](https://judexlabs.com/privacy/inquest).
 
