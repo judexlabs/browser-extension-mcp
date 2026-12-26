@@ -545,7 +545,7 @@
   },
   {
     "name": "inquest_run_seo_geo",
-    "description": "Run deterministic SEO/GEO audit on a tab with optional same-origin anonymous network probes, environment mode (auto/dev/prod), baseline diff, and source hints.",
+    "description": "Run deterministic 19-check SEO/GEO audit on a tab with optional same-origin anonymous network probes, environment mode (auto/dev/prod), pageType (auto/article/landing/product), baseline diff, and source hints.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -558,6 +558,11 @@
           "default": "auto",
           "type": "string",
           "enum": ["auto", "dev", "prod"]
+        },
+        "pageType": {
+          "default": "auto",
+          "type": "string",
+          "enum": ["auto", "article", "landing", "product"]
         },
         "includeNetworkProbes": {
           "default": true,
@@ -576,7 +581,13 @@
           "enum": ["json", "markdown", "both"]
         }
       },
-      "required": ["environmentMode", "includeNetworkProbes", "resetBaseline", "format"],
+      "required": [
+        "environmentMode",
+        "pageType",
+        "includeNetworkProbes",
+        "resetBaseline",
+        "format"
+      ],
       "additionalProperties": false
     }
   },
