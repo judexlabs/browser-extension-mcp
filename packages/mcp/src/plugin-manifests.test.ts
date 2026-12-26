@@ -634,13 +634,10 @@ describe('flagship public hub files and leak guards', () => {
       'service worker',
       'MIT',
       'https://github.com/orgs/judexlabs/discussions',
-      'Judex Labs Ecosystem:',
+      'Part of <a href="https://judexlabs.com"><strong>Judex Labs</strong></a>',
       'https://judexlabs.com',
-      'https://github.com/judexlabs/docket',
-      'https://github.com/judexlabs/remand',
-      'https://github.com/judexlabs/inquest',
-      'https://github.com/judexlabs/rubric',
-      'https://github.com/judexlabs/website',
+      'https://github.com/judexlabs',
+      'https://judexlabs.com/docs',
     ]) {
       expect(readme).toContain(snippet);
     }
