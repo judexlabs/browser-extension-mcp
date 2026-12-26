@@ -1,0 +1,56 @@
+---
+title: Audit
+description: Run deterministic full-page audits on live DOMs, interpret Veto and Warn verdicts, jump to affected nodes, and verify UI fixes cleanly.
+---
+
+**Audit** is Inquest's deterministic page audit. It evaluates the live rendered DOM across <UpstreamCount source="inquest-mcp" metric="rules" /> rules in five groups (`hard-defects`, `visual-order`, `interaction-craft`, `design-drift`, and `slop`), assigns `Veto` or `Warn` severities, and optionally draws on-page highlights over every affected node.
+
+Because Audit runs against the active browser tab, it sees real computed styles, loaded webfonts, authenticated views, open drawers or modals, and dynamic client-side state.
+
+## What an Audit Produces
+
+- **Grouped verdict counts** — Summary totals for `Veto` (hard structural defects) and `Warn` (visual order and interaction craft findings).
+- **On-page highlights** — Optional visual overlays marking each flagged element so you can spot issues directly on the rendered layout.
+- **Finding list in Side Panel** — Actionable entries with rule ID, severity, affected target, and jump-to-element scrolling.
+- **Structured Page Summary** — Palette roles, active `:root` CSS custom properties, typography hierarchy, and page regions extracted alongside the audit for theme sandboxing, optional AI Critique, or local coding agents.
+- **Copyable reports** — Clean Markdown summaries you can paste into pull requests, bug reports, or coding agent prompts.
+
+## Standard Audit Workflow
+
+<Steps>
+
+1. **Open the target state**
+
+   Navigate to the exact route, viewport size, theme mode, or modal state you want to verify. Inquest never resizes your window, clicks controls, or navigates away from your state.
+
+2. **Run Audit**
+
+   Trigger **Audit** from the Popup, Floating Toolbar, or Side Panel.
+
+3. **Triage `Veto` findings first**
+
+   Fix [Hard Defects](/docs/rules/hard-defects) before polishing visual rhythm. Overflow, silent text clipping, hit-test occlusion, and element collisions break usability regardless of styling.
+
+4. **Review `Warn` findings in context**
+
+   Work through [Visual Order](/docs/rules/visual-order) and [Interaction Craft](/docs/rules/interaction-craft). Click any item in the Side Panel to scroll to and spotlight the element.
+
+5. **Re-verify after edits and clear**
+
+   After your dev server reloads (or after refreshing a static build), run Audit again to confirm targeted findings are gone and no new defects appeared. Click **Clear** to remove injected highlights when finished.
+
+</Steps>
+
+## Running via Local Coding Agent
+
+If you opt into the local loopback MCP Bridge, your coding agent can invoke `inquest_run` against authorized tabs. After editing source files, agents pass `showOverlay: false` for silent re-verification so overlays do not interrupt an active Probe session or flash across your screen.
+
+<Aside type="note" title="Rule scope note">
+  Page-wide rules such as `style/palette-disorder`, `layout/spacing-rhythm`, `layout/micro-misalignment`, and `style/weak-hierarchy` require full-page context and run only during full-page Audit — not single-element Probe inspections.
+</Aside>
+
+## Related Guides
+
+- [Rule Reference](/docs/rules) — Browse all <UpstreamCount source="inquest-mcp" metric="rules" /> rule IDs and linked W3C/WCAG/MDN specifications.
+- [Element Probe](/docs/workflows/element-probe) — Inspect geometry and spacing on a single element or pair of elements.
+- [Theme Sandbox](/docs/workflows/theme-sandbox) — Preview palette and contrast fixes without editing stylesheets first.

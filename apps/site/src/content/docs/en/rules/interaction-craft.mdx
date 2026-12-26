@@ -1,0 +1,165 @@
+---
+title: Interaction Craft
+description: Reference for the 4 Warn-severity interaction-craft rules — touch targets, stacking z-index, missing state feedback, and form usability.
+---
+
+**Group ID:** `interaction-craft` · **Default Severity:** <Badge text="Warn" variant="caution" /> · **Rules:** `4`
+
+Interaction craft rules catch usability friction that affects clicking, tapping, keyboard navigation, layering predictability, and accessible form input.
+
+---
+
+## `layout/small-touch-target`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `layout` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Identifies interactive buttons, links, icon controls, or checkboxes whose clickable/tappable hit area is too small for comfortable pointer or touch activation.
+
+**Why it hurts users:** Tiny targets cause frequent mis-taps on touchscreens and require fine motor precision for desktop pointer users. WCAG 2.2 SC 2.5.8 defines a minimum target size of 24×24 CSS px (with specific spacing/inline exceptions), while SC 2.5.5 recommends 44×44 CSS px for enhanced ergonomics.
+
+**Common causes:**
+
+- Icon-only buttons sized directly to a small SVG icon without surrounding padding.
+- Bare text links stacked tightly in dense footers, tables, or action bars.
+- Custom checkboxes or close buttons rendered without an expanded hit area.
+
+**Practical CSS fixes:**
+
+```css
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+}
+```
+
+**Standards:**
+
+- WCAG 2.2 SC 2.5.8 — [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+- WCAG 2.2 SC 2.5.5 — [Target Size (Enhanced)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
+- MDN — [Target size](https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Understanding_WCAG/Operable#target_size_minimum)
+
+---
+
+## `layout/stacking-z-index`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `layout` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Flags problematic or escalating `z-index` layering patterns and unexpected stacking context behavior that can make overlays, menus, tooltips, or modals render behind sibling layers.
+
+**Why it hurts users:** Unmanaged stacking layers cause dropdown menus to disappear behind cards, tooltips to clip inside headers, and z-index arms races (`9999`, `999999`) that become fragile whenever components move.
+
+**Common causes:**
+
+- Escalating arbitrary `z-index` integers instead of a documented layer scale.
+- Forgetting that `transform`, `opacity`, `filter`, or `isolation: isolate` create new stacking contexts that trap child `z-index` values inside a parent layer.
+- Competing fixed overlays (toasts, drawers, modals, sticky bars) without clear ordering.
+
+**Practical CSS fixes:**
+
+```css
+:root {
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-popover: 40;
+  --z-modal: 60;
+  --z-toast: 80;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
+.card-shell {
+  isolation: isolate;
+}
+```
+
+**Standards:**
+
+- W3C CSS Positioned Layout 3 — [`z-index`](https://www.w3.org/TR/css-position-3/#z-index)
+- MDN — [Stacking context](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Understanding_z-index/Stacking_context)
+- MDN — [`z-index`](https://developer.mozilla.org/en-US/docs/Web/CSS/z-index)
+
+---
+
+## `interaction/missing-state-feedback`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `interaction` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Checks interactive elements for missing visual affordance on pointer hover (`:hover`) or keyboard focus (`:focus-visible`), including suppressed default focus outlines without a visible replacement.
+
+**Why it hurts users:** Without visible focus states, keyboard users lose track of where they are on the page (failing WCAG 2.1 SC 2.4.7). Without clear hover feedback, pointer users cannot tell which elements respond to clicks.
+
+**Common causes:**
+
+- Global resets setting `outline: none` or `outline: 0` without styling `:focus-visible`.
+- Custom `<div>` or `<span>` controls lacking native interactive styling or state feedback.
+- Buttons whose hover and active styles visually match the resting state.
+
+**Practical CSS fixes:**
+
+```css
+.button {
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.button:hover {
+  border-color: var(--accent);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+```
+
+**Standards:**
+
+- WCAG 2.1 SC 2.4.7 — [Focus Visible](https://www.w3.org/WAI/WCAG21/Understanding/focus-visible.html)
+- MDN — [`:focus-visible`](https://developer.mozilla.org/en-US/docs/Web/CSS/:focus-visible)
+- MDN — [`:hover`](https://developer.mozilla.org/en-US/docs/Web/CSS/:hover)
+
+---
+
+## `interaction/form-usability`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `interaction` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Audits form controls (`<input>`, `<select>`, `<textarea>`) for missing accessible labels or poor programmatic association between labels and inputs.
+
+**Why it hurts users:** Relying solely on `placeholder` text removes context as soon as a user starts typing and leaves screen reader users without a reliable accessible name. Proper `<label>` associations also expand the clickable target area for checkboxes, radios, and text fields.
+
+**Common causes:**
+
+- Text inputs with `placeholder` only and no `<label for="...">`, `aria-label`, or `aria-labelledby`.
+- Mismatched `for` and `id` attributes after refactoring form markup.
+- Icon-only search inputs missing an accessible name.
+
+**Practical HTML fixes:**
+
+```html
+<div class="field">
+  <label for="work-email">Work email</label>
+  <input
+    id="work-email"
+    name="email"
+    type="email"
+    autocomplete="email"
+    required
+  />
+</div>
+```
+
+For compact icon-only inputs where a visible label is omitted visually, provide a descriptive `aria-label` or visually hidden `<label>`.
+
+**Standards:**
+
+- WCAG 2.1 SC 3.3.2 — [Labels or Instructions](https://www.w3.org/WAI/WCAG21/Understanding/labels-or-instructions.html)
+- WAI-ARIA APG — [Accessible Names and Descriptions](https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/)
+- MDN — [`<label>`: The Label element](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label)

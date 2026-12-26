@@ -1,0 +1,64 @@
+---
+title: Inquest 浏览器扩展
+description: Inquest MV3 浏览器扩展概览——覆盖 Popup、Side Panel、浮动工具栏与 Options 的确定性 UI 判定、SEO/GEO 审计与修正层。
+---
+
+<Badge text="Chrome Web Store" variant="tip" />
+
+Inquest（最新提交版本：<ProductVersion product="inquest" artifact="extension" />；Chrome Web Store 当前线上版本：<ProductVersion product="inquest" artifact="liveChrome" />）是面向实时网页的**判定与修正层（Judge & Correction Layer）**。它无需启动无头浏览器，也不依赖源码猜测，而是直接在浏览器中检查实际渲染后的 DOM——完整保留当前登录态、已打开的弹窗、运行时字体与本地开发服务器会话。
+
+核心审计、Element Probe 与 Theme Sandbox 均在浏览器本地执行，零后端遥测。可选的云端账户登录（`https://id.judexlabs.com`）仅在您主动开启试用或激活 Pro 许可时使用。
+
+## Inquest 检查内容
+
+Inquest 将 <UpstreamCount source="inquest-mcp" metric="rules" /> 条确定性审计规则划分为五个分组：
+
+- **硬性缺陷（`Veto`）** — 破坏布局结构的问题，包括横向溢出、静默文本截断、点击命中遮挡以及元素碰撞重叠。
+- **视觉秩序（`Warn`）** — 面向可读性与视觉一致性的检查，涵盖颜色对比度、图片拉伸变形、调色板混乱、间距韵律、微错位以及排版层级过弱。
+- **交互工艺（`Warn`）** — 面向交互可用性的检查，涵盖触控目标尺寸、层叠上下文（`z-index`）顺序、缺少悬停/聚焦反馈以及表单标签可访问性。
+- **设计漂移（`Warn`）** — 对照已绑定的 `DesignSpec` 契约或自动 `:root` 基线，检查色彩令牌、字体、圆角阶梯与禁用视觉模式。
+- **低质模板信号（`Warn`）** — 识别占位或失效交互、虚假实时遥测指示器、眉标胶囊堆砌以及过度装饰的模板残留。
+
+完整 <UpstreamCount source="inquest-mcp" metric="rules" /> 条规则 ID、严重级别、适用作用域以及 W3C / WCAG / MDN 参考链接请参阅[规则参考](/zh-cn/docs/rules)；全部 <UpstreamCount source="inquest-mcp" metric="seoGeoChecks" /> 项搜索与 AI 引用检查请参阅 [SEO / GEO 审计](/zh-cn/docs/workflows/seo-geo)。
+
+## 四个扩展界面
+
+<CardGrid>
+  <Card title="Popup" icon="rocket">
+    浏览器工具栏中的快捷入口：触发审计、切换 Element Probe（`Alt+Shift+P`）、打开 Side Panel，或为当前来源站点授权可选的本地编码 Agent。
+  </Card>
+  <Card title="Side Panel" icon="open-book">
+    停靠在当前页面侧边的常驻工作区，用于按组浏览问题、DesignSpec 漂移、Review Notes、SEO/GEO 结果、Element Probe 详情、主题预览以及可选的 AI 评审。
+  </Card>
+  <Card title="浮动工具栏（Floating Toolbar）" icon="puzzle">
+    可选的页面内轻量控制条，支持一键发起审计、启动 Probe 与清理页面覆盖层。显示策略与固定站点可在 Options 中配置。
+  </Card>
+  <Card title="Options" icon="setting">
+    本地偏好设置中心，支持配置界面语言（English / 简体中文）、外观主题、浮动工具栏模式、固定站点来源、可选 BYOK AI 端点、可选账户与 Pro 状态以及可选本地回环 MCP Bridge。
+  </Card>
+</CardGrid>
+
+## 已发布能力与范围
+
+| 领域 | 状态 |
+| --- | --- |
+| 确定性审计（`5` 个分组共 <UpstreamCount source="inquest-mcp" metric="rules" /> 条规则） | 已包含 |
+| Element Probe（`Alt+Shift+P`，几何盒模型、间距、样式、成对元素间距） | 已包含 |
+| 实时 Theme Sandbox（`5` 个内置预设、对比度保护、原样/预览切换） | 已包含 |
+| DesignSpec 绑定与按路由保存的 Review Notes | 已包含 |
+| SEO / GEO 审计（`5` 个维度共 <UpstreamCount source="inquest-mcp" metric="seoGeoChecks" /> 项检查） | 已包含 |
+| 可选 BYOK AI 评审与纯文本 SEO/GEO 建议 | 已包含 |
+| 可选本地回环 Agent 桥接（`127.0.0.1`，<UpstreamCount source="inquest-mcp" metric="mcpTools" /> 个 MCP 工具） | 已包含 |
+| 可选 Judex Labs 账户与 Pro 许可（`https://id.judexlabs.com`） | 已包含 |
+| 英文与简体中文（`zh_CN`）运行时本地化 | 已包含 |
+| Chrome 应用商店上架 | [已上线，可立即下载](https://chromewebstore.google.com/detail/inquest/copoohfadmcdadhdghbckfnhaocpniid) |
+
+<Aside type="note" title="浏览器兼容性">
+  Inquest 扩展基于 Manifest V3，面向 **Google Chrome** 构建。
+</Aside>
+
+## 下一步
+
+- 在[安装说明](/zh-cn/docs/installation)中查看线上版本与最新提交版本说明。
+- 按照[快速开始](/zh-cn/docs/quick-start)在 `localhost` 上完成首次审计闭环。
+- 在[安全与权限](/zh-cn/docs/security-and-permissions)中了解全部 7 项数据披露、8 项权限与 3 项数据使用承诺。

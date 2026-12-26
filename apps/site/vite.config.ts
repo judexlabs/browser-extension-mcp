@@ -1,10 +1,13 @@
 import path from 'node:path';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import remandLintAll from '@judexlabs/remand-lint/oxlint/all' with { type: 'json' };
+import mdx from '@mdx-js/rollup';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import viteReact from '@vitejs/plugin-react';
-import { defineConfig, type UserConfig } from 'vite-plus';
+import { defineConfig, type PluginOption, type UserConfig } from 'vite-plus';
+import { ALL_PRERENDER_ROUTES } from './src/config/routes.ts';
+import { createMdxOptions } from './src/lib/remark-toc.ts';
 
 const sharedIgnorePatterns = [
   'dist/**',
@@ -22,12 +25,30 @@ const srcAlias = {
 
 const isVitest = process.env['VITEST'] === 'true';
 
+const mdxPlugin = {
+  enforce: 'pre',
+  ...mdx(createMdxOptions()),
+} as PluginOption;
+
 export default defineConfig({
   plugins: isVitest
-    ? [viteReact()]
+    ? [mdxPlugin, viteReact()]
     : [
         cloudflare({ viteEnvironment: { name: 'ssr' } }),
-        tanstackStart(),
+        tanstackStart({
+          prerender: {
+            enabled: true,
+            crawlLinks: false,
+            failOnError: true,
+            autoStaticPathsDiscovery: false,
+          },
+          pages: ALL_PRERENDER_ROUTES.map((routePath) =>
+            routePath === '/404'
+              ? { path: routePath, prerender: { outputPath: '/404.html' } }
+              : { path: routePath },
+          ),
+        }),
+        mdxPlugin,
         viteReact(),
         tailwindcss(),
       ],

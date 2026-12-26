@@ -8,3 +8,5 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - ws@8.23.4
   - '@judexlabs/remand-lint@0.1.2'
+overrides:
+  rolldown: 1.5.1

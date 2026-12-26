@@ -1,0 +1,56 @@
+---
+title: Element Probe
+description: 通过 Alt+Shift+P 切换 Element Probe，实时查看盒模型几何、间距、计算样式、单元素诊断与成对元素间距。
+---
+
+**Element Probe** 是 Inquest 的交互式实时元素检查器。按下 **`Alt+Shift+P`**（或在 Popup / 浮动工具栏中点击 **Probe**）即可激活，无需打开 DevTools 面板就能直接检查任意已渲染元素。
+
+## Probe 展示的信息
+
+当您在页面上悬停或固定一个元素时，Probe 会呈现：
+
+- **盒模型几何尺寸** — 直接叠加在元素上的渲染宽高、视口矩形以及 padding、border、margin 辅助线。
+- **关键计算样式** — 布局属性（`display`、`position`、flex/grid 对齐方式）、排版属性与解析后的前景色/背景色。
+- **匹配的 CSS 规则** — 作用于该元素的同源样式表规则及选择器优先级上下文。
+- **框架线索** — 在条件允许时从实时页面上下文中识别出的组件或前端框架元信息。
+- **单元素诊断** — 作用域为 `inquest-and-probe` 的规则子集（诸如 `layout/spacing-rhythm` 等全页级规则仅在完整审计中运行）。
+- **成对间距测量** — 已固定元素与第二个已固定对比元素之间的精确边距与轴向距离。
+
+## 检查、固定与测距
+
+<Steps>
+
+1. **激活 Probe**
+
+   按下 `Alt+Shift+P` 或在 Popup 中点击 **Probe**。移动鼠标指针即可实时预览页面元素的盒模型几何与间距辅助线。
+
+2. **固定目标元素**
+
+   点击某个元素将其固定（pin）。固定后会锁定页面上的高亮框，并在 Side Panel 中展示完整的几何数据、计算样式、匹配规则与单元素诊断结果。
+
+3. **与对比元素测距**
+
+   继续选择第二个对比元素，即可测量两个已固定节点之间的边缘间距与轴向距离——非常适合核对对齐情况、按钮间距、卡片沟槽以及页眉内边距。
+
+4. **交接上下文或退出**
+
+   您可以直接从 Side Panel 复制元素摘要，也可以让已配对的本地编码 Agent 自动读取当前在 Chrome 中固定的 Probe 节点，无需手动粘贴选择器。按下 `Escape` 或点击 **Clear** 即可退出 Probe 并移除覆盖层。
+
+</Steps>
+
+## 配合本地编码 Agent 使用
+
+连接可选的本地回环 MCP Bridge 后，编码 Agent 在**不传 `selector`** 的情况下调用 `inquest_probe_element`，将自动读取您在 Chrome 中当前固定的元素，以及已固定的对比元素与成对间距数据。
+
+<Aside type="caution" title="热模块替换（HMR）之后">
+  如果开发服务器的热更新（HMR）替换了当前固定的 DOM 节点，原有实时固定状态会失效。请在 Probe 中重新固定该元素，或让 Agent 回退为按显式 CSS 选择器查询。
+</Aside>
+
+## 自定义快捷键
+
+您可以随时在 Chrome 的扩展快捷键设置页 `chrome://extensions/shortcuts` 中重新绑定 `Alt+Shift+P`。
+
+## 相关指南
+
+- [审计](/zh-cn/docs/workflows/audit) — 在整页范围内运行全部 <UpstreamCount source="inquest-mcp" metric="rules" /> 条确定性规则。
+- [规则参考](/zh-cn/docs/rules) — 查看哪些规则属于 `inquest-and-probe` 或 `inquest-only` 作用域。

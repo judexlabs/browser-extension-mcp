@@ -1,0 +1,93 @@
+---
+title: MCP & Agent Plugins
+description: Connect local coding agents to live Google Chrome tabs over a loopback WebSocket MCP bridge using @judexlabs/inquest-mcp.
+---
+
+<Badge text="Open Source · MIT" variant="tip" />
+
+The **Inquest MCP Bridge** connects local coding agents to your live **Google Chrome** tabs via [`@judexlabs/inquest-mcp`](https://github.com/judexlabs/inquest) (a transparent MCP JSON-RPC 2.0 relay) and the canonical `inquest` agent skill. Your agent inspects the exact rendered DOM you already have open — preserving sign-in sessions, open modals, runtime fonts, and multi-step UI state.
+
+All transport stays strictly on loopback (`127.0.0.1`). Inquest never opens a public port, never embeds secrets in plugin manifests, and never drives the page as a headless browser.
+
+<Aside type="note" title="Browser compatibility">
+  The Inquest extension and loopback MCP Bridge target **Google Chrome (Manifest V3)**. Browser-internal pages such as `chrome://`, `chrome-extension://`, `about:`, and Chrome Web Store domains cannot be inspected.
+</Aside>
+
+## Loopback Architecture
+
+Each agent session runs `@judexlabs/inquest-mcp` as a local `stdio` MCP server acting as a transparent **Protocol v3** (`jsonrpc-2.0`) relay. Multiple agent windows elect one loopback WebSocket hub on `127.0.0.1` (default port `17395`) while sibling processes connect as authenticated relays.
+
+```text
++-----------------------------------+     stdio (JSON-RPC 2.0)       +-------------------------------------+
+|  Coding Agent Harness             | <----------------------------> |  @judexlabs/inquest-mcp             |
+|  Antigravity / Claude Code /      |                                |  Transparent Relay (hub or relay)   |
+|  Codex / dsh / Other MCP Clients  |                                |  mcp-bridge.json & tools-cache.json |
++-----------------------------------+                                +------------------+------------------+
+                                                                                        |
+                                                                ws://127.0.0.1:<port>   |
+                                                                Protocol v3 · locked    | (/client & /extension)
+                                                                                        v
+                                                                     +------------------+------------------+
+                                                                     |  Google Chrome + Inquest Extension  |
+                                                                     |  (0.5.0+ · MCP Bridge enabled)      |
+                                                                     +------------------+------------------+
+                                                                                        |
+                                                                allowlisted origins     | (auto: localhost,
+                                                                on demand               |  127.0.0.1, [::1])
+                                                                                        v
+                                                                     +------------------+------------------+
+                                                                     |  Live Rendered Tab DOM              |
+                                                                     |  No headless clone; no focus steal  |
+                                                                     +-------------------------------------+
+```
+
+- **Localhost only:** The hub binds explicitly to `127.0.0.1` (never `0.0.0.0`) and rejects unauthorized WebSocket upgrade origins.
+- **Zero-secret plugin model:** On first boot, `@judexlabs/inquest-mcp` automatically creates `~/.inquest/mcp-bridge.json` (`0600` permissions inside a `0700` `~/.inquest/` directory) and enforces a strict first-pair lock (`pairedExtensionOrigin`). No credentials ever live inside `.mcp.json`, marketplace manifests, or harness config files.
+- **Multi-process failover & dynamic tool cache:** When multiple coding agent sessions run simultaneously, the first server binds as the loopback hub and additional instances connect as authenticated relays over `/client`, promoting cleanly if the hub exits. After pairing/auth, the hub transparently relays standard MCP JSON-RPC 2.0 `tools/list`, `tools/call`, and `notifications/tools/list_changed` frames while persisting `~/.inquest/tools-cache.json` (`0600`, max `262144` bytes) so `tools/list` responds immediately even before Chrome connects.
+- **Protocol v3 compatibility:** `@judexlabs/inquest-mcp` requires Chrome extension **`0.5.0+`** speaking Protocol v3 (`bridgeProtocolVersion = 3`). Earlier extension releases return `PROTOCOL_MISMATCH` (WebSocket close code `4003`).
+
+## How Inquest Compares to Playwright & Chrome DevTools MCP
+
+Inquest complements — rather than replaces — browser automation and DevTools debugging servers:
+
+| Capability | Inquest MCP Bridge | Playwright MCP | Chrome DevTools MCP |
+| --- | --- | --- | --- |
+| Primary role | Deterministic UI judge, design dossier, Probe handoff, and WCAG-guarded theme sandbox | End-to-end navigation, clicking, typing, and scripted flow automation | Low-level DevTools console, network, performance, and DOM debugging |
+| Target session | Live authenticated **Google Chrome** tabs you already have open | Typically fresh or managed browser contexts | Attached browser tab via CDP |
+| Mutates user navigation? | **No** — never clicks, types, navigates, or resizes the viewport | Yes — drives interactions and routes | Possible via evaluation or navigation commands |
+| Steals tab focus? | **No** — `inquest_capture_viewport` fails with `TAB_NOT_ACTIVE` if unfocused | Varies by context | Varies by attach mode |
+| Built-in UI audit verdict | Yes — <UpstreamCount source="inquest-mcp" metric="rules" /> deterministic rules across 5 groups | No | No |
+| Live pinned Probe handoff | Yes — reads element box model, CSSOM rules, and peer distances | No | Manual selector inspection |
+| Reversible theme sandbox | Yes — 5 presets, WCAG contrast safeguards, and `:root` CSS output | No | Manual CSS editing |
+
+Pair Inquest with Playwright MCP when an agent needs to **drive** flows and with Inquest when an agent needs to **judge** layout, overflow, occlusion, contrast, spacing, and visual polish on the resulting live state.
+
+## Documentation Map
+
+<CardGrid>
+  <Card title="Installation" icon="rocket">
+    Install `@judexlabs/inquest-mcp` and the `inquest` skill across Antigravity, Claude Code, Codex, DeepSeek Harness (`dsh`), or other MCP clients — including the local checkout fallback for contributors.
+
+    [Open Installation →](/docs/mcp/installation)
+  </Card>
+  <Card title="Bridge Pairing" icon="setting">
+    Enable MCP Bridge in Popup, Side Panel, or Options `#mcp` for zero-copy one-click pairing with auto-managed `0600` `~/.inquest/mcp-bridge.json`, a strict first-pair lock, and origin allowlists.
+
+    [Open Bridge Pairing →](/docs/mcp/pairing)
+  </Card>
+  <Card title="Tools Reference" icon="open-book">
+    Complete schema reference for all <UpstreamCount source="inquest-mcp" metric="mcpTools" /> `inquest_*` MCP tools, parameters, defaults, return shapes, and page impact.
+
+    [Open Tools Reference →](/docs/mcp/tools)
+  </Card>
+  <Card title="Workflows" icon="puzzle">
+    Standard agent loops for silent re-verification (`showOverlay: false`), live Probe handoff, and reversible Theme Sandbox previews.
+
+    [Open Workflows →](/docs/mcp/workflows)
+  </Card>
+  <Card title="Troubleshooting & Protocol" icon="warning">
+    Remediation table for all <UpstreamCount source="inquest-mcp" metric="errorCodes" /> `McpErrorCode` values plus an overview of Protocol v3 transparent relay frames, `~/.inquest/tools-cache.json`, and WebSocket close codes.
+
+    [Open Troubleshooting →](/docs/mcp/troubleshooting)
+  </Card>
+</CardGrid>

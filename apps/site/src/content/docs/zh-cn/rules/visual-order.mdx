@@ -1,0 +1,239 @@
+---
+title: 视觉秩序
+description: 6 条 Warn 级别视觉秩序规则参考——对比度、图片变形、调色板混乱、间距韵律、微错位与层级过弱。
+---
+
+**分组 ID：** `visual-order` · **默认严重级别：** <Badge text="Warn" variant="caution" /> · **规则数量：** `6`
+
+视觉秩序规则用于发现可读性、图像比例、色彩协调性、对齐精度、间距节奏与排版层级方面的问题。请结合实际渲染页面审查每条发现项——[Theme Sandbox](/zh-cn/docs/workflows/theme-sandbox) 可帮助您实时预览色彩与对比度调整效果。
+
+---
+
+## `style/low-contrast`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `style` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 评估渲染文本前景色与其实际有效背景色之间的亮度对比度是否不足。
+
+**用户体验影响：** 低对比度文本容易造成视觉疲劳，在强光环境下、低对比度显示屏上或对于低视力及色觉障碍读者而言几乎无法辨认。WCAG 2.1 SC 1.4.3 规定普通文本最低对比度为 4.5:1、大号文本为 3:1；SC 1.4.6 则提出 7:1 与 4.5:1 的增强目标。
+
+**常见成因：**
+
+- 浅灰色图注、占位符或辅助元信息直接叠放在米白或浅着色背景表面上。
+- 半透明文字（`opacity: 0.4`）或饱和度过低的强调色置于深色或中间调背景之上。
+- 直接覆盖在图片或渐变背景上的文字缺少足够不透明度的遮罩层（scrim）。
+
+**实用 CSS 修复方案：**
+
+```css
+:root {
+  --text-muted-light: #4f5360;
+  --text-muted-dark: #a0a3ad;
+}
+
+.hero-overlay {
+  background: linear-gradient(to top, rgb(15 16 19 / 0.85), rgb(15 16 19 / 0.2));
+}
+```
+
+**相关规范：**
+
+- WCAG 2.1 SC 1.4.3 — [Contrast (Minimum)](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html)
+- WCAG 2.1 SC 1.4.6 — [Contrast (Enhanced)](https://www.w3.org/WAI/WCAG21/Understanding/contrast-enhanced.html)
+- MDN — [Color contrast](https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Understanding_WCAG/Perceivable/Color_contrast)
+
+---
+
+## `layout/distorted-image`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `layout` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 检测渲染宽高比与原始固有宽高比明显偏离的 `<img>` 元素，防止图像被拉长或压扁。
+
+**用户体验影响：** 变形的头像、被压扁的品牌 Logo 以及扭曲的商品图片会显著降低界面质感，并丢失图像细节。
+
+**常见成因：**
+
+- 同时为 `<img>` 指定固定 `width` 与固定 `height`，却未设置 `object-fit`。
+- Flexbox 或 Grid 容器沿交叉轴拉伸了图片子元素。
+- 在竖版卡片占位槽中替换了横版源图片，但未相应调整宽高比处理策略。
+
+**实用 CSS 修复方案：**
+
+```css
+.avatar,
+.card-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.brand-logo {
+  height: 2rem;
+  width: auto;
+  object-fit: contain;
+}
+```
+
+**相关规范：**
+
+- W3C CSS Images 3 — [`object-fit`](https://www.w3.org/TR/css-images-3/#the-object-fit)
+- MDN — [`object-fit`](https://developer.mozilla.org/en-US/docs/Web/CSS/object-fit)
+- MDN — [`aspect-ratio`](https://developer.mozilla.org/en-US/docs/Web/CSS/aspect-ratio)
+
+---
+
+## `style/palette-disorder`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `style` · **作用域：** `inquest-only`
+
+**检查内容：** 审查页面在表面、文本、边框与强调色上实际渲染的调色板，找出过多近似色阶或互相冲突的色相，避免破坏整体视觉一致性。
+
+**用户体验影响：** 零散、缺乏体系的颜色会模糊主操作、中性界面框架与状态指示之间的边界，使界面更难快速扫视理解。
+
+**常见成因：**
+
+- 在各个组件中零散硬编码十六进制色值，而未引用统一的 CSS Token。
+- 在相邻的卡片、顶栏和边框之间混用冷灰与暖灰中性色。
+- 在缺乏明确语义分工的情况下同时使用多种彼此竞争的品牌强调色。
+
+**实用 CSS 修复方案：**
+
+```css
+:root {
+  --surface: oklch(0.98 0.005 90);
+  --surface-subtle: oklch(0.94 0.006 90);
+  --ink: oklch(0.18 0.01 260);
+  --accent: oklch(0.55 0.19 28);
+}
+```
+
+**相关规范：**
+
+- W3C CSS Color 4 — [OKLCH Color Notation](https://www.w3.org/TR/css-color-4/#ok-lab-ok-lch)
+- MDN — [`oklch()`](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)
+
+---
+
+## `layout/spacing-rhythm`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `layout` · **作用域：** `inquest-only`
+
+**检查内容：** 检验同级卡片、区块与重复布局项之间的间距间隔，识别破坏视觉分组的杂乱或不一致空隙。
+
+**用户体验影响：** 参差不齐的间距会让本不相关的元素显得成组、相关元素反而显得割裂，从而降低高密度布局的信息理解效率。
+
+**常见成因：**
+
+- 随意组合临时外边距（如 `margin-bottom: 13px`、`19px`、`26px`），未使用统一的间距阶梯。
+- 在嵌套组件中混用外层容器 padding 与子元素 margin，导致外侧间距意外翻倍。
+- 使用空的占位 `<div>` 节点代替 CSS `gap`。
+
+**实用 CSS 修复方案：**
+
+```css
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem;
+}
+
+.stack > * + * {
+  margin-block-start: 1rem;
+}
+```
+
+**相关规范：**
+
+- W3C CSS Box Alignment 3 — [Gaps Between Boxes](https://www.w3.org/TR/css-align-3/#gaps)
+- MDN — [`gap`](https://developer.mozilla.org/en-US/docs/Web/CSS/gap)
+
+---
+
+## `layout/micro-misalignment`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `layout` · **作用域：** `inquest-only`
+
+**检查内容：** 检测按行或按列排列的同级元素沿共享边缘或轴线“几乎对齐但未完全对齐”的细微偏移。
+
+**用户体验影响：** 差之毫厘的偏移会显得像是无意失误与视觉噪点，在导航栏、工具栏、表单行与卡片网格中造成微妙的不适感。
+
+**常见成因：**
+
+- 某一个同级元素比相邻元素多了一条边框、行高不一致或左右/上下不对称的 padding。
+- 混用了 `inline-block` 基线对齐与 Flexbox 对齐。
+- 使用临时性的 `margin-top` 或 `top` 微调来手动居中文字旁的图标。
+
+**实用 CSS 修复方案：**
+
+```css
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+```
+
+**相关规范：**
+
+- W3C CSS Box Alignment 3 — [CSS Box Alignment Module Level 3](https://www.w3.org/TR/css-align-3/)
+- MDN — [CSS Box Alignment](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_box_alignment)
+
+---
+
+## `style/weak-hierarchy`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `style` · **作用域：** `inquest-only`
+
+**检查内容：** 评估页面中的主标题、副标题与正文之间是否建立了清晰的视觉层级与语义区分。
+
+**用户体验影响：** 扁平缺乏对比的排版会让视觉读者难以快速扫读；当标题字号、字重或 HTML 标题标签（`<h1>`–`<h6>`）未能反映真实内容结构时，辅助技术用户的导航体验也会受损。
+
+**常见成因：**
+
+- 标题的字号和字重与正文段落过于接近。
+- 使用 `<div>` 或 `<p>` 充当区块标题，而非语义化的 `<h1>`–`<h6>` 标签。
+- 仅为了视觉大小而随意跳级使用标题标签，而不是用 CSS 为语义化标签定义样式。
+
+**实用 CSS 与 HTML 修复方案：**
+
+```html
+<main>
+  <h1>Account Settings</h1>
+  <section>
+    <h2>Security</h2>
+    <p>Manage passwordless sign-in and active sessions.</p>
+  </section>
+</main>
+```
+
+```css
+h1 {
+  font-size: clamp(1.75rem, 2.5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+body {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+```
+
+**相关规范：**
+
+- WCAG 2.1 SC 1.3.1 — [Info and Relationships](https://www.w3.org/WAI/WCAG21/Understanding/info-and-relationships.html)
+- WCAG 2.1 SC 2.4.6 — [Headings and Labels](https://www.w3.org/WAI/WCAG21/Understanding/headings-and-labels.html)
+- MDN — [Heading elements (`<h1>`–`<h6>`)](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements)

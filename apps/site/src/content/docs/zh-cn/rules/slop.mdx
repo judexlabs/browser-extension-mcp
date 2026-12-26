@@ -1,0 +1,130 @@
+---
+title: 低质模板信号
+description: 4 条 Warn 级别低质模板信号规则参考——占位或失效交互、虚假实时遥测、眉标胶囊堆砌与过度 AI 装饰效果。
+---
+
+**分组 ID：** `slop` · **默认严重级别：** <Badge text="Warn" variant="caution" /> · **规则数量：** `4`
+
+低质模板信号规则用于捕获常见于未经打磨的生成式界面的反模式：这类界面在静态截图中看似完整，但在真实使用中会损害交互可靠性、信息清晰度、无障碍体验与动效克制性。
+
+---
+
+## `slop/placeholder-or-dead-affordance`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `slop` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 标记带有占位目标（例如裸井号锚点或脚本空协议链接）或缺少真实跳转目标/交互处理逻辑的链接、按钮与操作控件。
+
+**用户体验影响：** 失效链接和无响应按钮会立刻破坏用户信任，干扰屏幕阅读器导航，并在生产构建中暴露未完成的脚手架代码。
+
+**常见成因：**
+
+- 从原型稿遗留下的占位锚点或空操作 URL。
+- 在对应路由或事件处理函数尚未实现前，先渲染外观看似可点击的卡片或次级操作按钮。
+
+**实用 HTML 修复方案：**
+
+```html
+<!-- 指向真实目标路由，或在功能就绪前移除该控件 -->
+<a href="/zh-cn/docs/quick-start">开始快速上手</a>
+```
+
+**相关规范：**
+
+- W3C HTML Standard — [The `a` element](https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element)
+- MDN — [`<a>`: The Anchor element](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a)
+
+---
+
+## `slop/fake-live-telemetry`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `slop` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 标记持续脉冲闪烁的状态圆点、带有“实时”暗示的动画徽章，或缺乏真实状态语义的装饰性闪烁指示器。
+
+**用户体验影响：** 持续闪烁的动效会分散阅读注意力、与 WCAG 2.1 SC 2.2.2 的动态内容控制原则冲突，并误导用户将静态宣传文案误认为真实系统状态。
+
+**常见成因：**
+
+- 在静态标题或版本号旁放置无限脉冲动画圆点。
+- 为装饰性圆点赋予实时暗示，却未绑定真实状态变化或 `status` 语义角色。
+
+**实用 HTML/CSS 修复方案：**
+
+```html
+<!-- 使用清晰的静态文本，或在真实状态变化时绑定 status 语义区域 -->
+<span role="status">已连接</span>
+```
+
+**相关规范：**
+
+- WCAG 2.1 SC 2.2.2 — [Pause, Stop, Hide](https://www.w3.org/WAI/WCAG21/Understanding/pause-stop-hide.html)
+- WAI-ARIA `status` — [status role](https://www.w3.org/TR/wai-aria-1.2/#status)
+
+---
+
+## `slop/eyebrow-pill-spam`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `slop` · **作用域：** `inquest-only`
+
+**检查内容：** 检测在页面各章节标题上方反复堆砌装饰性全大写胶囊标签的模式。
+
+**用户体验影响：** 每个标题上方都重复出现相同的胶囊标签，会稀释真正具备语义价值的徽章信号、拉高页面垂直长度，并削弱而非强化文档层级。
+
+**常见成因：**
+
+- 套用通用落地页模板，为每一个章节标题机械添加大写胶囊前缀。
+- 用装饰性胶囊重复紧随其后的标题中已经表达过的词汇。
+
+**实用 CSS 修复方案：**
+
+```css
+/* 通过清晰的字号与留白建立章节层级 */
+.section-heading {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+```
+
+**相关规范：**
+
+- WCAG 2.1 SC 1.3.1 — [Info and Relationships](https://www.w3.org/WAI/WCAG21/Understanding/info-and-relationships.html)
+- MDN — [`text-transform`](https://developer.mozilla.org/en-US/docs/Web/CSS/text-transform)
+
+---
+
+## `slop/heavy-ai-decoration`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `slop` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 标记典型于未经精修的模板输出中的过度装饰效果，例如全局 `transition: all` 声明、叠加模糊/发光滤镜或过于沉重的表面修饰。
+
+**用户体验影响：** 对所有 CSS 属性启用过渡会在状态切换时触发不必要的布局与重绘开销，而叠加模糊与发光阴影会干扰内容层级并消耗 GPU 资源。
+
+**常见成因：**
+
+- 使用 `transition: all` 而未将过渡属性收敛到 `transform`、`opacity` 等合成友好属性。
+- 在中性卡片与按钮上叠加厚重模糊滤镜与高亮投影。
+
+**实用 CSS 修复方案：**
+
+```css
+.action-button {
+  transition-property: transform, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-button {
+    transition: none;
+  }
+}
+```
+
+**相关规范：**
+
+- W3C CSS Transitions 1 — [CSS Transitions](https://www.w3.org/TR/css-transitions-1/)
+- W3C Filter Effects 1 — [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/)
+- MDN — [`transition-property`](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-property)

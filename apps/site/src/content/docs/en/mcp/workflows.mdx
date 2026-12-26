@@ -1,0 +1,112 @@
+---
+title: MCP Agent Workflows
+description: Proven multi-step workflows for silent UI verification, live Element Probe handoff, DesignSpec checks, Review Notes, SEO/GEO audits, and Theme Sandbox previews.
+---
+
+The canonical `inquest` skill routes agent requests to multi-step workflows covering visual audits, live Probe handoffs, theme previews, `design-spec` contracts, `review-notes` triage, and `seo-geo` verification.
+
+<Aside type="note" title="Browser compatibility">
+  These MCP workflows target **Google Chrome (Manifest V3)**. Browser-internal pages (`chrome://`, `chrome-extension://`, `about:`) are blocked with `RESTRICTED_PAGE`.
+</Aside>
+
+## 1. Audit & Verification Loop
+
+Use this loop to audit live tabs, investigate defects, and verify source-code fixes without guessing from CSS or JSX.
+
+<Steps>
+
+1. **Discover the target tab**
+
+   Call `inquest_list_tabs` to inspect authorized `localhost` and allowlisted tabs. If multiple tabs match, prefer the `active: true` tab or pass an explicit `tabId` on subsequent calls.
+
+   Optionally run `inquest_get_page_state({ includeAiCritique: true })` first to read cached verdict counts, dossier readiness, `DesignSpec` summary, Review Notes summary, theme preview state, and any Stage 3 AI critique already generated in the extension.
+
+2. **Run deterministic Audit & extract dossier**
+
+   Call `inquest_run` (defaults: `includeDossier: true`, `showOverlay: true`). Narrow scope with `ruleGroups` when iterating on one category (all <UpstreamCount source="inquest-mcp" metric="rules" /> rules across 5 groups):
+
+   - `hard-defects`: `layout/horizontal-overflow`, `layout/silent-text-clipping`, `layout/hit-test-occlusion`, `layout/element-collision`
+   - `visual-order`: `style/low-contrast`, `layout/distorted-image`, `style/palette-disorder`, `layout/spacing-rhythm`, `layout/micro-misalignment`, `style/weak-hierarchy`
+   - `interaction-craft`: `layout/small-touch-target`, `layout/stacking-z-index`, `interaction/missing-state-feedback`, `interaction/form-usability`
+   - `design-drift`: `design-drift/color-token-bypass`, `design-drift/typography-drift`, `design-drift/radius-scale-drift`, `design-drift/forbidden-pattern`
+   - `slop`: `slop/placeholder-or-dead-affordance`, `slop/fake-live-telemetry`, `slop/eyebrow-pill-spam`, `slop/heavy-ai-decoration`
+
+   If you only need design tokens, color roles, typography, or layout regions without running rules, call `inquest_get_dossier`.
+
+3. **Visual inspection & defect handoff**
+
+   Call `inquest_capture_viewport` only when visual or aesthetic judgment requires rendered pixels (overlays are hidden by default unless `includeOverlays: true`). To point the user to one defect in Chrome, call `inquest_focus_target` with either `{ findingId }` or `{ selector }` — never both.
+
+4. **Edit & silent re-verification**
+
+   Fix the issue in source code and wait for HMR or rebuild. Then re-run:
+
+   ```json
+   {
+     "showOverlay": false
+   }
+   ```
+
+   Calling `inquest_run({ showOverlay: false })` verifies that target findings are resolved and `vetoCount`/`warnCount` did not regress **without** flashing red boxes or canceling an active Probe session. Call `inquest_clear_overlay` when finished unless the user asks to keep annotations visible (Review Notes stay preserved unless `clearNotes: true`).
+
+</Steps>
+
+## 2. Live Probe Handoff
+
+Use this workflow when the user selects or pins an element in Chrome with [Element Probe](/docs/workflows/element-probe) and asks your agent to inspect, measure, or modify it.
+
+<Steps>
+
+1. **Read the live pinned Probe (omit `selector`)**
+
+   Call `inquest_probe_element` **without** `selector` (pass `{}` or `{ tabId }`, optionally `detail: 'full'` and `includeSourceHints: true`). Inquest resolves the element currently pinned in Chrome — plus any pinned peer element — and returns box model dimensions, computed styles, same-origin CSSOM rules, framework hints, and automatic pairwise `distance` measurements.
+
+2. **Handle unpinned or detached nodes**
+
+   - On **`NO_PINNED_PROBE`**: call `inquest_probe_element` with an explicit CSS `selector` (plus optional `compareToSelector`, `detail: 'summary' | 'full'`, and `highlight: true`), or ask the user to re-pin the element in Probe.
+   - On **`ELEMENT_NOT_FOUND`**: call `inquest_get_dossier` or `inquest_run` to inspect live selectors and regions, or confirm the current route or modal state.
+
+</Steps>
+
+## 3. Theme Sandbox Preview
+
+Use this workflow to test palette adjustments, light/dark modes, and WCAG contrast repairs live before editing project stylesheets.
+
+<Steps>
+
+1. **Inspect current tokens & palette**
+
+   Call `inquest_get_dossier` first to read the page's active `:root` CSS custom properties, sampled palette roles, and current mode.
+
+2. **Preview a preset or custom patch**
+
+   Call `inquest_preview_theme` with either a built-in **`presetId`** (`local-fix`, `warm-editorial`, `precision-slate`, `deep-obsidian`, or `high-contrast`) or a custom **`patch`** (`name`, `targetMode`, `rationale`, `roles`, and optional `tokenOverrides`).
+
+3. **Inspect WCAG guardrails & toggle before/after**
+
+   Check `wcagAdjusted` and `wcagNotes` in the tool response to see whether any color pairing was automatically adjusted to preserve WCAG 2.1 contrast minimums. Toggle the live comparison without losing the active patch:
+
+   ```json
+   {
+     "comparingOriginal": true
+   }
+   ```
+
+4. **Commit CSS or restore**
+
+   When approved, adapt the returned `:root` CSS variables into the project's stylesheet or theme tokens. Finish by calling `inquest_restore_theme` (or `inquest_clear_overlay`).
+
+</Steps>
+
+## 4. DesignSpec, Review Notes & SEO/GEO Loops
+
+- **`design-spec`:** Call `inquest_get_design_spec` to see whether the active origin uses a bound `DesignSpec` contract or automatic `:root` baseline mode. Use `inquest_set_design_spec` (with exactly one of `spec`, `rawText`, `lockCurrentPage`, or `clear`) to keep `design-drift/*` checks aligned with project tokens.
+- **`review-notes`:** Call `inquest_get_review_notes({ status: 'open' })` to list user-pinned route feedback, apply fixes in source code, re-verify silently, and mark handled notes with `inquest_resolve_review_notes`.
+- **`seo-geo`:** Call `inquest_run_seo_geo` (with `environmentMode: 'auto' | 'dev' | 'prod'`, `pageType: 'auto' | 'article' | 'landing' | 'product'`, and optional `includeNetworkProbes`) to verify all <UpstreamCount source="inquest-mcp" metric="seoGeoChecks" /> deterministic checks in [SEO / GEO Audit](/docs/workflows/seo-geo). Use `inquest_get_seo_geo_report` afterward to inspect cached results without repeating network probes.
+
+## Mandatory Agent Guardrails
+
+- Pass `showOverlay: false` when re-verifying edits unless the user explicitly asks for overlays.
+- Never steal tab focus on `TAB_NOT_ACTIVE`; ask the user to activate the tab in Chrome and retry.
+- Clean up transient overlays and previews with `inquest_clear_overlay` or `inquest_restore_theme` when finished (do not pass `clearNotes: true` unless requested).
+- Never read, print, log, or commit the pairing token in `~/.inquest/mcp-bridge.json`, and do not edit `~/.gemini/config/config.json`.

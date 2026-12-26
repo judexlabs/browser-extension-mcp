@@ -1,0 +1,175 @@
+---
+title: 硬性缺陷
+description: 4 条 Veto 级别硬性缺陷规则参考——横向溢出、静默文本截断、点击命中遮挡与元素碰撞。
+---
+
+**分组 ID：** `hard-defects` · **默认严重级别：** <Badge text="Veto" variant="danger" /> · **规则数量：** `4`
+
+硬性缺陷会破坏页面布局完整性、在毫无提示的情况下截断可读内容、阻挡指针点击交互，或导致可见元素相互重叠。在进行视觉细节打磨之前，请优先解决此类问题。
+
+---
+
+## `layout/horizontal-overflow`
+
+<Badge text="Veto" variant="danger" /> · **类别：** `layout` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 检测渲染内容超出视口或滚动容器水平边界的元素与文档布局，避免出现意外的横向滚动或内容被推到屏幕之外。
+
+**用户体验影响：** 横向滚动条会破坏正常的二维阅读流，在窄屏或放大视图下将操作按钮挤出可视区域，并违背 WCAG 2.1 SC 1.4.10 对内容重排的要求（标准要求在等效 320 CSS 像素宽度下无需横向滚动）。
+
+**常见成因：**
+
+- 在容器、表格或代码块上使用固定像素宽度（如 `width: 600px`），而非自适应流体宽度。
+- Flex 或 Grid 子项缺少 `min-width: 0`，导致长 URL 或连续无空格文本无法收缩。
+- 负水平外边距或过大的 `translateX()` 位移超出了页面边界。
+- 宽表格或 `<pre>` 代码块未包裹在独立的可滚动容器内。
+
+**实用 CSS 修复方案：**
+
+```css
+.flex-item,
+.grid-item {
+  min-width: 0;
+}
+
+.media {
+  max-width: 100%;
+  height: auto;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+```
+
+**相关规范：**
+
+- W3C CSS Overflow 3 — [CSS Overflow Module Level 3](https://www.w3.org/TR/css-overflow-3/)
+- WCAG 2.1 SC 1.4.10 — [Reflow](https://www.w3.org/WAI/WCAG21/Understanding/reflow.html)
+- MDN — [`overflow-x`](https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-x)
+
+---
+
+## `layout/silent-text-clipping`
+
+<Badge text="Veto" variant="danger" /> · **类别：** `layout` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 标记渲染字形超出裁剪盒（`overflow: hidden` / `overflow: clip`）范围，却未设置省略号（`text-overflow: ellipsis`）或显式多行截断等视觉提示的文本容器。
+
+**用户体验影响：** 静默截断会在没有任何视觉线索的情况下隐藏关键标签、数字、按钮文案或较长的多语言译文，用户无法判断文字是完整显示还是在单词中间被硬生生切掉。
+
+**常见成因：**
+
+- 为卡片、徽章或导航选项卡设置了固定 `height`，一旦文字换行或字号增大就会溢出被裁。
+- 在直接承载文本且没有留足内边距或缓冲空间的容器上使用 `overflow: hidden` 来裁切边框或阴影。
+- 窄列中的连续长字符串配合了 `white-space: nowrap`，却未配置 `text-overflow: ellipsis`。
+
+**实用 CSS 修复方案：**
+
+```css
+/* 首选：允许文本自然换行 */
+.card-title {
+  height: auto;
+  overflow-wrap: anywhere;
+}
+
+/* 有意为之的单行截断，并给出省略号提示 */
+.tab-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 有意为之的多行截断 */
+.summary-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+```
+
+**相关规范：**
+
+- W3C CSS Overflow 3 — [Overflow Properties](https://www.w3.org/TR/css-overflow-3/#overflow-properties)
+- MDN — [`text-overflow`](https://developer.mozilla.org/en-US/docs/Web/CSS/text-overflow)
+- MDN — [`line-clamp`](https://developer.mozilla.org/en-US/docs/Web/CSS/line-clamp)
+
+---
+
+## `layout/hit-test-occlusion`
+
+<Badge text="Veto" variant="danger" /> · **类别：** `layout` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 检测点击/轻触热区在命中测试（hit-test）栈中被上层渲染元素拦截的交互控件（按钮、链接、输入框等）。
+
+**用户体验影响：** 按钮或链接在视觉上看起来完全可点击，但用户点击或轻触时要么毫无反应，要么误触发了不可见的背景蒙层、吸顶顶栏、装饰性包裹层或重叠徽章。
+
+**常见成因：**
+
+- 覆盖在控件上方的装饰性伪元素（`::before` / `::after`）或渐变遮罩未设置 `pointer-events: none`。
+- 吸顶顶栏、Cookie 横幅或浮动组件遮挡了滚动后的交互内容。
+- 已关闭的弹窗、提示框或过渡层仍保留在 DOM 中且未关闭指针事件捕获。
+
+**实用 CSS 修复方案：**
+
+```css
+.decorative-scrim,
+.card::after {
+  pointer-events: none;
+}
+
+.sticky-header {
+  z-index: 20;
+}
+
+:target,
+[id] {
+  scroll-margin-top: 5rem;
+}
+```
+
+**相关规范：**
+
+- W3C CSSOM View — [`elementsFromPoint()`](https://www.w3.org/TR/cssom-view-1/#dom-document-elementsfrompoint)
+- MDN — [`pointer-events`](https://developer.mozilla.org/en-US/docs/Web/CSS/pointer-events)
+- MDN — [`Document.elementsFromPoint()`](https://developer.mozilla.org/en-US/docs/Web/API/Document/elementsFromPoint)
+
+---
+
+## `layout/element-collision`
+
+<Badge text="Veto" variant="danger" /> · **类别：** `layout` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 识别渲染边界框发生意外重叠与碰撞的同级或相邻可见布局元素，防止内容被遮盖或视觉分隔失效。
+
+**用户体验影响：** 相互重叠的标题、徽章、按钮与卡片会变得难以阅读且版面破损——尤其是在不同语言文案长度、动态数据状态或不同视口宽度下更容易暴露。
+
+**常见成因：**
+
+- 对本应处于常规文档流（Flexbox 或 CSS Grid）中的布局内容滥用 `position: absolute`。
+- 负外边距把相邻区块拉拽到彼此上方。
+- 固定高度搭配不断增长的子内容或动态加载的网页字体尺寸变化。
+
+**实用 CSS 修复方案：**
+
+```css
+/* 让元素保持在常规文档流中并使用明确的间距 */
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* 优先使用 min-height 而非僵化的固定高度 */
+.card {
+  min-height: 8rem;
+  height: auto;
+}
+```
+
+**相关规范：**
+
+- W3C CSS Box Model 3 — [CSS Box Model Module Level 3](https://www.w3.org/TR/css-box-3/)
+- MDN — [Introduction to the CSS basic box model](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_box_model/Introduction_to_the_CSS_box_model)

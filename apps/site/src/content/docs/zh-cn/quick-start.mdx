@@ -1,0 +1,55 @@
+---
+title: 快速开始
+description: 在本地开发服务器上运行首个 3 分钟 Inquest 验证闭环——页面审计、判定高亮、Element Probe 检查与现场清理。
+---
+
+无需离开浏览器，也无需改动源码，约三分钟即可在 `localhost`（或任意 `http://` / `https://` 站点）上完成一次实时页面验证。
+
+## 前置条件
+
+- 已安装并启用 Inquest 扩展的 **Google Chrome**。
+- 一个正在运行的本地应用（例如 `http://localhost:3000` 或 `http://localhost:5173`）或任意标准网页。
+
+## 首次验证闭环
+
+<Steps>
+
+1. **打开目标页面**
+
+   在当前活动标签页中打开待验证页面。Inquest 可直接作用于已登录页面、打开中的弹窗以及开启热更新（HMR）的本地开发服务器。浏览器内部受限页面（`chrome://`、`about:`、扩展商店等）无法执行检查。
+
+2. **运行审计**
+
+   点击浏览器工具栏中的 Inquest 图标并触发**审计**（也可以先打开 **Side Panel** 再触发）。Inquest 会针对当前渲染出的 DOM 执行全部 <UpstreamCount source="inquest-mcp" metric="rules" /> 条确定性规则，并在页面上为检出的问题绘制高亮标记。
+
+3. **查看判定结果与页面高亮**
+
+   在 Side Panel 中按严重级别查看问题列表：
+
+   - **Veto** — 硬性结构缺陷，如[横向溢出](/zh-cn/docs/rules/hard-defects#layouthorizontal-overflow)、[静默文本截断](/zh-cn/docs/rules/hard-defects#layoutsilent-text-clipping)、[点击命中遮挡](/zh-cn/docs/rules/hard-defects#layouthit-test-occlusion)或[元素碰撞](/zh-cn/docs/rules/hard-defects#layoutelement-collision)。
+   - **Warn** — 视觉秩序与交互工艺问题，如[低对比度](/zh-cn/docs/rules/visual-order#stylelow-contrast)、[过小触控目标](/zh-cn/docs/rules/interaction-craft#layoutsmall-touch-target)或[缺少状态反馈](/zh-cn/docs/rules/interaction-craft#interactionmissing-state-feedback)。
+
+   点击任意一条结果即可将页面直接滚动至对应元素。需要修复代码或交给编码 Agent 时，可一键复制结构化摘要作为上下文。
+
+4. **使用 Probe 检查单个元素（`Alt+Shift+P`）**
+
+   按下 `Alt+Shift+P`（或在 Popup 中点击 **Probe**），将鼠标悬停在任意元素上即可实时查看其盒模型几何尺寸、padding / border / margin 辅助线、排版属性、颜色、识别到的框架线索以及单元素诊断结果。
+
+   点击即可**固定**（pin）当前元素；再选择第二个对比元素，还可直接测量两元素之间的成对间距。
+
+5. **修复、复验并清理**
+
+   修改 CSS 或 HTML 标记，待开发服务器热更新后重新运行审计，确认原问题已消除且未引入新缺陷。完成后点击 **Clear**，即可移除全部注入的高亮标记、活跃 Probe 界面以及临时主题预览。
+
+</Steps>
+
+<Aside type="tip" title="快捷键冲突处理">
+  如果 `Alt+Shift+P` 与其他扩展或操作系统快捷键冲突，可在 Chrome 扩展快捷键设置页 `chrome://extensions/shortcuts` 中重新绑定。
+</Aside>
+
+## 延伸阅读
+
+- 在[审计](/zh-cn/docs/workflows/audit)中了解全页审计工作流。
+- 在 [Element Probe](/zh-cn/docs/workflows/element-probe) 中学习元素固定与成对间距测量。
+- 在 [Theme Sandbox](/zh-cn/docs/workflows/theme-sandbox) 中实时预览配色与对比度修复效果。
+- 在 [AI 评审](/zh-cn/docs/workflows/ai-critique)中了解如何配置可选的 BYOK 设计反馈。

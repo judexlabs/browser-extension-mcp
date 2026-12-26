@@ -1,0 +1,69 @@
+---
+title: Theme Sandbox
+description: 实时预览 5 个内置主题预设或自定义 CSS Token 补丁，内置自动 WCAG 对比度保护与一键还原。
+---
+
+**Theme Sandbox** 允许您在不修改项目样式表的前提下，直接在实时网页上测试调色板调整、浅色/深色模式切换以及对比度修复。所有变更均以临时预览样式表的形式注入，可随时在原样与预览之间切换或立即还原。
+
+## 五个内置预设
+
+| 预设 ID | 适用目的 |
+| --- | --- |
+| `local-fix` | 在保留页面原有视觉风格的同时，进行最小化定向微调以解决可读性与对比度问题。 |
+| `warm-editorial` | 面向长文阅读界面的暖纸质感表面与编辑排版对比度层级。 |
+| `precision-slate` | 冷峻利落的中性石板灰配色，适合高密度仪表盘、开发者工具与文档站点。 |
+| `deep-obsidian` | 低眩光深色表面配合克制强调色，适合暗光或深色模式环境。 |
+| `high-contrast` | 强化前景与背景分离度，面向高可读性要求与无障碍审查场景。 |
+
+## 自定义调色板角色与变量覆盖
+
+除内置预设外，Theme Sandbox 还支持针对 `'light'` 或 `'dark'` 模式的自定义主题补丁，使用以下语义角色：
+
+- `canvas` — 页面主背景
+- `surface` — 卡片、面板与容器背景
+- `surfaceSubtle` — 次级凹陷或轻着色表面
+- `textPrimary` — 正文与标题主文字色
+- `textMuted` — 辅助标签、图注与次要文本色
+- `border` — 细线、分隔线与控件边框
+- `accent` — 交互高亮与主操作强调色
+- `accentText` — 位于 `accent` 表面之上的文字色
+
+若您希望直接测试现有设计系统中的变量名，补丁中也可以附带显式的 `:root` CSS 自定义属性覆盖（`tokenOverrides`）。
+
+## 自动 WCAG 对比度保护
+
+每个预设和自定义补丁在应用到页面前都会经过 Inquest 的对比度安全校验。当某组前景色/背景色搭配低于 WCAG 2.1 最低对比度要求时，Inquest 会自动微调该配色以保证预览可读，并反馈以下信息：
+
+- **`wcagAdjusted`** — 指示是否有颜色为满足对比度要求而被自动调整。
+- **`wcagNotes`** — 说明被调整的角色搭配及其调整原因。
+
+## 预览、对比、采用或还原
+
+<Steps>
+
+1. **查看当前 Token**
+
+   先运行一次[审计](/zh-cn/docs/workflows/audit)（或读取页面摘要），掌握当前页面生效中的 `:root` 变量、采样颜色角色以及当前的浅色/深色模式。
+
+2. **应用预设或自定义补丁**
+
+   在 Side Panel 中选择五个预设 ID（`local-fix`、`warm-editorial`、`precision-slate`、`deep-obsidian`、`high-contrast`）之一，或测试自定义角色补丁。
+
+3. **切换原样/预览对比**
+
+   来回切换 **Compare Original**（`comparingOriginal`），在不丢失当前草稿补丁的情况下直观对比修改前后的渲染效果。
+
+4. **导出 CSS 或还原页面**
+
+   确认效果满意后，将生成的 `:root` CSS 自定义属性复制到您的样式表或设计 Token 文件中。否则点击 **Restore**（或 **Clear**）即可移除临时预览样式表，完全恢复原页面。
+
+</Steps>
+
+<Aside type="tip" title="在生产站点上安全预览">
+  Theme Sandbox 仅向当前活动标签页注入可逆的本地 CSS，绝不会修改远程文件、Cookie 或站点本地存储。清理覆盖层即可完整还原页面。
+</Aside>
+
+## 相关指南
+
+- [`style/low-contrast`](/zh-cn/docs/rules/visual-order#stylelow-contrast) — 了解 WCAG 2.1 最低与增强对比度要求。
+- [`style/palette-disorder`](/zh-cn/docs/rules/visual-order#stylepalette-disorder) — 使用 `oklch()` 等感知均匀色彩空间保持色相与中性灰阶协调。

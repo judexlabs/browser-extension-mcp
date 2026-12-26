@@ -1,0 +1,93 @@
+---
+title: MCP 与 Agent 插件
+description: 通过 @judexlabs/inquest-mcp 经由本地回环 WebSocket MCP Bridge 将本地编码 Agent 连接至实时 Google Chrome 标签页。
+---
+
+<Badge text="Open Source · MIT" variant="tip" />
+
+**Inquest MCP Bridge** 通过 [`@judexlabs/inquest-mcp`](https://github.com/judexlabs/inquest)（标准 MCP JSON-RPC 2.0 透明中继）与标准 `inquest` Agent 技能，将本地编码 Agent 连接至您正在使用的 **Google Chrome** 实时标签页。Agent 可以直接检查浏览器中实际渲染的 DOM——完整保留已登录会话、已打开的弹窗、运行时字体以及多步骤交互状态。
+
+所有通信均严格限制在本地回环（`127.0.0.1`）。Inquest 绝不开放公网端口，绝不在插件清单中嵌入密钥，也不会以无头浏览器方式驱动页面。
+
+<Aside type="note" title="浏览器兼容性">
+  Inquest 扩展与本地回环 MCP Bridge 面向 **Google Chrome（Manifest V3）** 构建。浏览器内置页面（如 `chrome://`、`chrome-extension://`、`about:`）以及 Chrome Web Store 域名无法被检查。
+</Aside>
+
+## 回环架构
+
+每个编码 Agent 会话都会将 `@judexlabs/inquest-mcp` 作为本地 `stdio` MCP 服务运行，担任 **Protocol v3**（`jsonrpc-2.0`）透明中继。当多个 Agent 窗口同时存在时，它们会在 `127.0.0.1`（默认端口 `17395`）上选举出一个回环 WebSocket Hub，其余进程则以已认证中继（relay）身份接入。
+
+```text
++-----------------------------------+    stdio (JSON-RPC 2.0)        +-------------------------------------+
+|  编码 Agent 宿主机                 | <----------------------------> |  @judexlabs/inquest-mcp             |
+|  Antigravity / Claude Code /      |                                |  透明中继服务（hub 或 relay）        |
+|  Codex / dsh / Other MCP Clients  |                                |  mcp-bridge.json & tools-cache.json |
++-----------------------------------+                                +------------------+------------------+
+                                                                                        |
+                                                                ws://127.0.0.1:<port>   |
+                                                                Protocol v3 · 首次锁定   | (/client & /extension)
+                                                                                        v
+                                                                     +------------------+------------------+
+                                                                     |  Google Chrome + Inquest 扩展        |
+                                                                     |  （0.5.0+ · 已启用 MCP Bridge）       |
+                                                                     +------------------+------------------+
+                                                                                        |
+                                                                按需授权来源白名单        | (自动放行: localhost,
+                                                                与本地来源               |  127.0.0.1, [::1])
+                                                                                        v
+                                                                     +------------------+------------------+
+                                                                     |  实时渲染的标签页 DOM                 |
+                                                                     |  无无头副本；绝不抢占标签页焦点         |
+                                                                     +-------------------------------------+
+```
+
+- **仅限本地回环：** Hub 显式绑定到 `127.0.0.1`（绝不监听 `0.0.0.0`），并拒绝未授权的 WebSocket 升级来源。
+- **零密钥插件模型：** 首次启动时，`@judexlabs/inquest-mcp` 会自动创建 `~/.inquest/mcp-bridge.json`（`0700` 目录 `~/.inquest/` 内的 `0600` 权限文件），并通过严格首次配对锁（`pairedExtensionOrigin`）保护会话。任何凭据绝不会写入 `.mcp.json`、插件市场清单或宿主机配置文件。
+- **多进程故障转移与动态工具缓存：** 多个编码 Agent 会话并发运行时，首个启动的服务端作为回环 Hub 监听端口，后续实例通过 `/client` 以已认证中继连接；若 Hub 退出，其余实例会平滑接管升级为新 Hub。配对与鉴权完成后，Hub 透明转发标准 MCP JSON-RPC 2.0 的 `tools/list`、`tools/call` 与 `notifications/tools/list_changed` 帧，并将工具描述符持久化至 `~/.inquest/tools-cache.json`（`0600` 权限、上限 `262144` 字节），确保即使在 Chrome 尚未连接时也能即时响应 `tools/list`。
+- **Protocol v3 兼容性：** `@judexlabs/inquest-mcp` 需要支持 Protocol v3（`bridgeProtocolVersion = 3`）的 **`0.5.0+`** Chrome 扩展。旧版本扩展连接时将返回 `PROTOCOL_MISMATCH`（WebSocket 关闭码 `4003`）。
+
+## 与 Playwright 及 Chrome DevTools MCP 的对比
+
+Inquest 与浏览器自动化及 DevTools 调试类 MCP 服务形成互补，而非替代关系：
+
+| 能力维度 | Inquest MCP Bridge | Playwright MCP | Chrome DevTools MCP |
+| --- | --- | --- | --- |
+| 核心定位 | 确定性 UI 判定、设计摘要（Dossier）、Probe 交接与带 WCAG 防护的主题沙盒 | 端到端导航、点击、输入与脚本化流程自动化 | 底层 DevTools 控制台、网络、性能与 DOM 调试 |
+| 目标会话 | 您已打开的实时已登录 **Google Chrome** 标签页 | 通常为全新或受管的浏览器上下文 | 通过 CDP 附加的浏览器标签页 |
+| 是否篡改用户导航？ | **否** — 绝不点击、输入、跳转或调整视口大小 | 是 — 主动驱动交互与路由跳转 | 可能通过执行脚本或导航命令改变状态 |
+| 是否抢占标签页焦点？ | **否** — 未聚焦时 `inquest_capture_viewport` 会返回 `TAB_NOT_ACTIVE` | 视上下文而定 | 视附加模式而定 |
+| 内置 UI 审计判定 | 是 — 覆盖 5 个分组的 <UpstreamCount source="inquest-mcp" metric="rules" /> 条确定性规则 | 否 | 否 |
+| 实时固定 Probe 交接 | 是 — 读取盒模型、CSSOM 规则与成对元素间距 | 否 | 需手动通过选择器检查 |
+| 可逆主题沙盒 | 是 — 5 个内置预设、WCAG 对比度保护与 `:root` CSS 输出 | 否 | 需手动编辑 CSS |
+
+当需要 Agent **驱动**业务操作流程时，使用 Playwright MCP；当需要 Agent 对操作后的实时界面状态**判定**布局、溢出、遮挡、对比度、间距与视觉完成度时，配合使用 Inquest。
+
+## 文档导览
+
+<CardGrid>
+  <Card title="安装指南" icon="rocket">
+    在 Antigravity、Claude Code、Codex、DeepSeek Harness（`dsh`）或其他 MCP 客户端中安装 `@judexlabs/inquest-mcp` 与 `inquest` 技能——含面向贡献者的本地检出构建方式。
+
+    [打开安装指南 →](/zh-cn/docs/mcp/installation)
+  </Card>
+  <Card title="桥接配对" icon="setting">
+    在 Popup、Side Panel 或 Options `#mcp` 中启用 MCP Bridge，通过自动维护的 `0600` 权限 `~/.inquest/mcp-bridge.json`、严格首次配对锁与来源白名单完成零复制一键配对。
+
+    [打开桥接配对 →](/zh-cn/docs/mcp/pairing)
+  </Card>
+  <Card title="工具参考" icon="open-book">
+    查看全部 <UpstreamCount source="inquest-mcp" metric="mcpTools" /> 个 `inquest_*` MCP 工具的完整 Schema、参数、默认值、返回结构与页面影响。
+
+    [打开工具参考 →](/zh-cn/docs/mcp/tools)
+  </Card>
+  <Card title="工作流指南" icon="puzzle">
+    遵循静默复核（`showOverlay: false`）、实时 Probe 交接与可逆 Theme Sandbox 预览的标准 Agent 循环。
+
+    [打开工作流指南 →](/zh-cn/docs/mcp/workflows)
+  </Card>
+  <Card title="故障排查与协议" icon="warning">
+    查阅全部 <UpstreamCount source="inquest-mcp" metric="errorCodes" /> 个 `McpErrorCode` 错误码的排查方案，以及 Protocol v3 透明中继帧、`~/.inquest/tools-cache.json` 与 WebSocket 关闭码说明。
+
+    [打开故障排查 →](/zh-cn/docs/mcp/troubleshooting)
+  </Card>
+</CardGrid>

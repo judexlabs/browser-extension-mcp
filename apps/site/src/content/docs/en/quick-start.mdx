@@ -1,0 +1,55 @@
+---
+title: Quick Start
+description: Run your first 3-minute Inquest verification loop on a localhost dev server — page audit, verdict highlights, Element Probe, and cleanup.
+---
+
+Verify a live page on `localhost` (or any `http://` / `https://` site) in about three minutes without leaving the browser or touching your source code.
+
+## Prerequisites
+
+- **Google Chrome** with the Inquest extension installed and enabled.
+- A running local app (for example `http://localhost:3000` or `http://localhost:5173`) or any standard web page.
+
+## First Verification Loop
+
+<Steps>
+
+1. **Open your target page**
+
+   Navigate to your app in the active tab. Inquest works on authenticated sessions, open modals, and live HMR dev servers. Restricted browser pages (`chrome://`, `about:`, extension stores) cannot be inspected.
+
+2. **Run an Audit**
+
+   Click the Inquest icon in the browser toolbar and run an **Audit** (or open the **Side Panel** and trigger it there). Inquest evaluates all <UpstreamCount source="inquest-mcp" metric="rules" /> deterministic rules against the rendered DOM and paints on-page highlights for detected defects.
+
+3. **Review the verdict and highlights**
+
+   In the Side Panel, inspect findings grouped by severity:
+
+   - **Veto** — Hard structural defects such as [horizontal overflow](/docs/rules/hard-defects#layouthorizontal-overflow), [silent text clipping](/docs/rules/hard-defects#layoutsilent-text-clipping), [hit-test occlusion](/docs/rules/hard-defects#layouthit-test-occlusion), or [element collisions](/docs/rules/hard-defects#layoutelement-collision).
+   - **Warn** — Visual order and interaction craft findings such as [low contrast](/docs/rules/visual-order#stylelow-contrast), [small touch targets](/docs/rules/interaction-craft#layoutsmall-touch-target), or [missing state feedback](/docs/rules/interaction-craft#interactionmissing-state-feedback).
+
+   Click any finding to scroll directly to its target element on the page. Copy the structured summary when you want clean, actionable context for a code fix or coding agent.
+
+4. **Inspect a specific element with Probe (`Alt+Shift+P`)**
+
+   Press `Alt+Shift+P` (or click **Probe** in the Popup) and hover over any element to inspect its box geometry, padding/border/margin guides, typography, colors, detected framework hints, and single-element diagnostics.
+
+   Click to **pin** the element. Select a second peer element when you want pairwise spacing measurements between two elements.
+
+5. **Fix, re-verify, and clear**
+
+   Edit your CSS or markup, let your dev server hot-reload, and re-run Audit to confirm the finding clears without introducing regressions. When you are done, click **Clear** to remove all injected overlays, highlights, active Probe UI, and any temporary theme preview.
+
+</Steps>
+
+<Aside type="tip" title="Keyboard shortcut conflicts">
+  If `Alt+Shift+P` conflicts with another extension or OS shortcut, remap it in Chrome's extension shortcuts settings at `chrome://extensions/shortcuts`.
+</Aside>
+
+## Explore Further
+
+- Deep dive into full-page audits in [Audit](/docs/workflows/audit).
+- Learn pinning and pairwise measurements in [Element Probe](/docs/workflows/element-probe).
+- Preview live palette and contrast fixes in [Theme Sandbox](/docs/workflows/theme-sandbox).
+- Configure optional BYOK design feedback in [AI Critique](/docs/workflows/ai-critique).

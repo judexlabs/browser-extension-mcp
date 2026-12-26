@@ -1,0 +1,78 @@
+---
+title: Bridge Pairing
+description: "Enable zero-copy one-click pairing for the Inquest loopback MCP Bridge in Popup, Side Panel, or Options #mcp, manage origin allowlists, and protect ~/.inquest/mcp-bridge.json."
+---
+
+`@judexlabs/inquest-mcp` automatically creates `~/.inquest/` (`0700` permissions) and `~/.inquest/mcp-bridge.json` (`0600` permissions) on first boot with `{ "port": 17395, "token": "...", "pairedExtensionOrigin": null }`. No file copying, manual permission setup, or secrets inside plugin manifests, MCP client configurations, or git repositories are needed.
+
+<Aside type="note" title="Browser compatibility">
+  The Inquest extension (`0.5.0+` for Protocol v3) and loopback MCP Bridge target **Google Chrome (Manifest V3)**.
+</Aside>
+
+## First-Time Pairing Checklist
+
+<Steps>
+
+1. **Start your agent harness (or open Chrome first)**
+
+   Once your coding agent spawns `@judexlabs/inquest-mcp`, it initializes `~/.inquest/mcp-bridge.json` (`0600`) on loopback port `17395` (`ws://127.0.0.1:<port>`). Starting the extension first also works — it auto-pairs as soon as the MCP server starts.
+
+2. **Enable MCP Bridge for one-click auto-pairing**
+
+   Install and enable the **Inquest** extension in **Google Chrome**, then toggle **MCP Bridge** on in the **Popup**, **Side Panel**, or **Options `#mcp`**. Inquest automatically sends a `pair` handshake to bind the session with zero copying or pasting.
+
+3. **Strict first-pair lock**
+
+   When pairing succeeds, the hub records the paired extension origin in `pairedExtensionOrigin`. All subsequent `pair` attempts — including from another Chrome profile or a reinstalled extension — are rejected with WebSocket close code `4002` (`PAIRING_LOCKED`).
+
+4. **Confirm origin authorization**
+
+   Local development origins are authorized automatically. For non-local URLs, grant explicit per-origin access in the extension before calling inspection tools (see [Origin Allowlist](#origin-allowlist) below).
+
+5. **Verify connectivity**
+
+   Call `inquest_list_tabs` and confirm it returns your authorized open **Google Chrome** tabs without `EXTENSION_NOT_CONNECTED`, `AUTH_FAILED`, or `PAIRING_LOCKED`.
+
+</Steps>
+
+## Origin Allowlist
+
+Inquest separates loopback development origins from external websites so agents only inspect tabs you approve:
+
+| Origin Scope | Authorization Behavior |
+| --- | --- |
+| `localhost` | **Auto-allowed** on any port (`http://` or `https://`). |
+| `127.0.0.1` | **Auto-allowed** on any port (`http://` or `https://`). |
+| `[::1]` | **Auto-allowed** on any port (`http://` or `https://`). |
+| Staging, preview, or production hostnames | **Explicit opt-in required.** Enable **Allow Agent on this site** in the Inquest Popup or Side Panel, or add the exact origin in Options `#mcp`. |
+| Browser-internal pages (`chrome://`, `chrome-extension://`, `about:`, Chrome Web Store) | **Always blocked.** Tools return `RESTRICTED_PAGE` when targeting restricted schemes. |
+
+## Safety Rules
+
+<Aside type="caution" title="Protect credentials and harness configs">
+  - **Never read, print, log, echo, commit, or expose the pairing token** stored in `~/.inquest/mcp-bridge.json`.
+  - **Never embed raw tokens or secret environment variables** inside `.mcp.json`, `mcp_config.json`, plugin manifests, shell history, or repository files.
+  - **Do NOT directly edit `~/.gemini/config/config.json`** or other protected harness-managed configuration files when native plugin/CLI installers exist.
+  - **Loopback binding only:** The MCP hub listens strictly on `127.0.0.1`, never on `0.0.0.0` or external network interfaces.
+</Aside>
+
+## Unpairing, Switching Profiles & Token Rotation
+
+Because Protocol v3 enforces a strict first-pair lock, use one of the options below to switch Chrome profiles, recover after reinstalling the extension, or rotate a suspected exposed token:
+
+1. **Unpair from the paired browser:** Click **Unpair** in **Inquest Options → `#mcp`** to clear the lock on the hub.
+2. **Or reset from the CLI (rotates token and clears lock immediately):**
+
+   ```bash
+   npx -y @judexlabs/inquest-mcp --reset-pairing
+   ```
+
+   Running MCP hubs detect the reset via disk re-validation and immediately revoke active connections — no agent restart required.
+
+3. **Pair the intended browser:** Enable **MCP Bridge** (or click **Re-pair** in **Inquest Options → `#mcp`** if the extension reports `auth_error`).
+
+## Next Steps
+
+- Explore all <UpstreamCount source="inquest-mcp" metric="mcpTools" /> tools in [Tools Reference](/docs/mcp/tools).
+- Follow recommended agent workflows in [Workflows](/docs/mcp/workflows).
+- Resolve pairing or origin errors in [Troubleshooting & Protocol](/docs/mcp/troubleshooting).

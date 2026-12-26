@@ -124,7 +124,9 @@ export function getBreadcrumbs(
     return [docsRoot, { label: entry.item.label[locale], href: null }];
   }
 
-  if (firstItem?.slug === slug) {
+  const isOverviewIndex = firstItem?.label.en === 'Overview';
+
+  if (isOverviewIndex && firstItem.slug === slug) {
     return [docsRoot, { label: entry.group.label[locale], href: null }];
   }
 

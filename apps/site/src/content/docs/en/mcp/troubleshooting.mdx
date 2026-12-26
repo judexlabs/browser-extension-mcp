@@ -1,0 +1,61 @@
+---
+title: Troubleshooting & Protocol
+description: Complete remediation table for all 16 McpErrorCode values plus Protocol v3 transparent relay architecture, JSON-RPC 2.0 transport, tools cache, and WebSocket close codes.
+---
+
+When any `inquest_*` MCP tool fails, the server returns `isError: true` with a structured `[McpErrorCode]` prefix and inline guidance. Use the table below to diagnose connection, pairing, origin, tab, entitlement, and execution errors.
+
+<Aside type="note" title="Browser compatibility">
+  The Inquest extension, loopback MCP Bridge, and these remediation steps target **Google Chrome (Manifest V3)**.
+</Aside>
+
+## Error Code Remediation (`McpErrorCode`)
+
+All **<UpstreamCount source="inquest-mcp" metric="errorCodes" />** protocol error codes:
+
+| Error Code | Cause | Remediation |
+| --- | --- | --- |
+| `EXTENSION_NOT_CONNECTED` | Google Chrome or the Inquest MCP Bridge is offline | Open Google Chrome with Inquest loaded and toggle **MCP Bridge** on in the Popup, Side Panel, or Options `#mcp` to auto-pair, then wait for Connected status. |
+| `AUTH_FAILED` | Missing, rotated, or mismatched bridge token | Click **Re-pair** in Options `#mcp` (or run `npx -y @judexlabs/inquest-mcp --reset-pairing` and re-enable **MCP Bridge**). Active MCP hubs pick up resets automatically without restarting your agent. |
+| `PAIRING_LOCKED` | Another extension or Chrome profile already holds the strict first-pair lock (WS close code `4002`) | Click **Unpair** in the paired browser's Options `#mcp`, or run `npx -y @judexlabs/inquest-mcp --reset-pairing` to unlock and rotate the token immediately, then pair the intended browser. |
+| `PROTOCOL_MISMATCH` | `@judexlabs/inquest-mcp` (Protocol v3) and extension protocol versions differ (WS close code `4003`) | Update the Inquest Chrome extension to `0.5.0+` and `@judexlabs/inquest-mcp` to matching Protocol v3 releases. |
+| `ORIGIN_NOT_ALLOWED` | Target tab origin is not allowlisted | Use `localhost`, `127.0.0.1`, or `[::1]`, or enable **Allow Agent on this site** in the Inquest Popup/Side Panel (or add the exact origin in Options `#mcp`). |
+| `RESTRICTED_PAGE` | Tab uses a browser-internal or restricted URL (`chrome://`, `chrome-extension://`, `about:`, or Chrome Web Store) | Switch to a standard `http://` or `https://` page. |
+| `NO_AUTHORIZED_TAB` | No open tab is authorized for inspection | Open a `localhost` tab or allowlist the target origin in Inquest Popup, Side Panel, or Options `#mcp`. |
+| `AMBIGUOUS_TARGET_TAB` | Multiple authorized tabs exist and the active tab is not authorized | Pick a `tabId` from the returned candidate list (or `inquest_list_tabs`) and pass it explicitly. |
+| `TAB_NOT_FOUND` | Supplied `tabId` was closed or does not exist | Call `inquest_list_tabs` to obtain a valid `tabId`. |
+| `TAB_NOT_ACTIVE` | `inquest_capture_viewport` targeted a background tab | Ask the user to focus that tab in Chrome (Inquest never steals focus) and retry. |
+| `ELEMENT_NOT_FOUND` | Explicit `selector` matched no visible non-overlay element | Call `inquest_get_dossier` or `inquest_run` to verify live selectors, or confirm the page's route/modal state. |
+| `NO_PINNED_PROBE` | No element is pinned, or HMR detached the pinned node | Pass an explicit `selector` to `inquest_probe_element`, or ask the user to re-pin the element in Probe. |
+| `INJECTION_FAILED` | Content script could not attach to the tab | Reload the target tab in Google Chrome and retry. |
+| `EXECUTION_FAILED` | Unexpected runtime or argument validation error | Check tool parameters and current page state, then retry. |
+| `TIMEOUT` | Extension did not respond within the RPC timeout window (`10s` for `tools/list`, unified `30s` default for `tools/call`, overridable via `INQUEST_MCP_TOOL_TIMEOUT_MS`) | Confirm Google Chrome is responsive and the tab is not paused at a DevTools debugger breakpoint. |
+| `PRO_REQUIRED` | Invoked capability requires an active trial or Pro entitlement | Sign in via the extension's Account panel (`https://id.judexlabs.com`) to start a trial or activate Pro, then retry. Free deterministic features remain available without signing in. |
+
+## Quick Checks Before Filing an Issue
+
+1. Confirm **Node.js `>=22.18.0`** is active in the shell environment that spawns your MCP client.
+2. Confirm `~/.inquest/mcp-bridge.json` exists (auto-created with `0600` permissions inside a `0700` `~/.inquest/` directory when `@judexlabs/inquest-mcp` starts — without reading or printing the token).
+3. Confirm the target tab is a normal `http://` or `https://` URL — not `chrome://`, `chrome-extension://`, `about:`, or the Chrome Web Store.
+4. Call `inquest_list_tabs` (if you switched browsers or ran `--reset-pairing`, active MCP hubs revoke old connections and accept the new pairing immediately without restarting your agent).
+5. Open public MCP bridge issues at [github.com/judexlabs/inquest/issues](https://github.com/judexlabs/inquest/issues).
+
+---
+
+## Protocol v3 Transparent Relay Architecture
+
+`@judexlabs/inquest-mcp` acts as a thin, zero-business-logic loopback relay between coding agents and Chrome extension `0.5.0+`. Tool schemas, rule catalogs, and Markdown/JSON formatters live in the extension itself while the relay handles loopback binding, token auth, failover, and tool-descriptor caching.
+
+| Component | Behavior |
+| --- | --- |
+| Wire handshake & keepalive | Control frames (`auth`, `auth_ok`, `auth_error`, `pair`, `pair_ok`, `pair_error`, `unpair`, `unpair_ok`, `ping`, `pong`) establish authenticated sessions on `ws://127.0.0.1:<port>` (`17395` default) |
+| Post-auth MCP transport | Standard `jsonrpc-2.0` frames (`tools/list`, `tools/call`, and `notifications/tools/list_changed`) relayed transparently between `stdio` and the paired extension |
+| Persistent tool cache | `~/.inquest/tools-cache.json` (`0600` permissions inside `0700` `~/.inquest/`, max `262144` bytes) caches extension descriptors over a bundled bootstrap fallback across all <UpstreamCount source="inquest-mcp" metric="mcpTools" /> tools in [Tools Reference](/docs/mcp/tools) |
+
+### Wire Protocol Constants (Protocol v3)
+
+- **Bridge protocol version:** `3` (**Protocol v3**, requiring Chrome extension `0.5.0+`)
+- **Default loopback port:** `17395` (`127.0.0.1` only)
+- **Post-auth transport:** `jsonrpc-2.0` (`tools/list`, `tools/call`, `notifications/tools/list_changed`)
+- **Tools cache limit:** `262144` bytes (`~/.inquest/tools-cache.json`)
+- **WebSocket close codes:** `4001` (`AUTH_FAILED`), `4002` (`PAIRING_LOCKED`), and `4003` (`PROTOCOL_MISMATCH`)

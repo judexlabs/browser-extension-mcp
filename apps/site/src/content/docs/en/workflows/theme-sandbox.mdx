@@ -1,0 +1,69 @@
+---
+title: Theme Sandbox
+description: Preview five built-in theme presets or custom CSS token patches live with automatic WCAG contrast safeguards and instant restore.
+---
+
+**Theme Sandbox** lets you test palette adjustments, light/dark modes, and contrast repairs directly on a live webpage before editing project stylesheets. Changes are injected as a temporary preview stylesheet and can be toggled or reverted instantaneously.
+
+## Five Built-In Presets
+
+| Preset ID | Purpose |
+| --- | --- |
+| `local-fix` | Minimal targeted adjustments that preserve the page's existing visual identity while resolving readability and contrast issues. |
+| `warm-editorial` | Warm paper-inspired surfaces and editorial contrast hierarchy for reading-heavy interfaces. |
+| `precision-slate` | Cool, crisp neutral slate palette suited to dense dashboards, developer tools, and documentation. |
+| `deep-obsidian` | Low-glare dark-mode surfaces with restrained accents for dark environments. |
+| `high-contrast` | Elevated foreground-to-background separation designed for maximum legibility and accessibility review. |
+
+## Custom Palette Roles & Overrides
+
+In addition to built-in presets, Theme Sandbox supports custom theme patches targeting `'light'` or `'dark'` mode using semantic roles:
+
+- `canvas` — Primary page background
+- `surface` — Card, panel, and container background
+- `surfaceSubtle` — Secondary recessed or tinted surface
+- `textPrimary` — Main body and heading ink
+- `textMuted` — Supporting labels, captions, and secondary prose
+- `border` — Hairlines, dividers, and control outlines
+- `accent` — Interactive highlights and primary actions
+- `accentText` — Text rendered on top of `accent` surfaces
+
+Patches may also specify explicit `:root` CSS custom property overrides (`tokenOverrides`) when testing an existing design system's variable names directly.
+
+## Automatic WCAG Contrast Guardrails
+
+Every preset and custom patch passes through Inquest's contrast safeguards before being applied to the page. When a requested foreground/background pairing falls short of WCAG 2.1 contrast minimums, Inquest automatically adjusts the color pairing so the preview stays legible and reports:
+
+- **`wcagAdjusted`** — Indicates whether one or more colors were adjusted to preserve contrast.
+- **`wcagNotes`** — Explains which role pairings were modified and why.
+
+## Preview, Compare, Commit, or Restore
+
+<Steps>
+
+1. **Inspect current tokens**
+
+   Run an [Audit](/docs/workflows/audit) (or read the page summary) so you can see the page's active `:root` variables, sampled color roles, and current light/dark mode.
+
+2. **Apply a preset or custom patch**
+
+   Pick one of the five preset IDs (`local-fix`, `warm-editorial`, `precision-slate`, `deep-obsidian`, `high-contrast`) or test a custom role patch in the Side Panel.
+
+3. **Toggle before/after comparison**
+
+   Switch **Compare Original** (`comparingOriginal`) on and off to flip between the unmodified page and the active preview without losing your draft patch.
+
+4. **Export CSS or restore**
+
+   Once the look works, copy the generated `:root` CSS custom properties into your stylesheet or design tokens. Otherwise, click **Restore** (or **Clear**) to remove the temporary preview stylesheet and restore the original page.
+
+</Steps>
+
+<Aside type="tip" title="Preview safely on production sites">
+  Theme Sandbox only injects reversible local CSS inside your active tab — it never modifies remote files, cookies, or site storage. Clearing overlays restores the page completely.
+</Aside>
+
+## Related Guides
+
+- [`style/low-contrast`](/docs/rules/visual-order#stylelow-contrast) — Understand minimum and enhanced WCAG 2.1 contrast requirements.
+- [`style/palette-disorder`](/docs/rules/visual-order#stylepalette-disorder) — Keep hues and neutrals cohesive using perceptual color scales like `oklch()`.

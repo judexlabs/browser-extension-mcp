@@ -1,0 +1,56 @@
+---
+title: 审计
+description: 在实时 DOM 上执行确定性全页审计，解读 Veto 与 Warn 判定结果，定位受影响节点并清晰验证 UI 修复效果。
+---
+
+**审计（Audit）** 是 Inquest 的确定性页面审计引擎。它会基于当前真实渲染的 DOM 运行五个分组（`hard-defects`、`visual-order`、`interaction-craft`、`design-drift` 与 `slop`）下的全部 <UpstreamCount source="inquest-mcp" metric="rules" /> 条规则，输出 `Veto` 或 `Warn` 级别判定，并可按需在每个受影响节点上绘制页面高亮标记。
+
+由于审计直接作用于当前活动标签页，它能看见真实的计算样式、已加载的网页字体、已登录状态界面、展开中的抽屉或弹窗以及动态客户端状态。
+
+## 审计输出内容
+
+- **分组判定计数** — 汇总展示 `Veto`（硬性结构缺陷）与 `Warn`（视觉秩序及交互工艺问题）的检出数量。
+- **页面高亮标记** — 可选的页面视觉覆盖层，直接在渲染布局上标出每一个被检出问题的元素。
+- **Side Panel 问题列表** — 包含规则 ID、严重级别、受影响目标节点以及一键滚动定位的清晰条目。
+- **结构化页面摘要** — 在审计的同时提取页面配色角色、生效中的 `:root` CSS 自定义属性、排版层级与页面区域信息，供 Theme Sandbox、可选 AI 评审或本地编码 Agent 使用。
+- **可复制报告** — 简洁的 Markdown 摘要，可直接粘贴到 Pull Request、缺陷报告或编码 Agent 提示词中。
+
+## 标准审计工作流
+
+<Steps>
+
+1. **打开目标页面状态**
+
+   切换到待验证的具体路由、视口尺寸、主题模式或弹窗状态。Inquest 绝不会擅自调整窗口大小、点击页面控件或跳离当前状态。
+
+2. **运行审计**
+
+   从 Popup、浮动工具栏或 Side Panel 中触发**审计（Audit）**。
+
+3. **优先处理 `Veto` 发现项**
+
+   在打磨视觉节奏之前，先修复[硬性缺陷](/zh-cn/docs/rules/hard-defects)。横向溢出、静默文本截断、点击命中遮挡与元素碰撞会直接破坏基础可用性，与配色造型无关。
+
+4. **结合上下文审查 `Warn` 发现项**
+
+   逐条查看[视觉秩序](/zh-cn/docs/rules/visual-order)与[交互工艺](/zh-cn/docs/rules/interaction-craft)提示。点击 Side Panel 中的任意一条即可滚动并聚焦高亮对应元素。
+
+5. **修改后复验并清理**
+
+   待本地开发服务器热重载（或刷新静态构建页面）后，再次运行审计确认目标问题已消除且未引入新缺陷。完成后点击 **Clear** 移除页面上注入的高亮标记。
+
+</Steps>
+
+## 通过本地编码 Agent 运行
+
+启用可选的本地回环 MCP Bridge 后，编码 Agent 可以针对已授权标签页调用 `inquest_run`。修改源码后，Agent 会传入 `showOverlay: false` 进行静默复验，从而避免覆盖层打断您正在进行的 Probe 会话或在屏幕上闪烁。
+
+<Aside type="note" title="规则作用域说明">
+  `style/palette-disorder`、`layout/spacing-rhythm`、`layout/micro-misalignment` 与 `style/weak-hierarchy` 等整页级规则需要完整的页面上下文，因此仅在全页审计期间运行，不会在单元素 Probe 检查中执行。
+</Aside>
+
+## 相关指南
+
+- [规则参考](/zh-cn/docs/rules) — 浏览全部 <UpstreamCount source="inquest-mcp" metric="rules" /> 条规则 ID 及其关联的 W3C / WCAG / MDN 规范。
+- [Element Probe](/zh-cn/docs/workflows/element-probe) — 检查单个元素的几何样式或测量成对元素间距。
+- [Theme Sandbox](/zh-cn/docs/workflows/theme-sandbox) — 无需提前修改样式表即可实时预览配色与对比度修复方案。

@@ -1,0 +1,130 @@
+---
+title: Slop Signals
+description: Reference for the 4 Warn-severity slop rules — placeholder or dead affordances, fake live telemetry, eyebrow pill spam, and heavy AI decoration.
+---
+
+**Group ID:** `slop` · **Default Severity:** <Badge text="Warn" variant="caution" /> · **Rules:** `4`
+
+Slop signal rules catch common generated-UI anti-patterns that make pages look finished in screenshots while breaking interactivity, clarity, accessibility, or motion restraint in real usage.
+
+---
+
+## `slop/placeholder-or-dead-affordance`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `slop` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Flags links, buttons, or action controls that ship with placeholder destinations (such as bare hash fragments or script-void URLs) or lack a real target/handler affordance.
+
+**Why it hurts users:** Dead links and inert buttons break user trust immediately, confuse screen reader navigation, and leave unfinished scaffolding in production builds.
+
+**Common causes:**
+
+- Leaving stub anchor targets or non-navigating placeholder URLs from initial mockups.
+- Rendering clickable-looking cards or secondary CTAs before their routes or handlers exist.
+
+**Practical HTML fixes:**
+
+```html
+<!-- Link to a real destination or remove the control until implemented -->
+<a href="/docs/quick-start">Start Quick Start</a>
+```
+
+**Standards:**
+
+- W3C HTML Standard — [The `a` element](https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element)
+- MDN — [`<a>`: The Anchor element](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a)
+
+---
+
+## `slop/fake-live-telemetry`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `slop` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Flags perpetual pulsing status dots, animated "live" badges, or decorative blinking indicators that imply real-time telemetry without backing status semantics.
+
+**Why it hurts users:** Constant blinking motion distracts readers, conflicts with WCAG 2.1 SC 2.2.2 motion guidance, and misleads users into thinking static marketing text reflects live system health.
+
+**Common causes:**
+
+- Putting an infinitely pulsing dot beside static headings or version labels.
+- Marking decorative indicators as live without genuine state transitions or an accessible `status` role.
+
+**Practical HTML/CSS fixes:**
+
+```html
+<!-- Render factual static text, or bind a real status region when state actually changes -->
+<span role="status">Connected</span>
+```
+
+**Standards:**
+
+- WCAG 2.1 SC 2.2.2 — [Pause, Stop, Hide](https://www.w3.org/WAI/WCAG21/Understanding/pause-stop-hide.html)
+- WAI-ARIA `status` — [status role](https://www.w3.org/TR/wai-aria-1.2/#status)
+
+---
+
+## `slop/eyebrow-pill-spam`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `slop` · **Scope:** `inquest-only`
+
+**What it checks:** Detects repetitive decorative uppercase pill labels stacked above section headings across a page.
+
+**Why it hurts users:** Repeating identical small-caps pills above every heading dilutes genuine semantic badges, inflates vertical height, and flattens document hierarchy instead of clarifying it.
+
+**Common causes:**
+
+- Applying an uppercase pill wrapper to every section title from a generic landing-page template.
+- Using decorative pills to repeat words that already appear in the heading directly below.
+
+**Practical CSS fixes:**
+
+```css
+/* Let clear typography and spacing establish section hierarchy */
+.section-heading {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+```
+
+**Standards:**
+
+- WCAG 2.1 SC 1.3.1 — [Info and Relationships](https://www.w3.org/WAI/WCAG21/Understanding/info-and-relationships.html)
+- MDN — [`text-transform`](https://developer.mozilla.org/en-US/docs/Web/CSS/text-transform)
+
+---
+
+## `slop/heavy-ai-decoration`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `slop` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Flags excessive decorative effects typical of unedited template output, such as blanket `transition: all` declarations, stacked blur/glow filters, or overly aggressive surface treatments.
+
+**Why it hurts users:** Transitioning every CSS property triggers unintended layout/paint work on state changes, while stacked blurs and glowing shadows obscure content hierarchy and waste GPU budget.
+
+**Common causes:**
+
+- Using `transition: all` instead of scoping transitions to specific properties such as `transform`, `opacity`, or color properties.
+- Layering heavy blur filters and luminous drop shadows across neutral cards and buttons.
+
+**Practical CSS fixes:**
+
+```css
+.action-button {
+  transition-property: transform, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-button {
+    transition: none;
+  }
+}
+```
+
+**Standards:**
+
+- W3C CSS Transitions 1 — [CSS Transitions](https://www.w3.org/TR/css-transitions-1/)
+- W3C Filter Effects 1 — [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/)
+- MDN — [`transition-property`](https://developer.mozilla.org/en-US/docs/Web/CSS/transition-property)

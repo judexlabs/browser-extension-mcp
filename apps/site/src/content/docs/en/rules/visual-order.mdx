@@ -1,0 +1,239 @@
+---
+title: Visual Order
+description: Reference for the 6 Warn-severity visual-order rules — contrast, distorted images, palette disorder, spacing rhythm, micro-misalignment, and weak hierarchy.
+---
+
+**Group ID:** `visual-order` · **Default Severity:** <Badge text="Warn" variant="caution" /> · **Rules:** `6`
+
+Visual order rules catch readability, proportion, color cohesion, alignment, spacing, and typographic hierarchy issues. Review each finding in the context of the rendered page — [Theme Sandbox](/docs/workflows/theme-sandbox) helps preview color and contrast adjustments live.
+
+---
+
+## `style/low-contrast`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `style` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Evaluates rendered text foreground colors against effective background colors for insufficient luminance contrast.
+
+**Why it hurts users:** Low-contrast text forces eye strain and becomes unreadable in bright sunlight, on lower-end displays, or for readers with low vision or color vision deficiencies. WCAG 2.1 SC 1.4.3 specifies a minimum ratio of 4.5:1 for normal text and 3:1 for large text; SC 1.4.6 specifies enhanced targets of 7:1 and 4.5:1.
+
+**Common causes:**
+
+- Light gray captions, placeholders, or metadata tokens layered over off-white or tinted surfaces.
+- Translucent text (`opacity: 0.4`) or muted accents placed over dark or mid-tone backgrounds.
+- Text overlaid directly on images or gradients without a sufficiently opaque scrim.
+
+**Practical CSS fixes:**
+
+```css
+:root {
+  --text-muted-light: #4f5360;
+  --text-muted-dark: #a0a3ad;
+}
+
+.hero-overlay {
+  background: linear-gradient(to top, rgb(15 16 19 / 0.85), rgb(15 16 19 / 0.2));
+}
+```
+
+**Standards:**
+
+- WCAG 2.1 SC 1.4.3 — [Contrast (Minimum)](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html)
+- WCAG 2.1 SC 1.4.6 — [Contrast (Enhanced)](https://www.w3.org/WAI/WCAG21/Understanding/contrast-enhanced.html)
+- MDN — [Color contrast](https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Understanding_WCAG/Perceivable/Color_contrast)
+
+---
+
+## `layout/distorted-image`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `layout` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Detects rendered `<img>` elements whose displayed aspect ratio diverges noticeably from their intrinsic image proportions, stretching or squashing the image.
+
+**Why it hurts users:** Stretched avatars, squashed logos, and warped product photos degrade perceived quality and obscure visual details.
+
+**Common causes:**
+
+- Setting both fixed `width` and fixed `height` on an `<img>` without `object-fit`.
+- Flexbox/grid containers stretching image children along the cross axis.
+- Replacing a landscape source asset inside a portrait card slot without updating aspect handling.
+
+**Practical CSS fixes:**
+
+```css
+.avatar,
+.card-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.brand-logo {
+  height: 2rem;
+  width: auto;
+  object-fit: contain;
+}
+```
+
+**Standards:**
+
+- W3C CSS Images 3 — [`object-fit`](https://www.w3.org/TR/css-images-3/#the-object-fit)
+- MDN — [`object-fit`](https://developer.mozilla.org/en-US/docs/Web/CSS/object-fit)
+- MDN — [`aspect-ratio`](https://developer.mozilla.org/en-US/docs/Web/CSS/aspect-ratio)
+
+---
+
+## `style/palette-disorder`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `style` · **Scope:** `inquest-only`
+
+**What it checks:** Reviews the page's rendered color palette across surfaces, text, borders, and accents to surface excessive near-duplicate shades or competing hues that undermine visual cohesion.
+
+**Why it hurts users:** Scattered, uncoordinated colors blur the distinction between primary actions, neutral chrome, and status indicators, making interfaces harder to scan.
+
+**Common causes:**
+
+- Ad-hoc hex values pasted into individual components instead of referencing shared CSS tokens.
+- Mixing warm and cool neutral grays across neighboring cards, headers, and borders.
+- Multiple competing brand accents used without clear semantic roles.
+
+**Practical CSS fixes:**
+
+```css
+:root {
+  --surface: oklch(0.98 0.005 90);
+  --surface-subtle: oklch(0.94 0.006 90);
+  --ink: oklch(0.18 0.01 260);
+  --accent: oklch(0.55 0.19 28);
+}
+```
+
+**Standards:**
+
+- W3C CSS Color 4 — [OKLCH Color Notation](https://www.w3.org/TR/css-color-4/#ok-lab-ok-lch)
+- MDN — [`oklch()`](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)
+
+---
+
+## `layout/spacing-rhythm`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `layout` · **Scope:** `inquest-only`
+
+**What it checks:** Examines spacing intervals between sibling cards, sections, and repeated layout items to identify erratic or inconsistent gaps that break visual grouping.
+
+**Why it hurts users:** Uneven gaps make unrelated items appear grouped together and related items look disconnected, slowing comprehension across dense layouts.
+
+**Common causes:**
+
+- Combining arbitrary one-off margins (`margin-bottom: 13px`, `19px`, `26px`) instead of a consistent spacing scale.
+- Mixing wrapper padding with child margins in nested components so outer gaps double unexpectedly.
+- Using manual spacer `<div>` nodes instead of CSS `gap`.
+
+**Practical CSS fixes:**
+
+```css
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem;
+}
+
+.stack > * + * {
+  margin-block-start: 1rem;
+}
+```
+
+**Standards:**
+
+- W3C CSS Box Alignment 3 — [Gaps Between Boxes](https://www.w3.org/TR/css-align-3/#gaps)
+- MDN — [`gap`](https://developer.mozilla.org/en-US/docs/Web/CSS/gap)
+
+---
+
+## `layout/micro-misalignment`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `layout` · **Scope:** `inquest-only`
+
+**What it checks:** Detects groups of sibling elements arranged in a row or column that are almost — but not quite — aligned along a shared edge or axis.
+
+**Why it hurts users:** Near-miss offsets look accidental and noisy, creating subtle visual friction along navigation bars, toolbars, form rows, and card grids.
+
+**Common causes:**
+
+- One sibling carrying an extra border, line-height mismatch, or asymmetric padding while adjacent siblings do not.
+- Mixing `inline-block` baselines with Flexbox alignment.
+- Applying ad-hoc `margin-top` or `top` nudges to visually center icons beside text.
+
+**Practical CSS fixes:**
+
+```css
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+```
+
+**Standards:**
+
+- W3C CSS Box Alignment 3 — [CSS Box Alignment Module Level 3](https://www.w3.org/TR/css-align-3/)
+- MDN — [CSS Box Alignment](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_box_alignment)
+
+---
+
+## `style/weak-hierarchy`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `style` · **Scope:** `inquest-only`
+
+**What it checks:** Evaluates whether headings, subheadings, and body copy establish a clear visual and semantic distinction across the page.
+
+**Why it hurts users:** Flat typography makes scanning difficult for sighted readers and confuses assistive technology navigation when heading sizes, weights, or HTML heading levels (`<h1>`–`<h6>`) fail to reflect content structure.
+
+**Common causes:**
+
+- Styling headings nearly the same size and weight as body paragraphs.
+- Using `<div>` or `<p>` elements for section titles instead of semantic `<h1>`–`<h6>` tags.
+- Skipping heading levels arbitrarily for visual sizing rather than styling semantic elements with CSS.
+
+**Practical CSS & HTML fixes:**
+
+```html
+<main>
+  <h1>Account Settings</h1>
+  <section>
+    <h2>Security</h2>
+    <p>Manage passwordless sign-in and active sessions.</p>
+  </section>
+</main>
+```
+
+```css
+h1 {
+  font-size: clamp(1.75rem, 2.5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+body {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+```
+
+**Standards:**
+
+- WCAG 2.1 SC 1.3.1 — [Info and Relationships](https://www.w3.org/WAI/WCAG21/Understanding/info-and-relationships.html)
+- WCAG 2.1 SC 2.4.6 — [Headings and Labels](https://www.w3.org/WAI/WCAG21/Understanding/headings-and-labels.html)
+- MDN — [Heading elements (`<h1>`–`<h6>`)](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/Heading_Elements)

@@ -1,0 +1,175 @@
+---
+title: Hard Defects
+description: Reference for the 4 Veto-severity hard-defect rules — horizontal overflow, silent text clipping, hit-test occlusion, and element collision.
+---
+
+**Group ID:** `hard-defects` · **Default Severity:** <Badge text="Veto" variant="danger" /> · **Rules:** `4`
+
+Hard defects break layout integrity, truncate readable content without warning, block pointer interaction, or cause visible elements to overlap. Resolve these findings before addressing visual polish.
+
+---
+
+## `layout/horizontal-overflow`
+
+<Badge text="Veto" variant="danger" /> · **Category:** `layout` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Detects elements or document layouts whose rendered content extends beyond the horizontal boundary of the viewport or scroll container, causing unintended sideways scrolling or off-screen content.
+
+**Why it hurts users:** Horizontal scrolling breaks two-dimensional reading flow, pushes actions off screen on narrow or zoomed viewports, and violates reflow expectations outlined in WCAG 2.1 SC 1.4.10 (which targets content reflowing without horizontal scrolling down to 320 CSS px equivalents).
+
+**Common causes:**
+
+- Fixed pixel widths (`width: 600px`) on containers, tables, or code blocks instead of fluid widths.
+- Flex or grid children lacking `min-width: 0`, preventing long URLs or unbroken text from shrinking.
+- Negative horizontal margins or oversized `translateX()` transforms extending past the page edge.
+- Wide tables or `<pre>` blocks without a dedicated scrollable wrapper.
+
+**Practical CSS fixes:**
+
+```css
+.flex-item,
+.grid-item {
+  min-width: 0;
+}
+
+.media {
+  max-width: 100%;
+  height: auto;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+```
+
+**Standards:**
+
+- W3C CSS Overflow 3 — [CSS Overflow Module Level 3](https://www.w3.org/TR/css-overflow-3/)
+- WCAG 2.1 SC 1.4.10 — [Reflow](https://www.w3.org/WAI/WCAG21/Understanding/reflow.html)
+- MDN — [`overflow-x`](https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-x)
+
+---
+
+## `layout/silent-text-clipping`
+
+<Badge text="Veto" variant="danger" /> · **Category:** `layout` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Flags text containers where rendered glyphs extend outside a clipping box (`overflow: hidden` / `overflow: clip`) without an intentional truncation indicator such as an ellipsis (`text-overflow: ellipsis`) or explicit line clamp.
+
+**Why it hurts users:** Silent clipping hides critical labels, numbers, button captions, or localized translations with no visual cue that content is missing. Users cannot tell whether a label is complete or cut off mid-word.
+
+**Common causes:**
+
+- Fixed `height` on cards, badges, or navigation tabs that fails when text wraps or font sizes grow.
+- Applying `overflow: hidden` to trim borders or shadows on a box that directly holds text without padding or breathing room.
+- Unbroken strings in narrow columns with `white-space: nowrap` and no `text-overflow: ellipsis`.
+
+**Practical CSS fixes:**
+
+```css
+/* Preferred: allow text to wrap naturally */
+.card-title {
+  height: auto;
+  overflow-wrap: anywhere;
+}
+
+/* Intentional single-line truncation with visual cue */
+.tab-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Intentional multi-line clamping */
+.summary-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+```
+
+**Standards:**
+
+- W3C CSS Overflow 3 — [Overflow Properties](https://www.w3.org/TR/css-overflow-3/#overflow-properties)
+- MDN — [`text-overflow`](https://developer.mozilla.org/en-US/docs/Web/CSS/text-overflow)
+- MDN — [`line-clamp`](https://developer.mozilla.org/en-US/docs/Web/CSS/line-clamp)
+
+---
+
+## `layout/hit-test-occlusion`
+
+<Badge text="Veto" variant="danger" /> · **Category:** `layout` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Detects interactive controls (buttons, links, inputs) whose click/tap surface is intercepted by another rendered element higher in the hit-test stack.
+
+**Why it hurts users:** A button or link looks completely clickable, yet clicking or tapping it either does nothing or activates an invisible backdrop, sticky header, decorative wrapper, or overlapping badge instead.
+
+**Common causes:**
+
+- Decorative pseudo-elements (`::before` / `::after`) or gradient scrims positioned over controls without `pointer-events: none`.
+- Sticky headers, cookie banners, or floating widgets overlapping scrolled interactive content.
+- Closed modals, tooltips, or transition layers remaining mounted with active pointer capture.
+
+**Practical CSS fixes:**
+
+```css
+.decorative-scrim,
+.card::after {
+  pointer-events: none;
+}
+
+.sticky-header {
+  z-index: 20;
+}
+
+:target,
+[id] {
+  scroll-margin-top: 5rem;
+}
+```
+
+**Standards:**
+
+- W3C CSSOM View — [`elementsFromPoint()`](https://www.w3.org/TR/cssom-view-1/#dom-document-elementsfrompoint)
+- MDN — [`pointer-events`](https://developer.mozilla.org/en-US/docs/Web/CSS/pointer-events)
+- MDN — [`Document.elementsFromPoint()`](https://developer.mozilla.org/en-US/docs/Web/API/Document/elementsFromPoint)
+
+---
+
+## `layout/element-collision`
+
+<Badge text="Veto" variant="danger" /> · **Category:** `layout` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Identifies sibling or adjacent visible layout elements whose rendered boxes unexpectedly overlap and collide in ways that obscure content or break visual separation.
+
+**Why it hurts users:** Overlapping headings, badges, buttons, and cards become unreadable and visually broken, especially when content length changes across languages, data states, or viewport widths.
+
+**Common causes:**
+
+- Using `position: absolute` for layout content that belongs in normal flow (Flexbox or CSS Grid).
+- Negative margins pulling neighboring blocks on top of one another.
+- Fixed heights combined with growing child content or dynamic webfont metrics.
+
+**Practical CSS fixes:**
+
+```css
+/* Keep elements in normal flow with explicit gaps */
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Prefer min-height over rigid fixed heights */
+.card {
+  min-height: 8rem;
+  height: auto;
+}
+```
+
+**Standards:**
+
+- W3C CSS Box Model 3 — [CSS Box Model Module Level 3](https://www.w3.org/TR/css-box-3/)
+- MDN — [Introduction to the CSS basic box model](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_box_model/Introduction_to_the_CSS_box_model)

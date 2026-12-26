@@ -1,0 +1,112 @@
+---
+title: MCP Agent 工作流
+description: 面向静默 UI 验证、实时 Element Probe 交接、DesignSpec 契约、Review Notes、SEO/GEO 审计与 Theme Sandbox 预览的多步骤标准工作流。
+---
+
+标准 `inquest` 技能会将 Agent 的前端检查请求路由至涵盖视觉审计、实时 Probe 交接、主题预览、`design-spec` 契约、`review-notes` 批注处理与 `seo-geo` 验证的多步骤标准工作流。
+
+<Aside type="note" title="浏览器兼容性">
+  这些 MCP 工作流面向 **Google Chrome（Manifest V3）** 运行。浏览器内置页面（`chrome://`、`chrome-extension://`、`about:`）将被拦截并返回 `RESTRICTED_PAGE`。
+</Aside>
+
+## 1. 审计与验证闭环
+
+使用该闭环对实时标签页执行审计、定位缺陷，并在修改源码后直接验证修复效果，而无需凭 CSS 或 JSX 源码猜测。
+
+<Steps>
+
+1. **发现目标标签页**
+
+   调用 `inquest_list_tabs` 查看已授权的 `localhost` 与白名单标签页。若存在多个匹配标签页，优先选择 `active: true` 的标签页，或在后续调用中显式传入 `tabId`。
+
+   您也可以先调用 `inquest_get_page_state({ includeAiCritique: true })`，读取已缓存的判定计数、dossier 就绪状态、`DesignSpec` 摘要、Review Notes 摘要、主题预览状态，以及扩展中已生成的 Stage 3 AI 评审结果。
+
+2. **运行确定性审计并提取设计摘要**
+
+   调用 `inquest_run`（默认 `includeDossier: true`、`showOverlay: true`）。当只针对某一类别迭代修复时，可通过 `ruleGroups` 收窄范围（覆盖 5 个分组共 <UpstreamCount source="inquest-mcp" metric="rules" /> 条规则）：
+
+   - `hard-defects`：`layout/horizontal-overflow`、`layout/silent-text-clipping`、`layout/hit-test-occlusion`、`layout/element-collision`
+   - `visual-order`：`style/low-contrast`、`layout/distorted-image`、`style/palette-disorder`、`layout/spacing-rhythm`、`layout/micro-misalignment`、`style/weak-hierarchy`
+   - `interaction-craft`：`layout/small-touch-target`、`layout/stacking-z-index`、`interaction/missing-state-feedback`、`interaction/form-usability`
+   - `design-drift`：`design-drift/color-token-bypass`、`design-drift/typography-drift`、`design-drift/radius-scale-drift`、`design-drift/forbidden-pattern`
+   - `slop`：`slop/placeholder-or-dead-affordance`、`slop/fake-live-telemetry`、`slop/eyebrow-pill-spam`、`slop/heavy-ai-decoration`
+
+   如果只需要设计令牌、颜色角色、排版体系或布局区域而无需运行规则，请调用 `inquest_get_dossier`。
+
+3. **视觉检查与缺陷定位**
+
+   仅当视觉或审美判断需要实际渲染像素时再调用 `inquest_capture_viewport`（默认会隐藏覆盖层，除非传入 `includeOverlays: true`）。若需在 Chrome 中引导用户查看某个缺陷，可调用 `inquest_focus_target` 并传入 `{ findingId }` 或 `{ selector }`——切勿同时传入两者。
+
+4. **修改代码并静默复核**
+
+   在源代码中修复问题并等待 HMR 或重新构建完成，随后重新执行：
+
+   ```json
+   {
+     "showOverlay": false
+   }
+   ```
+
+   调用 `inquest_run({ showOverlay: false })` 可以在**不**闪烁红框、**不**取消活动 Probe 会话的前提下，验证目标问题已消除且 `vetoCount`/`warnCount` 没有回退。验证完成后请调用 `inquest_clear_overlay`（除非传入 `clearNotes: true`，Review Notes 会自动保留）。
+
+</Steps>
+
+## 2. 实时 Probe 交接
+
+当用户在 Chrome 中使用 [Element Probe](/zh-cn/docs/workflows/element-probe) 选中或固定了一个元素，并要求 Agent 进行检查、测量或修改时，请使用该工作流。
+
+<Steps>
+
+1. **读取实时固定的 Probe（省略 `selector`）**
+
+   在**不传入** `selector` 的情况下调用 `inquest_probe_element`（传入 `{}` 或 `{ tabId }`，可选 `detail: 'full'` 与 `includeSourceHints: true`）。Inquest 会解析 Chrome 中当前固定的元素及成对元素，返回盒模型、计算样式、同源 CSSOM 规则、框架线索与自动 `distance` 间距测量。
+
+2. **处理未固定或已卸载节点**
+
+   - 遇到 **`NO_PINNED_PROBE`**：改用显式 CSS `selector` 调用 `inquest_probe_element`（可配合 `compareToSelector`、`detail: 'summary' | 'full'` 与 `highlight: true`），或请用户在 Probe 中重新固定该元素。
+   - 遇到 **`ELEMENT_NOT_FOUND`**：调用 `inquest_get_dossier` 或 `inquest_run` 检查实时选择器与页面区域，或确认当前路由与弹窗状态。
+
+</Steps>
+
+## 3. Theme Sandbox 预览
+
+在编辑项目样式表之前，使用该工作流在实时页面上测试调色板调整、浅色/深色模式切换与 WCAG 对比度修复。
+
+<Steps>
+
+1. **读取当前令牌与调色板**
+
+   先调用 `inquest_get_dossier` 读取页面当前生效的 `:root` CSS 自定义属性、采样调色板角色与当前模式。
+
+2. **预览内置预设或自定义补丁**
+
+   通过内置 **`presetId`**（`local-fix`、`warm-editorial`、`precision-slate`、`deep-obsidian` 或 `high-contrast`）或自定义 **`patch`**（`name`、`targetMode`、`rationale`、`roles` 与可选 `tokenOverrides`）调用 `inquest_preview_theme`。
+
+3. **检查 WCAG 防护结果并对比原样/预览**
+
+   检查工具响应中的 `wcagAdjusted` 与 `wcagNotes`，确认是否有颜色搭配为满足 WCAG 2.1 最低对比度要求而被自动微调。随后可在保留当前生效补丁的情况下切换实时对比视图：
+
+   ```json
+   {
+     "comparingOriginal": true
+   }
+   ```
+
+4. **合入 CSS 或还原页面**
+
+   方案确认后，将返回的 `:root` CSS 变量适配写入项目的样式表或主题令牌文件。最后调用 `inquest_restore_theme`（或 `inquest_clear_overlay`）移除临时预览样式表。
+
+</Steps>
+
+## 4. DesignSpec、Review Notes 与 SEO/GEO 闭环
+
+- **`design-spec`：** 调用 `inquest_get_design_spec` 查看当前来源是否绑定了 `DesignSpec` 契约，或处于自动 `:root` 基线模式。使用 `inquest_set_design_spec`（从 `spec`、`rawText`、`lockCurrentPage`、`clear` 中四选一）保持 `design-drift/*` 检查与项目令牌一致。
+- **`review-notes`：** 调用 `inquest_get_review_notes({ status: 'open' })` 读取用户在当前路由上固定的批注，在源码中修复并静默复验后，使用 `inquest_resolve_review_notes` 更新处理状态。
+- **`seo-geo`：** 调用 `inquest_run_seo_geo`（配合 `environmentMode: 'auto' | 'dev' | 'prod'`、`pageType: 'auto' | 'article' | 'landing' | 'product'` 与可选 `includeNetworkProbes`）核验 [SEO / GEO 审计](/zh-cn/docs/workflows/seo-geo)中的全部 <UpstreamCount source="inquest-mcp" metric="seoGeoChecks" /> 项确定性检查；后续可调用 `inquest_get_seo_geo_report` 读取缓存结果而无需重复发起网络探测。
+
+## 强制 Agent 护栏
+
+- 修改代码后重新验证时，务必传入 `showOverlay: false`，除非用户明确要求显示覆盖层。
+- 遇到 `TAB_NOT_ACTIVE` 时绝不抢占标签页焦点；请提示用户在 Chrome 中切换激活该标签页后再重试。
+- 结束操作时使用 `inquest_clear_overlay` 或 `inquest_restore_theme` 清理临时覆盖层与主题预览（除非用户明确要求，不要传入 `clearNotes: true`）。
+- 绝不读取、打印、记录或提交 `~/.inquest/mcp-bridge.json` 中的配对令牌，也不要直接编辑 `~/.gemini/config/config.json`。

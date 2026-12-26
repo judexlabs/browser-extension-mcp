@@ -1,0 +1,61 @@
+---
+title: Security & Permissions
+description: Local-first architecture, 7 data disclosures, full 8-permission breakdown, 3 Chrome Data Use certifications, and loopback MCP security model for Inquest.
+---
+
+Inquest is built **local-first**. Core audits, Element Probe, and Theme Sandbox execute entirely inside your browser against the active tab DOM. Judex Labs collects zero webpage DOM snapshots, screenshots, SEO probes, or BYOK API keys on any server.
+
+## Data Flow Summary
+
+| Feature Mode | Data Processed | Transmitted Off-Device? | Destination |
+| --- | --- | --- | --- |
+| Core Audit, Element Probe, Theme Sandbox | DOM layout, computed styles, colors, contrast, text snippets | No (processed locally in browser) | None |
+| Preferences & Settings | Locale, theme, toolbar rules, pinned origins, API key/endpoint | No (stored in local browser storage) | None |
+| Optional Local Agent Bridge | Audit verdict, pinned probe snapshot, requested viewport screenshot | No (loopback only) | `ws://127.0.0.1:<port>` on user's machine |
+| Optional BYOK AI Critique | Structured page summary (`websiteContent`) and optional visible-tab JPEG screenshot | Yes — only when explicitly configured and triggered by user | User-configured OpenAI-compatible API endpoint |
+| On-Demand SEO/GEO Network Probe | Same-origin raw HTML, `/robots.txt`, sitemap, `/llms.txt`, and `/llms-full.txt` fetched anonymously (`credentials: 'omit'`, `cache: 'no-store'`) | Yes — user browser ↔ active site only (zero Judex Labs reporting) | Active page's own origin |
+| Optional BYOK AI SEO/GEO Suggestions | Text-only structured SEO/GEO findings and snippet context (`websiteContent`; no screenshot) | Yes — only when explicitly configured and triggered by user | User-configured OpenAI-compatible API endpoint |
+| Optional Judex Labs Account & Pro License | OAuth account identifier, email, subscription/license/trial status, and signed entitlement ticket (zero webpage DOM, screenshots, SEO probes, or BYOK keys) | Yes — only when user signs in to start a trial or activate Pro | `https://id.judexlabs.com` (Judex Labs) |
+
+### Chrome Data Use Certifications
+
+- Data is NOT sold to third parties
+- Data is NOT used for purposes unrelated to the extension's core functionality
+- Data is NOT used for creditworthiness or lending purposes
+
+Inquest also loads zero remotely hosted executable code.
+
+## Browser Permissions
+
+The extension declares minimal MV3 permissions with no `<all_urls>` wildcard.
+
+| Permission | Type | Why It Is Needed |
+| --- | --- | --- |
+| `sidePanel` | `permissions` | Hosts the persistent Inquest Side Panel workspace alongside the active webpage so users can inspect audit findings, element details, and theme previews without closing the panel. |
+| `tabs` | `permissions` | Reads the active tab's URL and title to determine whether the page is inspectable (skipping restricted browser/store URLs), updates panel context when switching tabs, captures the visible tab screenshot only when explicitly requested for optional AI critique or a paired local Agent, and handles optional account sign-in handoff on `id.judexlabs.com` and checkout completion detection. |
+| `activeTab` | `permissions` | Grants user-gesture access to the currently active tab when the user clicks the extension icon, runs an audit, or toggles Element Probe with the keyboard shortcut. |
+| `scripting` | `permissions` | Injects the on-page inspection overlay, Element Probe UI, and theme preview styles on demand when the user audits or probes a webpage, and detects page framework metadata in the page context without requiring permanent script injection on every page load. |
+| `storage` | `permissions` | Saves user preferences locally (language, appearance theme, floating toolbar mode, pinned origins, optional BYOK AI configuration, and optional local Agent bridge settings), as well as optional OAuth session tokens, cached JWKS public keys, and the signed entitlement ticket. |
+| `alarms` | `permissions` | Schedules lightweight periodic keepalive checks when the user enables the optional local loopback Agent bridge so the connection recovers reliably when the browser wakes up, and runs periodic background entitlement refreshes while signed in. |
+| `http://*/*` | `host_permissions` | Allows developers to audit, probe, highlight, and preview theme adjustments on local HTTP development servers (such as `http://localhost` and `http://127.0.0.1`) and staging HTTP websites from the persistent Side Panel. |
+| `https://*/*` | `host_permissions` | Allows developers to audit, probe, highlight, and preview theme adjustments on any HTTPS website they open directly from the persistent Side Panel, and to send optional BYOK AI critique requests to the HTTPS endpoint configured by the user. |
+
+## Loopback MCP Bridge Safety
+
+When you opt into connecting a local coding agent via [`@judexlabs/inquest-mcp`](https://github.com/judexlabs/inquest):
+
+- **Loopback only:** The bridge binds strictly to `127.0.0.1` (`ws://127.0.0.1:<port>`) — never `0.0.0.0` or external network interfaces.
+- **Auto-managed pairing & strict first-pair lock:** On first boot, `@judexlabs/inquest-mcp` automatically creates `~/.inquest/mcp-bridge.json` (`0600` permissions inside a `0700` `~/.inquest/` directory) and binds the first paired extension origin (`pairedExtensionOrigin`). Subsequent `pair` requests from other extensions or profiles are rejected with `PAIRING_LOCKED` (`4002`) until explicitly unpaired or reset via `--reset-pairing`. Never read, print, share, or commit pairing tokens into git repositories or client config files.
+- **Origin allowlist:** Local development origins (`localhost`, `127.0.0.1`, and `[::1]`) are authorized automatically. Any other origin requires explicit opt-in via **"Allow Agent on this site"** in the Popup/Side Panel or in Options.
+- **No tab focus stealing:** Viewport capture requires the target tab to already be active. Inquest never switches windows or steals focus from your work.
+
+<Aside type="note" title="Browser compatibility">
+  Inquest targets **Google Chrome (Manifest V3)**, including the optional local loopback MCP Bridge.
+</Aside>
+
+## Privacy Policy & Contact
+
+- **Extension Privacy Policy:** [https://judexlabs.com/privacy/inquest](https://judexlabs.com/privacy/inquest)
+- **General Portal:** [https://judexlabs.com](https://judexlabs.com)
+- **Support Email:** [support@judexlabs.com](mailto:support@judexlabs.com)
+- **Open-Source MCP Issues:** [github.com/judexlabs/inquest/issues](https://github.com/judexlabs/inquest/issues)

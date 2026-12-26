@@ -1,0 +1,51 @@
+---
+title: Installation
+description: Install Inquest from the Chrome Web Store, compare the live store build with the latest submitted release, and configure runtime language switching.
+---
+
+<Badge text="Live on Chrome Web Store" variant="tip" />
+
+Inquest for **Google Chrome (Manifest V3)** is live on the Chrome Web Store.
+
+- **Live installable version on Chrome Web Store:** <ProductVersion product="inquest" artifact="liveChrome" />
+- **Latest submitted release:** <ProductVersion product="inquest" artifact="extension" /> (matches `@judexlabs/inquest-mcp` <ProductVersion product="inquest" artifact="mcp" />)
+
+[Install Inquest from Chrome Web Store](https://chromewebstore.google.com/detail/inquest/copoohfadmcdadhdghbckfnhaocpniid)
+
+## Extension Store
+
+| Browser | Marketplace | Live Version | Latest Submitted | Notes |
+| --- | --- | --- | --- | --- |
+| Google Chrome | Chrome Web Store | <ProductVersion product="inquest" artifact="liveChrome" /> · [Install from Chrome Web Store](https://chromewebstore.google.com/detail/inquest/copoohfadmcdadhdghbckfnhaocpniid) | <ProductVersion product="inquest" artifact="extension" /> | Manifest V3 extension and optional local MCP Bridge |
+
+<Aside type="note" title="Store update rollout">
+  Inquest is distributed and updated automatically through the Chrome Web Store. While a newer submitted release goes through Chrome Web Store review, the live listing continues serving the previously approved build. Visit [judexlabs.com](https://judexlabs.com) for release announcements.
+</Aside>
+
+## Browser Compatibility
+
+### Side Panel Workspace
+
+Google Chrome hosts the Inquest workspace in the browser's persistent Side Panel via the `sidePanel` permission.
+
+### Restricted Pages
+
+Chrome blocks extension script injection on internal surfaces such as `chrome://`, `chrome-extension://`, `about:`, and Chrome Web Store domains. Inquest skips those tabs automatically and runs on standard `http://` and `https://` pages — including `http://localhost`, `http://127.0.0.1`, and `http://[::1]`.
+
+### Optional Local Agent Bridge
+
+The optional local loopback MCP Bridge (`127.0.0.1`) connects directly to **Google Chrome**. See the open-source [Inquest repository](https://github.com/judexlabs/inquest) for the companion transparent MCP relay server (<ProductVersion product="inquest" artifact="mcp" />).
+
+## Language & Appearance Settings
+
+Inquest ships with runtime localization for **English** and **Simplified Chinese (`zh_CN`)**:
+
+1. Open the Inquest **Options** page (from the popup settings button or your browser's extension management menu).
+2. Choose **English** or **Simplified Chinese** under Language.
+3. Choose your preferred appearance theme and floating toolbar visibility rules.
+
+All preferences persist locally using browser `storage` and never sync to Judex Labs servers.
+
+## Verify Your Install
+
+After installing from the Chrome Web Store, open any `localhost` or `https://` webpage and follow the [Quick Start](/docs/quick-start) loop.

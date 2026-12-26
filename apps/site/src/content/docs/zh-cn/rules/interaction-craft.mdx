@@ -1,0 +1,165 @@
+---
+title: 交互工艺
+description: 4 条 Warn 级别交互工艺规则参考——触控目标尺寸、层叠 z-index、缺少状态反馈与表单可用性。
+---
+
+**分组 ID：** `interaction-craft` · **默认严重级别：** <Badge text="Warn" variant="caution" /> · **规则数量：** `4`
+
+交互工艺规则用于捕获影响点击、轻触、键盘导航、图层可预测性以及表单无障碍输入的可用性摩擦。
+
+---
+
+## `layout/small-touch-target`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `layout` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 识别可点击/可轻触热区过小、不利于手指触控或指针精准触发的交互按钮、链接、图标控件或复选框。
+
+**用户体验影响：** 过小的交互目标容易在触屏设备上造成误触，也会要求桌面端指针用户付出更高的精细操作成本。WCAG 2.2 SC 2.5.8 定义的最小目标尺寸为 24×24 CSS px（附带特定间距/行内例外），而 SC 2.5.5 建议采用 44×44 CSS px 以获得更佳的人机工程学体验。
+
+**常见成因：**
+
+- 纯图标按钮的尺寸直接等于内部小尺寸 SVG 图标，没有外围内边距留白。
+- 在高密度页脚、表格或操作栏中紧挨堆叠的纯文本链接。
+- 自定义复选框或关闭按钮未提供扩展后的可点击热区。
+
+**实用 CSS 修复方案：**
+
+```css
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+}
+```
+
+**相关规范：**
+
+- WCAG 2.2 SC 2.5.8 — [Target Size (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+- WCAG 2.2 SC 2.5.5 — [Target Size (Enhanced)](https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html)
+- MDN — [Target size](https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Understanding_WCAG/Operable#target_size_minimum)
+
+---
+
+## `layout/stacking-z-index`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `layout` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 标记存在隐患或不断膨胀的 `z-index` 分层模式以及意外的层叠上下文（stacking context）行为，防止浮层、菜单、提示框或弹窗被同级图层遮盖。
+
+**用户体验影响：** 缺乏规划的层叠顺序会导致下拉菜单躲到卡片后面、提示框被顶栏截断，并引发 `z-index` 数值军备竞赛（`9999`、`999999`），一旦组件位置调整就会变得极其脆弱。
+
+**常见成因：**
+
+- 使用不断加码的任意 `z-index` 整数值，而不是采用有明确定义的层级标尺。
+- 忽略了 `transform`、`opacity`、`filter` 或 `isolation: isolate` 会创建新的层叠上下文，从而将子元素的 `z-index` 锁死在父级图层之内。
+- 多个固定定位浮层（Toast 提示、抽屉、弹窗、吸顶栏）之间缺乏清晰的先后次序。
+
+**实用 CSS 修复方案：**
+
+```css
+:root {
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-popover: 40;
+  --z-modal: 60;
+  --z-toast: 80;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
+.card-shell {
+  isolation: isolate;
+}
+```
+
+**相关规范：**
+
+- W3C CSS Positioned Layout 3 — [`z-index`](https://www.w3.org/TR/css-position-3/#z-index)
+- MDN — [Stacking context](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Understanding_z-index/Stacking_context)
+- MDN — [`z-index`](https://developer.mozilla.org/en-US/docs/Web/CSS/z-index)
+
+---
+
+## `interaction/missing-state-feedback`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `interaction` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 检查交互元素在指针悬停（`:hover`）或键盘聚焦（`:focus-visible`）时是否缺少视觉反馈，包括清除了默认焦点轮廓却未提供可见替代样式的情况。
+
+**用户体验影响：** 缺少清晰焦点状态时，键盘用户会丢失当前页面焦点位置（违反 WCAG 2.1 SC 2.4.7）；缺少明确悬停反馈时，指针用户难以分辨哪些元素可以响应点击。
+
+**常见成因：**
+
+- 全局重置样式设置了 `outline: none` 或 `outline: 0`，却未补充 `:focus-visible` 样式。
+- 用 `<div>` 或 `<span>` 模拟自定义控件，但缺少原生交互样式与状态反馈。
+- 按钮的悬停态和激活态在视觉上与默认静息态完全一致。
+
+**实用 CSS 修复方案：**
+
+```css
+.button {
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.button:hover {
+  border-color: var(--accent);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+```
+
+**相关规范：**
+
+- WCAG 2.1 SC 2.4.7 — [Focus Visible](https://www.w3.org/WAI/WCAG21/Understanding/focus-visible.html)
+- MDN — [`:focus-visible`](https://developer.mozilla.org/en-US/docs/Web/CSS/:focus-visible)
+- MDN — [`:hover`](https://developer.mozilla.org/en-US/docs/Web/CSS/:hover)
+
+---
+
+## `interaction/form-usability`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `interaction` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 审计表单控件（`<input>`、`<select>`、`<textarea>`）是否缺少可访问标签，或标签与输入控件之间是否存在程序化关联缺失。
+
+**用户体验影响：** 仅靠 `placeholder` 提示时，用户一旦开始输入就会丢失上下文线索，且屏幕阅读器用户无法获得可靠的无障碍名称。规范的 `<label>` 关联还能同时扩大复选框、单选框与文本输入框的可点击热区。
+
+**常见成因：**
+
+- 文本输入框只写了 `placeholder`，没有配套的 `<label for="...">`、`aria-label` 或 `aria-labelledby`。
+- 重构表单 HTML 结构后，`for` 与 `id` 属性不再匹配。
+- 纯图标搜索框缺少可访问名称。
+
+**实用 HTML 修复方案：**
+
+```html
+<div class="field">
+  <label for="work-email">Work email</label>
+  <input
+    id="work-email"
+    name="email"
+    type="email"
+    autocomplete="email"
+    required
+  />
+</div>
+```
+
+对于视觉上省略可见文字标签的紧凑型纯图标输入框，请提供语义明确的 `aria-label` 或视觉隐藏的 `<label>`。
+
+**相关规范：**
+
+- WCAG 2.1 SC 3.3.2 — [Labels or Instructions](https://www.w3.org/WAI/WCAG21/Understanding/labels-or-instructions.html)
+- WAI-ARIA APG — [Accessible Names and Descriptions](https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/)
+- MDN — [`<label>`: The Label element](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/label)

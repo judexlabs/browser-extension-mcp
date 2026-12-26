@@ -1,0 +1,78 @@
+---
+title: 桥接配对
+description: "在 Popup、Side Panel 或 Options #mcp 中启用 Inquest 回环 MCP Bridge 零复制一键配对，管理来源白名单并保护 ~/.inquest/mcp-bridge.json。"
+---
+
+`@judexlabs/inquest-mcp` 会在首次启动时自动创建 `~/.inquest/`（`0700` 权限）与 `~/.inquest/mcp-bridge.json`（`0600` 权限），初始内容形如 `{ "port": 17395, "token": "...", "pairedExtensionOrigin": null }`。全程无需手动复制文件、无需手动设置权限，任何插件清单、MCP 客户端配置或 Git 仓库中都不应出现密钥。
+
+<Aside type="note" title="浏览器兼容性">
+  Inquest 扩展（Protocol v3 需 `0.5.0+`）与本地回环 MCP Bridge 面向 **Google Chrome（Manifest V3）** 构建。
+</Aside>
+
+## 首次配对检查清单
+
+<Steps>
+
+1. **启动编码 Agent 宿主机（或先打开 Chrome）**
+
+   当编码 Agent 拉起 `@judexlabs/inquest-mcp` 时，服务会在本地回环端口 `17395`（`ws://127.0.0.1:<port>`）初始化 `~/.inquest/mcp-bridge.json`（`0600`）。先启动扩展也完全可行——MCP 服务端启动后会自动完成配对。
+
+2. **启用 MCP Bridge 完成一键自动配对**
+
+   在 **Google Chrome** 中安装并启用 **Inquest** 扩展，然后在 **Popup**、**Side Panel** 或 **Options `#mcp`** 中开启 **MCP Bridge**。扩展会自动发送 `pair` 握手请求绑定当前会话，零复制、零粘贴。
+
+3. **严格首次配对锁**
+
+   首次配对成功后，Hub 会将已配对扩展的来源写入 `pairedExtensionOrigin`。此后所有再次发起的 `pair` 请求——包括来自其他 Chrome 配置文件或重装后的扩展——均会被 WebSocket 关闭码 `4002`（`PAIRING_LOCKED`）拒绝。
+
+4. **确认来源授权**
+
+   本地开发来源默认自动授权。对于非本地 URL，请在调用检查工具前于扩展中显式授予单站访问权限（见下方[来源白名单](#来源白名单)）。
+
+5. **验证连通性**
+
+   调用 `inquest_list_tabs`，确认工具能够返回已授权的 **Google Chrome** 标签页，且未触发 `EXTENSION_NOT_CONNECTED`、`AUTH_FAILED` 或 `PAIRING_LOCKED`。
+
+</Steps>
+
+## 来源白名单
+
+Inquest 将本地回环开发来源与外部网站隔离，确保 Agent 只能检查您明确允许的标签页：
+
+| 来源范围 | 授权行为 |
+| --- | --- |
+| `localhost` | **自动放行**（支持任意端口、`http://` 或 `https://`）。 |
+| `127.0.0.1` | **自动放行**（支持任意端口、`http://` 或 `https://`）。 |
+| `[::1]` | **自动放行**（支持任意端口、`http://` 或 `https://`）。 |
+| 预发、预览或生产环境域名 | **需要显式授权。** 请在 Inquest Popup 或 Side Panel 中开启 **Allow Agent on this site**，或在 Options `#mcp` 中添加精确来源。 |
+| 浏览器内置页面（`chrome://`、`chrome-extension://`、`about:`、Chrome Web Store） | **始终拦截。** 当目标属于受限协议时，工具将返回 `RESTRICTED_PAGE`。 |
+
+## 安全守则
+
+<Aside type="caution" title="保护凭据与宿主机配置">
+  - **绝不读取、打印、记录、回显、提交或暴露**保存在 `~/.inquest/mcp-bridge.json` 中的配对令牌。
+  - **绝不在** `.mcp.json`、`mcp_config.json`、插件清单、Shell 历史记录、环境变量或仓库文件中嵌入明文令牌或密钥。
+  - 在存在原生插件/CLI 安装命令时，**绝不直接手动编辑 `~/.gemini/config/config.json`** 或其他受宿主机托管的配置文件。
+  - **仅限本地回环绑定：** MCP Hub 严格监听 `127.0.0.1`，绝不绑定 `0.0.0.0` 或任何外部网络接口。
+</Aside>
+
+## 取消配对、切换配置文件与令牌轮换
+
+由于 Protocol v3 强制执行严格首次配对锁，如需切换 Chrome 配置文件、在重装扩展后恢复连接，或怀疑令牌泄露需要轮换，请任选以下方式：
+
+1. **在已配对浏览器中取消配对：** 打开 **Inquest Options → `#mcp`**，点击 **Unpair** 以解除 Hub 上的配对锁。
+2. **或通过 CLI 重置（立即轮换令牌并解除锁定）：**
+
+   ```bash
+   npx -y @judexlabs/inquest-mcp --reset-pairing
+   ```
+
+   正在运行的 MCP Hub 会通过磁盘重校验即时感知重置并断开旧连接，无需重启编码 Agent。
+
+3. **重新配对目标浏览器：** 开启 **MCP Bridge**（若扩展提示 `auth_error`，则在 **Inquest Options → `#mcp`** 中点击 **Re-pair**）。
+
+## 下一步
+
+- 在[工具参考](/zh-cn/docs/mcp/tools)中查看全部 <UpstreamCount source="inquest-mcp" metric="mcpTools" /> 个工具的完整说明。
+- 在[工作流指南](/zh-cn/docs/mcp/workflows)中了解推荐的 Agent 调用闭环。
+- 在[故障排查与协议](/zh-cn/docs/mcp/troubleshooting)中解决配对或来源授权报错。

@@ -1,0 +1,46 @@
+---
+title: AI Critique
+description: Configure an optional bring-your-own-key OpenAI-compatible endpoint for design critique and understand how data flows from your browser.
+---
+
+**AI Critique** is an optional extension feature that adds higher-level design, hierarchy, and interaction commentary on top of Inquest's deterministic rules.
+
+It is strictly **bring-your-own-key (BYOK)** and **disabled until you configure an endpoint and explicitly click Run AI Critique**. Core Audit, Element Probe, and Theme Sandbox never require AI Critique or any API key.
+
+## Privacy & Request Model
+
+- **Direct browser-to-endpoint calls:** Requests go straight from your browser to the OpenAI-compatible API endpoint you configure — never through Judex Labs servers.
+- **Explicit trigger only:** Inquest sends nothing on page load, tab switch, Audit, or Probe. Transmission happens solely when you click **Run AI Critique**.
+- **What is sent:** A structured page summary (`websiteContent`) derived from your active tab and, when enabled, a JPEG screenshot of the visible tab viewport.
+- **Local credential storage:** Your API base URL, model name, and API key are saved locally via browser `storage` and never uploaded anywhere else.
+
+<Aside type="caution" title="Sensitive pages and API providers">
+  Before running AI Critique on internal dashboards, authenticated customer views, or confidential staging apps, verify that your configured API provider meets your organization's data retention and privacy policies.
+</Aside>
+
+## Configure an OpenAI-Compatible Endpoint
+
+<Steps>
+
+1. **Open Options**
+
+   Open the Inquest **Options** page from the Popup or your browser's extension settings.
+
+2. **Enter provider details**
+
+   Configure your OpenAI-compatible base URL (using HTTPS for remote endpoints), model identifier, and API key. Check whether you want to include an optional visible-tab screenshot alongside the structured page summary.
+
+3. **Run on demand from the Side Panel**
+
+   Run an [Audit](/docs/workflows/audit) on the page you want reviewed, then click **Run AI Critique** in the Side Panel.
+
+4. **Review critique alongside deterministic results**
+
+   Read qualitative design and usability suggestions next to the deterministic `Veto` and `Warn` findings. Keep deterministic Audit as your verification check after changing code.
+
+</Steps>
+
+## Related Guides
+
+- [Security & Permissions](/docs/security-and-permissions) — Review full data flow and all 8 MV3 permissions.
+- [Audit](/docs/workflows/audit) — Use deterministic rules without configuring any external API.

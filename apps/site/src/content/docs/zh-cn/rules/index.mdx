@@ -1,0 +1,53 @@
+---
+title: 规则参考
+description: Inquest 全部 22 条确定性审计规则完整索引，涵盖硬性缺陷（Veto）、视觉秩序（Warn）、交互工艺（Warn）、设计漂移（Warn）与低质模板信号（Warn）。
+---
+
+Inquest 内置 **<UpstreamCount source="inquest-mcp" metric="rules" /> 条标准确定性规则**，划分为五个规则分组。每条规则均拥有稳定的规则 ID、默认严重级别（`Veto` 或 `Warn`）、所属类别（`layout`、`style`、`interaction`、`design-drift` 或 `slop`）、适用作用域（`inquest-and-probe` 或 `inquest-only`），以及对应的 W3C、WCAG、WAI-ARIA 或 MDN 权威规范参考。
+
+## 规则分组
+
+<CardGrid>
+  <Card title="硬性缺陷（4 条规则）" icon="warning">
+    <Badge text="Veto" variant="danger" /> 破坏布局完整性、截断文本内容、阻挡点击交互或导致 UI 盒模型重叠的结构性缺陷。
+
+    [浏览硬性缺陷 →](/zh-cn/docs/rules/hard-defects)
+  </Card>
+  <Card title="视觉秩序（6 条规则）" icon="sun">
+    <Badge text="Warn" variant="caution" /> 面向可读性、图像比例、调色板协调性、间距韵律、对齐精度与排版层级的视觉检查。
+
+    [浏览视觉秩序 →](/zh-cn/docs/rules/visual-order)
+  </Card>
+  <Card title="交互工艺（4 条规则）" icon="puzzle">
+    <Badge text="Warn" variant="caution" /> 面向触控目标尺寸、层叠顺序、悬停/聚焦状态反馈与表单无障碍标签的交互检查。
+
+    [浏览交互工艺 →](/zh-cn/docs/rules/interaction-craft)
+  </Card>
+  <Card title="设计漂移（4 条规则）" icon="setting">
+    <Badge text="Warn" variant="caution" /> 对照已绑定的 `DesignSpec` 契约或 `:root` 基线，检查色彩令牌、字体、圆角阶梯与禁用视觉模式。
+
+    [浏览设计漂移 →](/zh-cn/docs/rules/design-drift)
+  </Card>
+  <Card title="低质模板信号（4 条规则）" icon="open-book">
+    <Badge text="Warn" variant="caution" /> 捕获占位或失效交互、虚假实时遥测指示器、眉标胶囊堆砌与过度装饰残留。
+
+    [浏览低质模板信号 →](/zh-cn/docs/rules/slop)
+  </Card>
+</CardGrid>
+
+## 严重级别与作用域定义
+
+| 术语 | 含义 |
+| --- | --- |
+| **`Veto`** | 硬性结构缺陷，应在视觉打磨或上线发布前优先修复。 |
+| **`Warn`** | 视觉质量、可读性、设计一致性或可用性提示，建议结合页面上下文评估并酌情修复。 |
+| **`inquest-and-probe`** | 同时在整页[审计](/zh-cn/docs/workflows/audit)与单元素检查 [Element Probe](/zh-cn/docs/workflows/element-probe) 中运行。 |
+| **`inquest-only`** | 依赖跨元素或整页全局上下文，仅在整页审计中运行。 |
+
+## 全部规则一览
+
+<RuleIndexTable source="inquest-mcp" locale="zh-cn" />
+
+## 按规则分组过滤
+
+通过配套的本地 MCP Bridge 运行审计时，编码 Agent 可以向 `inquest_run` 传入 `ruleGroups`（`hard-defects`、`visual-order`、`interaction-craft`、`design-drift` 或 `slop`），从而将验证聚焦于特定维度。

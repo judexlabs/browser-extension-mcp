@@ -1,0 +1,144 @@
+---
+title: Design Drift
+description: Reference for the 4 Warn-severity design-drift rules — color token bypass, typography drift, radius scale drift, and forbidden decorative patterns.
+---
+
+**Group ID:** `design-drift` · **Default Severity:** <Badge text="Warn" variant="caution" /> · **Rules:** `4`
+
+Design drift rules compare live rendered styles against either an explicitly bound `DesignSpec` contract (via `inquest_set_design_spec` / `inquest_get_design_spec`) or an automatic `:root` baseline derived from the page's declared design tokens.
+
+---
+
+## `design-drift/color-token-bypass`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `design-drift` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Detects rendered foreground, background, or border colors that bypass the active `DesignSpec` palette or declared `:root` custom-property tokens by introducing off-palette colors.
+
+**Why it hurts users:** Off-token colors fragment brand consistency, break light/dark theme parity, and create subtle contrast regressions when surfaces switch themes.
+
+**Common causes:**
+
+- Hard-coding raw hex, `rgb()`, or `hsl()` literals inside component styles instead of referencing semantic CSS custom properties.
+- Copying swatches from another mockup without mapping them into the project's `:root` token set.
+- Applying ad-hoc inline colors that stop responding to theme switching.
+
+**Practical CSS fixes:**
+
+```css
+.panel-card {
+  background-color: var(--surface-elevated);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-hairline);
+}
+```
+
+**Standards:**
+
+- W3C CSS Color 4 — [OKLCH Color Notation](https://www.w3.org/TR/css-color-4/#ok-lab-ok-lch)
+- W3C CSS Custom Properties 1 — [CSS Custom Properties for Cascading Variables](https://www.w3.org/TR/css-variables-1/)
+- MDN — [`oklch()`](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)
+
+---
+
+## `design-drift/typography-drift`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `design-drift` · **Scope:** `inquest-and-probe`
+
+**What it checks:** Flags font families or typographic roles that diverge from the bound `DesignSpec` typography tokens or the page's established heading/body/mono stacks.
+
+**Why it hurts users:** Mixing unapproved font families weakens visual hierarchy, increases layout shift if extra webfonts load late, and makes UI copy feel stitched together from separate templates.
+
+**Common causes:**
+
+- Forgetting to inherit the root font stack inside portals, popovers, or form controls.
+- Introducing an arbitrary fallback font name on a single section or card.
+- Using non-token display fonts for micro labels or UI controls.
+
+**Practical CSS fixes:**
+
+```css
+:root {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+```
+
+**Standards:**
+
+- W3C CSS Fonts 4 — [CSS Fonts Module Level 4](https://www.w3.org/TR/css-fonts-4/)
+- MDN — [`font-family`](https://developer.mozilla.org/en-US/docs/Web/CSS/font-family)
+
+---
+
+## `design-drift/radius-scale-drift`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `design-drift` · **Scope:** `inquest-only`
+
+**What it checks:** Compares `border-radius` values across visible containers and controls against the active `DesignSpec` radius scale or page-wide radius baseline, flagging outlier radii.
+
+**Why it hurts users:** Arbitrary corner radii (for example, mixing `5px`, `10px`, `18px`, and `28px` on adjacent cards and buttons) blur component relationships and erode visual polish.
+
+**Common causes:**
+
+- Typing one-off pixel radii per component instead of picking from shared `--radius-*` tokens.
+- Nesting rounded inner panels whose radius does not align with the outer frame.
+
+**Practical CSS fixes:**
+
+```css
+:root {
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+}
+
+.card {
+  border-radius: var(--radius-lg);
+}
+
+.card-action {
+  border-radius: var(--radius-md);
+}
+```
+
+**Standards:**
+
+- W3C CSS Backgrounds 3 — [Rounded Corners](https://www.w3.org/TR/css-backgrounds-3/#corners)
+- MDN — [`border-radius`](https://developer.mozilla.org/en-US/docs/Web/CSS/border-radius)
+
+---
+
+## `design-drift/forbidden-pattern`
+
+<Badge text="Warn" variant="caution" /> · **Category:** `design-drift` · **Scope:** `inquest-only`
+
+**What it checks:** Flags visual effects explicitly disallowed by the bound `DesignSpec` contract, such as unapproved blur layers, heavy compositing filters, or banned glassmorphism surfaces.
+
+**Why it hurts users:** Unapproved compositing and `backdrop-filter` stacks reduce text legibility over busy backgrounds, hurt scroll performance on lower-powered GPUs, and conflict with explicit design-system rules.
+
+**Common causes:**
+
+- Leaving frosted-glass overlays or heavy blur treatments enabled on surfaces forbidden by the product's design specification.
+- Adding decorative multi-layer blend modes that obscure foreground contrast.
+
+**Practical CSS fixes:**
+
+```css
+.panel-surface {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-hairline);
+}
+```
+
+**Standards:**
+
+- W3C CSS Compositing 1 — [Compositing and Blending Level 1](https://www.w3.org/TR/compositing-1/)
+- W3C Filter Effects 1 — [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/)
+- MDN — [`backdrop-filter`](https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter)

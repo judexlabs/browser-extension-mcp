@@ -1,0 +1,144 @@
+---
+title: 设计漂移
+description: 4 条 Warn 级别设计漂移规则参考——色彩令牌绕过、字体漂移、圆角阶梯漂移与禁用视觉模式。
+---
+
+**分组 ID：** `design-drift` · **默认严重级别：** <Badge text="Warn" variant="caution" /> · **规则数量：** `4`
+
+设计漂移规则将页面实际渲染样式与已绑定的 `DesignSpec` 契约（通过 `inquest_set_design_spec` / `inquest_get_design_spec` 管理）或基于页面 `:root` 声明自动建立的基线进行对比。
+
+---
+
+## `design-drift/color-token-bypass`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `design-drift` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 检测绕过当前 `DesignSpec` 调色板或 `:root` 自定义属性令牌、直接引入计划外色值的前景、背景或边框颜色。
+
+**用户体验影响：** 脱离令牌体系的散落色值会破坏品牌一致性、导致浅色/深色模式失配，并在主题切换时引入不易察觉的对比度退化。
+
+**常见成因：**
+
+- 在组件样式中硬编码原始十六进制、`rgb()` 或 `hsl()` 色值，而未引用语义化的 CSS 自定义属性。
+- 从其他设计稿直接复制色板而未映射进项目的 `:root` 令牌集合。
+- 编写不响应主题切换的行内颜色样式。
+
+**实用 CSS 修复方案：**
+
+```css
+.panel-card {
+  background-color: var(--surface-elevated);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-hairline);
+}
+```
+
+**相关规范：**
+
+- W3C CSS Color 4 — [OKLCH Color Notation](https://www.w3.org/TR/css-color-4/#ok-lab-ok-lch)
+- W3C CSS Custom Properties 1 — [CSS Custom Properties for Cascading Variables](https://www.w3.org/TR/css-variables-1/)
+- MDN — [`oklch()`](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/oklch)
+
+---
+
+## `design-drift/typography-drift`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `design-drift` · **作用域：** `inquest-and-probe`
+
+**检查内容：** 标记偏离已绑定 `DesignSpec` 字体令牌或页面既有标题/正文/等宽字体栈的渲染字体与排版角色。
+
+**用户体验影响：** 混用未批准的字体族会削弱视觉层级、因额外加载网页字体而增加布局偏移，并让界面显得像多个模板拼接而成。
+
+**常见成因：**
+
+- 弹层、Portal 或表单控件未正确继承根字体栈。
+- 在单个区块或卡片上临时引入随意指定的后备字体。
+- 在微型标签或 UI 控件上误用展示型字体。
+
+**实用 CSS 修复方案：**
+
+```css
+:root {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+```
+
+**相关规范：**
+
+- W3C CSS Fonts 4 — [CSS Fonts Module Level 4](https://www.w3.org/TR/css-fonts-4/)
+- MDN — [`font-family`](https://developer.mozilla.org/en-US/docs/Web/CSS/font-family)
+
+---
+
+## `design-drift/radius-scale-drift`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `design-drift` · **作用域：** `inquest-only`
+
+**检查内容：** 将可见容器与控件的 `border-radius` 值同当前 `DesignSpec` 圆角阶梯或整页圆角基线比对，标记离群圆角尺寸。
+
+**用户体验影响：** 随意的圆角数值（例如在相邻卡片和按钮上混用 `5px`、`10px`、`18px` 与 `28px`）会削弱组件之间的秩序感与整体精致度。
+
+**常见成因：**
+
+- 为单个组件手写一次性圆角像素值，而未选用统一的 `--radius-*` 令牌。
+- 嵌套内层面板的圆角与外层容器缺乏协调关系。
+
+**实用 CSS 修复方案：**
+
+```css
+:root {
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+}
+
+.card {
+  border-radius: var(--radius-lg);
+}
+
+.card-action {
+  border-radius: var(--radius-md);
+}
+```
+
+**相关规范：**
+
+- W3C CSS Backgrounds 3 — [Rounded Corners](https://www.w3.org/TR/css-backgrounds-3/#corners)
+- MDN — [`border-radius`](https://developer.mozilla.org/en-US/docs/Web/CSS/border-radius)
+
+---
+
+## `design-drift/forbidden-pattern`
+
+<Badge text="Warn" variant="caution" /> · **类别：** `design-drift` · **作用域：** `inquest-only`
+
+**检查内容：** 标记违反已绑定 `DesignSpec` 契约的禁用视觉效果，例如未经许可的模糊层、重型合成滤镜或被禁止的玻璃拟态表面。
+
+**用户体验影响：** 未经批准的合成与 `backdrop-filter` 叠加会降低复杂背景上的文字可读性、拖慢低配设备的滚动帧率，并与设计系统约束直接冲突。
+
+**常见成因：**
+
+- 在设计规范禁止的区域继续保留毛玻璃遮罩或重度模糊层。
+- 叠加影响前景对比度的装饰性混合模式。
+
+**实用 CSS 修复方案：**
+
+```css
+.panel-surface {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-hairline);
+}
+```
+
+**相关规范：**
+
+- W3C CSS Compositing 1 — [Compositing and Blending Level 1](https://www.w3.org/TR/compositing-1/)
+- W3C Filter Effects 1 — [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/)
+- MDN — [`backdrop-filter`](https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter)

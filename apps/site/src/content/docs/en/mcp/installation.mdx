@@ -1,0 +1,143 @@
+---
+title: MCP Installation
+description: Install @judexlabs/inquest-mcp and the inquest skill across Antigravity, Claude Code, Codex, DeepSeek Harness (dsh), and other MCP clients.
+---
+
+Prerequisites: **Google Chrome** with the **Inquest** extension installed, and **Node.js `>=22.18.0`**.
+
+<Aside type="note" title="Browser compatibility">
+  The Inquest extension and loopback MCP Bridge target **Google Chrome (Manifest V3)**.
+</Aside>
+
+## Universal Agent Prompt
+
+Paste this single line into any coding agent that supports fetching documentation URLs:
+
+```text
+Fetch https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.
+```
+
+## Install by Agent Harness
+
+Choose your current harness below and run its native installation path:
+
+<Tabs
+  items={[
+    { value: 'antigravity', label: 'Antigravity' },
+    { value: 'claude-code', label: 'Claude Code' },
+    { value: 'codex', label: 'Codex' },
+    { value: 'dsh', label: 'DeepSeek Harness (dsh)' },
+    { value: 'other', label: 'Other MCP Clients' },
+  ]}
+>
+  <TabItem value="antigravity">
+    Install the official Inquest plugin directly with the `agy` CLI:
+
+    ```bash
+    agy plugin install https://github.com/judexlabs/inquest/tree/release/plugins/inquest
+    ```
+  </TabItem>
+  <TabItem value="claude-code">
+    Run both slash commands inside Claude Code:
+
+    ```text
+    /plugin marketplace add judexlabs/inquest
+    /plugin install inquest@inquest
+    ```
+  </TabItem>
+  <TabItem value="codex">
+    Add the marketplace and install the plugin via the `codex` CLI:
+
+    ```bash
+    codex plugin marketplace add judexlabs/inquest
+    codex plugin add inquest@inquest
+    ```
+  </TabItem>
+  <TabItem value="dsh">
+    Install `@judexlabs/inquest-mcp` for the `web` profile (or `desktop` profile):
+
+    ```bash
+    dsh plugin --profile web add @judexlabs/inquest-mcp
+    # For desktop profile:
+    # dsh plugin --profile desktop add @judexlabs/inquest-mcp
+    ```
+  </TabItem>
+  <TabItem value="other">
+    For Cursor, Windsurf, OpenCode, Gemini CLI, and other MCP-compatible harnesses:
+
+    1. Install the canonical `inquest` skill:
+
+       ```bash
+       npx -y skills add https://github.com/judexlabs/inquest/tree/release/plugins/inquest --skill inquest
+       ```
+
+       If your `skills` CLI version does not support `tree/` subpaths, use the full-depth fallback:
+
+       ```bash
+       npx -y skills add judexlabs/inquest --full-depth --skill inquest
+       ```
+
+    2. Register the Inquest MCP server in your harness's standard `mcpServers` config:
+
+       ```json
+       {
+         "mcpServers": {
+           "inquest": {
+             "command": "npx",
+             "args": ["-y", "@judexlabs/inquest-mcp"]
+           }
+         }
+       }
+       ```
+  </TabItem>
+</Tabs>
+
+## Local Checkout Fallback (Contributors)
+
+When testing unreleased changes from a local repository clone, use the contributor instructions in [`INSTALL.md#4-pre-release--local-checkout-fallback-contributors`](https://github.com/judexlabs/inquest/blob/release/INSTALL.md#4-pre-release--local-checkout-fallback-contributors):
+
+<Steps>
+
+1. **Build the MCP package locally**
+
+   In your local clone of `judexlabs/inquest`:
+
+   ```bash
+   pnpm install
+   pnpm --filter @judexlabs/inquest-mcp build
+   ```
+
+2. **Point your MCP client at the built entrypoint**
+
+   Replace `<path-to-inquest>` with the absolute path to your local clone:
+
+   ```json
+   {
+     "mcpServers": {
+       "inquest": {
+         "command": "node",
+         "args": ["<path-to-inquest>/packages/mcp/dist/cli.js"]
+       }
+     }
+   }
+   ```
+
+3. **Link locally for DeepSeek Harness (`dsh`)**
+
+   ```bash
+   dsh plugin --profile web add link:<path-to-inquest>/packages/mcp
+   # For desktop profile:
+   # dsh plugin --profile desktop add link:<path-to-inquest>/packages/mcp
+   ```
+
+</Steps>
+
+## Verify Installation
+
+After pairing your browser (see [Bridge Pairing](/docs/mcp/pairing)) and restarting or reloading your harness, invoke:
+
+```text
+inquest_list_tabs
+```
+
+Confirm that the call connects without `EXTENSION_NOT_CONNECTED`, `AUTH_FAILED`, or `PAIRING_LOCKED` and lists your authorized open **Google Chrome** tabs (such as `http://localhost`).

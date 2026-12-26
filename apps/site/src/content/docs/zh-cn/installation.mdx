@@ -1,0 +1,51 @@
+---
+title: 安装
+description: 从 Chrome Web Store 安装 Inquest，查看线上可安装版本与最新提交版本，并了解浏览器兼容性与运行时语言切换说明。
+---
+
+<Badge text="已上线 Chrome Web Store" variant="tip" />
+
+面向 **Google Chrome（Manifest V3）** 的 Inquest 现已正式上线 Chrome Web Store，可直接下载安装。
+
+- **Chrome Web Store 当前线上可安装版本：** <ProductVersion product="inquest" artifact="liveChrome" />
+- **最新提交版本：** <ProductVersion product="inquest" artifact="extension" />（对应 `@judexlabs/inquest-mcp` <ProductVersion product="inquest" artifact="mcp" />）
+
+[前往 Chrome Web Store 安装 Inquest](https://chromewebstore.google.com/detail/inquest/copoohfadmcdadhdghbckfnhaocpniid)
+
+## 扩展商店
+
+| 浏览器 | 应用商店 | 线上版本 | 最新提交版本 | 说明 |
+| --- | --- | --- | --- | --- |
+| Google Chrome | Chrome Web Store | <ProductVersion product="inquest" artifact="liveChrome" /> · [前往 Chrome Web Store 安装](https://chromewebstore.google.com/detail/inquest/copoohfadmcdadhdghbckfnhaocpniid) | <ProductVersion product="inquest" artifact="extension" /> | Manifest V3 扩展及可选本地 MCP Bridge |
+
+<Aside type="note" title="商店版本审核与自动更新">
+  Inquest 通过 Chrome Web Store 官方分发并自动推送更新。在新提交版本通过商店审核之前，线上条目会继续提供上一个已过审版本。你也可以前往 [judexlabs.com](https://judexlabs.com) 查看发布动态。
+</Aside>
+
+## 浏览器兼容性
+
+### Side Panel 工作区
+
+Google Chrome 通过 `sidePanel` 权限将 Inquest 工作区承载于浏览器的常驻侧边栏（Side Panel）中。
+
+### 受限页面
+
+出于安全策略，Chrome 会阻止扩展向 `chrome://`、`chrome-extension://`、`about:` 以及 Chrome Web Store 域名注入脚本。Inquest 会自动跳过这些受限标签页，仅在标准的 `http://` 与 `https://` 页面（包括 `http://localhost`、`http://127.0.0.1` 与 `http://[::1]`）上运行。
+
+### 可选本地 Agent 桥接
+
+可选的本地回环 MCP Bridge（`127.0.0.1`）直接与 **Google Chrome** 通信。配套透明 MCP 中继服务（<ProductVersion product="inquest" artifact="mcp" />）源码请参阅开源仓库 [inquest](https://github.com/judexlabs/inquest)。
+
+## 语言与外观设置
+
+Inquest 内置 **English** 与**简体中文**（`zh_CN`）运行时语言切换：
+
+1. 打开 Inquest **Options** 页面（可通过 Popup 右上角设置入口或浏览器扩展管理菜单进入）。
+2. 在 Language 选项中选择 **English** 或 **简体中文**。
+3. 按需选择界面外观主题与浮动工具栏显示策略。
+
+所有偏好设置均通过浏览器 `storage` 保存在本地，不会同步到 Judex Labs 服务器。
+
+## 验证安装
+
+从 Chrome Web Store 完成安装后，打开任意 `localhost` 或 `https://` 网页，按[快速开始](/zh-cn/docs/quick-start)中的验证流程运行首次审计。

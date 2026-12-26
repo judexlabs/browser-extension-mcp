@@ -96,6 +96,19 @@ describe('inquest site & docs configuration', () => {
       { label: 'Docs', href: '/docs' },
       { label: 'Installation', href: null },
     ]);
+    expect(getBreadcrumbs('workflows/audit', 'en')).toEqual([
+      { label: 'Docs', href: '/docs' },
+      { label: 'Core Workflows', href: '/docs/workflows/audit' },
+      { label: 'Audit', href: null },
+    ]);
+    expect(getBreadcrumbs('rules', 'en')).toEqual([
+      { label: 'Docs', href: '/docs' },
+      { label: 'Rule Reference', href: null },
+    ]);
+    expect(getBreadcrumbs('mcp', 'zh-cn')).toEqual([
+      { label: '文档', href: '/zh-cn/docs' },
+      { label: 'MCP 与 Agent 插件', href: null },
+    ]);
     expect(getBreadcrumbs('rules/hard-defects', 'en')).toEqual([
       { label: 'Docs', href: '/docs' },
       { label: 'Rule Reference', href: '/docs/rules' },

@@ -1,0 +1,46 @@
+---
+title: AI 评审
+description: 配置可选的自备密钥（BYOK）OpenAI 兼容接口以获取设计评审建议，并了解浏览器中的数据流向。
+---
+
+**AI 评审（AI Critique）** 是扩展中的可选功能，可在 Inquest 确定性规则结果之上补充更高层级的设计、视觉层次与交互体验点评。
+
+该功能严格采用**自备密钥（BYOK）**模式，且**在您完成端点配置并主动点击 Run AI Critique 之前保持完全禁用**。核心审计、Element Probe 与 Theme Sandbox 均不依赖 AI 评审或任何 API 密钥。
+
+## 隐私与请求模型
+
+- **浏览器直连目标端点：** 请求直接从您的浏览器发往您配置的 OpenAI 兼容 API 端点，绝不经由 Judex Labs 服务器中转。
+- **仅在显式触发时发送：** Inquest 不会在页面加载、切换标签页、运行审计或使用 Probe 时发送任何数据。仅当您点击 **Run AI Critique** 时才会发起请求。
+- **发送内容：** 从当前活动标签页提取的结构化页面摘要（`websiteContent`），以及在您勾选开启时附带的可见标签页视口 JPEG 截图。
+- **本地凭据存储：** 您的 API Base URL、模型名称与 API 密钥仅通过浏览器 `storage` 保存在本地，绝不会上传至其他任何地方。
+
+<Aside type="caution" title="敏感页面与 API 提供方">
+  在内部后台、已登录的客户数据视图或涉密预发布应用上使用 AI 评审前，请先确认您所配置的 API 服务商符合所在组织的数据留存与隐私合规要求。
+</Aside>
+
+## 配置 OpenAI 兼容端点
+
+<Steps>
+
+1. **打开 Options**
+
+   从 Popup 或浏览器扩展设置页打开 Inquest **Options** 页面。
+
+2. **填写接口信息**
+
+   配置 OpenAI 兼容的 Base URL（远程端点请使用 HTTPS）、模型标识以及 API 密钥，并按需勾选是否在结构化页面摘要之外附带可见标签页截图。
+
+3. **在 Side Panel 中按需运行**
+
+   先在待评审页面上运行一次[审计](/zh-cn/docs/workflows/audit)，再在 Side Panel 中点击 **Run AI Critique**。
+
+4. **结合确定性结果查看建议**
+
+   将定性的设计与可用性建议与确定性的 `Veto` / `Warn` 发现项对照阅读。修改代码后，仍请以确定性审计作为最终验证依据。
+
+</Steps>
+
+## 相关指南
+
+- [安全与权限](/zh-cn/docs/security-and-permissions) — 查看完整数据流向与全部 8 项 MV3 权限说明。
+- [审计](/zh-cn/docs/workflows/audit) — 无需配置任何外部 API 即可使用全部确定性规则。

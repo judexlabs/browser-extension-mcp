@@ -1,0 +1,61 @@
+---
+title: 故障排查与协议
+description: 全部 16 个 McpErrorCode 错误码的完整排查方案，以及 Protocol v3 透明中继架构、JSON-RPC 2.0 传输、工具缓存与 WebSocket 关闭码概览。
+---
+
+当任意 `inquest_*` MCP 工具调用失败时，服务端会返回 `isError: true`，并附带结构化的 `[McpErrorCode]` 前缀与内联指引。请对照下表诊断连接、配对、来源授权、标签页、权益与执行阶段的问题。
+
+<Aside type="note" title="浏览器兼容性">
+  Inquest 扩展、本地回环 MCP Bridge 以及以下排查步骤均面向 **Google Chrome（Manifest V3）**。
+</Aside>
+
+## 错误码排查表（`McpErrorCode`）
+
+全部 **<UpstreamCount source="inquest-mcp" metric="errorCodes" />** 个协议错误码：
+
+| 错误码 | 原因 | 排查与修复方案 |
+| --- | --- | --- |
+| `EXTENSION_NOT_CONNECTED` | Google Chrome 或 Inquest MCP Bridge 未在线 | 打开已加载 Inquest 扩展的 Google Chrome，在 Popup、Side Panel 或 Options `#mcp` 中开启 **MCP Bridge** 完成自动配对，并等待状态变为 Connected。 |
+| `AUTH_FAILED` | 缺少桥接令牌、令牌已轮换或与当前 Hub 不匹配 | 在 Options `#mcp` 中点击 **Re-pair**（或执行 `npx -y @judexlabs/inquest-mcp --reset-pairing` 后重新启用 **MCP Bridge**）。运行中的 MCP Hub 会自动感知重置，无需重启 Agent。 |
+| `PAIRING_LOCKED` | 其他扩展或 Chrome 配置文件已持有严格首次配对锁（WS 关闭码 `4002`） | 在已配对浏览器的 Options `#mcp` 中点击 **Unpair**，或执行 `npx -y @judexlabs/inquest-mcp --reset-pairing` 立即解锁并轮换令牌，随后重新配对目标浏览器。 |
+| `PROTOCOL_MISMATCH` | `@judexlabs/inquest-mcp`（Protocol v3）与扩展的协议版本不一致（WS 关闭码 `4003`） | 将 Inquest Chrome 扩展更新至 `0.5.0+` 并使用匹配的 Protocol v3 `@judexlabs/inquest-mcp` 版本。 |
+| `ORIGIN_NOT_ALLOWED` | 目标标签页来源未加入白名单 | 改用 `localhost`、`127.0.0.1` 或 `[::1]`，或在 Inquest Popup / Side Panel 中开启 **Allow Agent on this site**（也可在 Options `#mcp` 中添加精确来源）。 |
+| `RESTRICTED_PAGE` | 标签页处于浏览器内置或受限 URL（`chrome://`、`chrome-extension://`、`about:` 或 Chrome Web Store） | 切换至标准的 `http://` 或 `https://` 页面。 |
+| `NO_AUTHORIZED_TAB` | 当前没有已打开的授权可检查标签页 | 打开一个 `localhost` 标签页，或在 Inquest Popup、Side Panel、Options `#mcp` 中将目标来源加入白名单。 |
+| `AMBIGUOUS_TARGET_TAB` | 存在多个已授权标签页且当前活动标签页未获授权 | 从返回的候选列表（或 `inquest_list_tabs`）中选择一个 `tabId` 并显式传入。 |
+| `TAB_NOT_FOUND` | 传入的 `tabId` 已被关闭或不存在 | 调用 `inquest_list_tabs` 获取有效的 `tabId`。 |
+| `TAB_NOT_ACTIVE` | `inquest_capture_viewport` 指向了后台非活动标签页 | 请用户在 Chrome 中点击激活该标签页（Inquest 绝不抢占焦点）后再重试。 |
+| `ELEMENT_NOT_FOUND` | 显式传入的 `selector` 未匹配到任何可见的非覆盖层元素 | 调用 `inquest_get_dossier` 或 `inquest_run` 核对实时选择器，或确认当前页面的路由与弹窗状态。 |
+| `NO_PINNED_PROBE` | 当前没有固定任何元素，或 HMR 替换了原固定节点 | 向 `inquest_probe_element` 传入显式 `selector`，或请用户在 Probe 中重新固定该元素。 |
+| `INJECTION_FAILED` | 内容脚本无法注入目标标签页 | 在 Google Chrome 中刷新目标标签页后重试。 |
+| `EXECUTION_FAILED` | 未预期的运行时异常或参数校验失败 | 检查工具入参与当前页面状态后重试。 |
+| `TIMEOUT` | 扩展在 RPC 超时窗口（`tools/list` 为 `10s`，`tools/call` 统一默认 `30s`，可通过 `INQUEST_MCP_TOOL_TIMEOUT_MS` 覆盖）内未响应 | 确认 Google Chrome 响应正常，且目标标签页未停留在 DevTools 调试断点上。 |
+| `PRO_REQUIRED` | 所调用的能力需要有效的试用或 Pro 权益 | 在扩展账户面板中登录（`https://id.judexlabs.com`）以开启试用或激活 Pro，随后重试；免费确定性功能无需登录即可继续使用。 |
+
+## 提交 Issue 前的快速核查
+
+1. 确认启动 MCP 客户端的 Shell 环境中 **Node.js `>=22.18.0`** 已生效。
+2. 确认 `~/.inquest/mcp-bridge.json` 存在（`@judexlabs/inquest-mcp` 启动时会在 `0700` 目录 `~/.inquest/` 内以 `0600` 权限自动创建，切勿读取或打印令牌内容）。
+3. 确认目标标签页为正常的 `http://` 或 `https://` URL，而非 `chrome://`、`chrome-extension://`、`about:` 或 Chrome Web Store。
+4. 调用 `inquest_list_tabs` 验证连通性（若曾切换浏览器或执行 `--reset-pairing`，运行中的 MCP Hub 会立即撤销旧连接并接受新配对，无需重启 Agent）。
+5. 公开 MCP Bridge 相关问题请提交至 [github.com/judexlabs/inquest/issues](https://github.com/judexlabs/inquest/issues)。
+
+---
+
+## Protocol v3 透明中继架构
+
+`@judexlabs/inquest-mcp` 作为零业务逻辑的轻量级本地回环中继，连接编码 Agent 与 `0.5.0+` Chrome 扩展。工具 Schema、规则目录与 Markdown/JSON 格式化均由扩展本体提供，中继层专注于回环端口绑定、令牌鉴权、多进程故障转移与工具描述符缓存。
+
+| 组件 | 行为 |
+| --- | --- |
+| 握手与保活控制帧 | 通过 `auth`、`auth_ok`、`auth_error`、`pair`、`pair_ok`、`pair_error`、`unpair`、`unpair_ok`、`ping`、`pong` 在 `ws://127.0.0.1:<port>`（默认 `17395`）建立已认证会话 |
+| 鉴权后 MCP 传输 | 在 `stdio` 与已配对扩展之间透明转发标准 `jsonrpc-2.0` 帧（`tools/list`、`tools/call` 与 `notifications/tools/list_changed`） |
+| 持久化工具缓存 | `~/.inquest/tools-cache.json`（`0700` 目录 `~/.inquest/` 内的 `0600` 权限文件，上限 `262144` 字节）在内置引导清单之上缓存扩展同步的工具描述符，覆盖[工具参考](/zh-cn/docs/mcp/tools)中的全部 <UpstreamCount source="inquest-mcp" metric="mcpTools" /> 个工具 |
+
+### 线协议常量（Protocol v3）
+
+- **桥接协议版本：** `3`（**Protocol v3**，需要 Chrome 扩展 `0.5.0+`）
+- **默认回环端口：** `17395`（仅绑定 `127.0.0.1`）
+- **鉴权后传输协议：** `jsonrpc-2.0`（`tools/list`、`tools/call`、`notifications/tools/list_changed`）
+- **工具缓存上限：** `262144` 字节（`~/.inquest/tools-cache.json`）
+- **WebSocket 关闭码：** `4001`（`AUTH_FAILED`）、`4002`（`PAIRING_LOCKED`）与 `4003`（`PROTOCOL_MISMATCH`）

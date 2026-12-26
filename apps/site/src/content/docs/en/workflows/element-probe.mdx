@@ -1,0 +1,56 @@
+---
+title: Element Probe
+description: Toggle Element Probe with Alt+Shift+P to inspect box geometry, spacing, styles, single-element diagnostics, and pairwise distances.
+---
+
+**Element Probe** is Inquest's interactive live inspector. Activate it with **`Alt+Shift+P`** (or click **Probe** in the Popup or Floating Toolbar) to inspect any rendered element without opening DevTools panels.
+
+## What Probe Shows
+
+When you hover or pin an element on the page, Probe surfaces:
+
+- **Box model geometry** — Rendered dimensions, viewport rect, padding, border, and margin guides overlaid directly on the element.
+- **Key computed styles** — Layout properties (`display`, `position`, flex/grid alignment), typography, and resolved foreground/background colors.
+- **Matched CSS rules** — Same-origin stylesheet rules and specificity context applying to the element.
+- **Framework hints** — Component or framework metadata detected from the live page context when available.
+- **Single-element diagnostics** — The subset of rules whose scope is `inquest-and-probe` (page-wide rules like `layout/spacing-rhythm` run only during full Audit).
+- **Pairwise distance measurements** — Exact gaps between a pinned element and a second pinned peer element.
+
+## Inspect, Pin, and Measure
+
+<Steps>
+
+1. **Activate Probe**
+
+   Press `Alt+Shift+P` or click **Probe** in the Popup. Move your pointer over the page to preview live box geometry and spacing guides.
+
+2. **Pin a target element**
+
+   Click an element to pin it. Pinning locks the overlay in place and populates the Side Panel with detailed geometry, computed styles, matched rules, and single-element findings.
+
+3. **Compare with a peer element**
+
+   Select a second peer element to measure the edge-to-edge and axis distances between the two pinned nodes — useful for verifying alignment, button gaps, card gutters, and header padding.
+
+4. **Hand off or exit**
+
+   Copy the element summary directly from the Side Panel, or ask a paired local coding agent to read your live pinned Probe without pasting selectors. Press `Escape` or click **Clear** to exit Probe and remove overlays.
+
+</Steps>
+
+## Working with a Local Coding Agent
+
+When the optional loopback MCP Bridge is connected, a coding agent calling `inquest_probe_element` **without a `selector`** automatically reads the element you currently have pinned in Chrome, along with any pinned peer element and pairwise distance data.
+
+<Aside type="caution" title="After hot module replacement (HMR)">
+  If an HMR reload replaces the pinned DOM node, the live pin becomes detached. Re-pin the element in Probe, or let the agent fall back to querying an explicit CSS selector.
+</Aside>
+
+## Shortcut Customization
+
+You can remap `Alt+Shift+P` anytime in Chrome's extension shortcut settings at `chrome://extensions/shortcuts`.
+
+## Related Guides
+
+- [Audit](/docs/workflows/audit) — Run all <UpstreamCount source="inquest-mcp" metric="rules" /> deterministic rules across the entire page.
+- [Rule Reference](/docs/rules) — Check which rules run in `inquest-and-probe` vs. `inquest-only` scope.
