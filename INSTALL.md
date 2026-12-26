@@ -3,7 +3,7 @@
 Universal one-line prompt for any coding agent:
 
 ```text
-Fetch https://raw.githubusercontent.com/judexlabs/inquest-mcp/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.
+Fetch https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.
 ```
 
 Prerequisites: **Google Chrome** with the **Inquest** extension installed, and **Node.js `>=22.18.0`**.
@@ -17,7 +17,7 @@ Identify your current agent harness and run its native installation path:
 ### Antigravity
 
 ```bash
-agy plugin install https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest
+agy plugin install https://github.com/judexlabs/inquest/tree/release/plugins/inquest
 ```
 
 ### Claude Code
@@ -25,14 +25,14 @@ agy plugin install https://github.com/judexlabs/inquest-mcp/tree/release/plugins
 Run in Claude Code:
 
 ```text
-/plugin marketplace add judexlabs/inquest-mcp
+/plugin marketplace add judexlabs/inquest
 /plugin install inquest@inquest
 ```
 
 ### Codex
 
 ```bash
-codex plugin marketplace add judexlabs/inquest-mcp
+codex plugin marketplace add judexlabs/inquest
 codex plugin add inquest@inquest
 ```
 
@@ -49,13 +49,13 @@ dsh plugin --profile web add @judexlabs/inquest-mcp
 1. Install the canonical `inquest` skill:
 
    ```bash
-   npx -y skills add https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest --skill inquest
+   npx -y skills add https://github.com/judexlabs/inquest/tree/release/plugins/inquest --skill inquest
    ```
 
    If your `skills` CLI version does not support `tree/` subpaths, use the full-depth fallback:
 
    ```bash
-   npx -y skills add judexlabs/inquest-mcp --full-depth --skill inquest
+   npx -y skills add judexlabs/inquest --full-depth --skill inquest
    ```
 
 2. Register the Inquest MCP server in your harness's standard `mcpServers` config:
@@ -116,7 +116,7 @@ If `@judexlabs/inquest-mcp` is not yet published or you are testing unreleased c
      "mcpServers": {
        "inquest": {
          "command": "node",
-         "args": ["/absolute/path/to/inquest-mcp/packages/mcp/dist/cli.js"]
+         "args": ["/absolute/path/to/inquest/packages/mcp/dist/cli.js"]
        }
      }
    }
@@ -125,9 +125,9 @@ If `@judexlabs/inquest-mcp` is not yet published or you are testing unreleased c
 3. For DeepSeek Harness local testing, link the local package directly:
 
    ```bash
-   dsh plugin --profile web add link:/absolute/path/to/inquest-mcp/packages/mcp
+   dsh plugin --profile web add link:/absolute/path/to/inquest/packages/mcp
    # For desktop profile:
-   # dsh plugin --profile desktop add link:/absolute/path/to/inquest-mcp/packages/mcp
+   # dsh plugin --profile desktop add link:/absolute/path/to/inquest/packages/mcp
    ```
 
 ---

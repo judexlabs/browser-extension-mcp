@@ -87,7 +87,7 @@ function extractRunBlocks(yaml: string) {
   return blocks;
 }
 
-describe('GitHub Actions workflows (inquest-mcp)', () => {
+describe('GitHub Actions workflows (inquest)', () => {
   it('checks docs manifest generation in ci.yml after building packages without run interpolation', () => {
     const ci = readWorkflow(CI_WORKFLOW_PATH);
     const buildIndex = ci.indexOf('run: pnpm build');

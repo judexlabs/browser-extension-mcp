@@ -1,8 +1,8 @@
-# AGENTS.md — Inquest MCP
+# AGENTS.md — Inquest
 
 ## Visibility & License
 
-`judexlabs/inquest-mcp` is a **PUBLIC, MIT-licensed** repository. All source files, comments, test fixtures, commit messages, and pull requests are publicly visible.
+`judexlabs/inquest` is a **PUBLIC, MIT-licensed** repository serving as Inquest's official flagship hub, open protocol/MCP implementation, and multi-harness agent plugin. All source files, comments, test fixtures, commit messages, and pull requests are publicly visible.
 
 ## Repository Scope
 
@@ -52,7 +52,7 @@ pnpm release mcp [patch|minor|major|prepatch|preminor|premajor|<semver>] [--prei
   2. Publish both packages once locally:
      - `pnpm --filter @judexlabs/inquest-protocol publish --access public`
      - `pnpm --filter @judexlabs/inquest-mcp publish --access public`
-  3. On npmjs.com, configure a Trusted Publisher on each package (`GitHub Actions`, owner `judexlabs`, repository `inquest-mcp`, workflow `release.yml`, blank environment).
+  3. On npmjs.com, configure a Trusted Publisher on each package (`GitHub Actions`, owner `judexlabs`, repository `inquest`, workflow `release.yml`, blank environment).
   4. Run `git push origin release --follow-tags`; `release.yml` skips the already-published `0.1.0` versions and creates both GitHub Releases.
 
 ### Website & Documentation Sync

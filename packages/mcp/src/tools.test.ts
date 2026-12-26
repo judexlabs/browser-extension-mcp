@@ -554,7 +554,7 @@ describe('Inquest MCP tools', () => {
 
     expect(serverInfo?.name).toBe('inquest');
     expect(serverInfo?.title).toBe('Inquest');
-    expect(serverInfo?.websiteUrl).toBe('https://github.com/judexlabs/inquest-mcp');
+    expect(serverInfo?.websiteUrl).toBe('https://github.com/judexlabs/inquest');
     expect(serverInfo?.icons).toHaveLength(1);
 
     const icon = serverInfo?.icons?.[0];

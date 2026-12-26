@@ -31,23 +31,23 @@ Coding Agent <--stdio JSON-RPC--> @judexlabs/inquest-mcp (127.0.0.1 hub) <--WebS
 Universal one-line prompt for any coding agent:
 
 ```text
-Fetch https://raw.githubusercontent.com/judexlabs/inquest-mcp/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.
+Fetch https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.
 ```
 
 Native per-harness installation:
 
 - **Antigravity:**
   ```bash
-  agy plugin install https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest
+  agy plugin install https://github.com/judexlabs/inquest/tree/release/plugins/inquest
   ```
 - **Claude Code:**
   ```text
-  /plugin marketplace add judexlabs/inquest-mcp
+  /plugin marketplace add judexlabs/inquest
   /plugin install inquest@inquest
   ```
 - **Codex:**
   ```bash
-  codex plugin marketplace add judexlabs/inquest-mcp
+  codex plugin marketplace add judexlabs/inquest
   codex plugin add inquest@inquest
   ```
 - **DeepSeek Harness (`dsh`):**
@@ -56,7 +56,7 @@ Native per-harness installation:
   ```
 - **Other Harnesses (Cursor, Windsurf, OpenCode, Gemini CLI, etc.):**
   ```bash
-  npx -y skills add https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest --skill inquest
+  npx -y skills add https://github.com/judexlabs/inquest/tree/release/plugins/inquest --skill inquest
   ```
   ```json
   {
@@ -149,7 +149,7 @@ pnpm test     # Verify built dist/cli.js and dist/dsh-skill.js contracts
   <a href="https://judexlabs.com">judexlabs.com</a> &#183;
   <a href="https://github.com/judexlabs/docket">docket</a> &#183;
   <a href="https://github.com/judexlabs/remand">remand</a> &#183;
-  <a href="https://github.com/judexlabs/inquest-mcp">inquest-mcp</a> &#183;
+  <a href="https://github.com/judexlabs/inquest">inquest</a> &#183;
   <a href="https://github.com/judexlabs/rubric">rubric</a> &#183;
   <a href="https://github.com/judexlabs/website">website</a>
 </p>

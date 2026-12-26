@@ -4,10 +4,10 @@
   "description": "Audit live Chrome pages for layout, overflow, contrast, and interaction defects, inspect pinned Probe elements, and preview WCAG-guarded themes via Inquest MCP.",
   "author": {
     "name": "Judex Labs",
-    "url": "https://github.com/judexlabs/inquest-mcp"
+    "url": "https://github.com/judexlabs/inquest"
   },
-  "homepage": "https://github.com/judexlabs/inquest-mcp",
-  "repository": "https://github.com/judexlabs/inquest-mcp",
+  "homepage": "https://github.com/judexlabs/inquest",
+  "repository": "https://github.com/judexlabs/inquest",
   "license": "MIT",
   "keywords": ["inquest", "ui-audit", "accessibility", "wcag", "css", "mcp"],
   "skills": "./skills/",
@@ -25,6 +25,6 @@
       "Preview a high-contrast theme in place with Inquest before editing CSS"
     ],
     "logo": "./assets/logo.png",
-    "websiteURL": "https://github.com/judexlabs/inquest-mcp"
+    "websiteURL": "https://github.com/judexlabs/inquest"
   }
 }

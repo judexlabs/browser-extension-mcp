@@ -25,7 +25,7 @@ export function createInquestMcpServer(transport: Pick<BridgeTransport, 'invoke'
       name: 'inquest',
       title: 'Inquest',
       version: packageJson.version,
-      websiteUrl: 'https://github.com/judexlabs/inquest-mcp',
+      websiteUrl: 'https://github.com/judexlabs/inquest',
       icons: [
         {
           src: INQUEST_APP_ICON_DATA_URI,

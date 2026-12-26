@@ -11,14 +11,14 @@
     "ui-audit",
     "wcag"
   ],
-  "homepage": "https://github.com/judexlabs/inquest-mcp",
+  "homepage": "https://github.com/judexlabs/inquest",
   "bugs": {
-    "url": "https://github.com/judexlabs/inquest-mcp/issues"
+    "url": "https://github.com/judexlabs/inquest/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/judexlabs/inquest-mcp.git",
+    "url": "git+https://github.com/judexlabs/inquest.git",
     "directory": "packages/protocol"
   },
   "files": [

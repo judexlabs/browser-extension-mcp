@@ -307,7 +307,7 @@ describe('interleaved multi-package tags, plugin attribution, and manifest sync'
     expect(protocolRelease.bundledProtocolReminder).toBe(true);
 
     expect(protocolChangelog).toContain(
-      `## [0.2.0](https://github.com/judexlabs/inquest-mcp/compare/${PROTOCOL_PKG}@0.1.0...${PROTOCOL_PKG}@0.2.0) - `,
+      `## [0.2.0](https://github.com/judexlabs/inquest/compare/${PROTOCOL_PKG}@0.1.0...${PROTOCOL_PKG}@0.2.0) - `,
     );
 
     expect(protocolChangelog).toContain('Add streaming payload');
@@ -319,7 +319,7 @@ describe('interleaved multi-package tags, plugin attribution, and manifest sync'
     expect(mcpRelease.bundledProtocolReminder).toBe(false);
 
     expect(mcpChangelog).toContain(
-      `## [0.1.1](https://github.com/judexlabs/inquest-mcp/compare/${MCP_PKG}@0.1.0...${MCP_PKG}@0.1.1) - `,
+      `## [0.1.1](https://github.com/judexlabs/inquest/compare/${MCP_PKG}@0.1.0...${MCP_PKG}@0.1.1) - `,
     );
 
     expect(mcpChangelog).toContain('Clarify inquest prompt');

@@ -9,23 +9,23 @@ Prerequisites: **Google Chrome** with the **Inquest** extension installed, and *
 ### Universal Agent Prompt
 
 ```text
-Fetch https://raw.githubusercontent.com/judexlabs/inquest-mcp/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.
+Fetch https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.
 ```
 
 ### Harness Install Commands
 
 - **Antigravity:**
   ```bash
-  agy plugin install https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest
+  agy plugin install https://github.com/judexlabs/inquest/tree/release/plugins/inquest
   ```
 - **Claude Code:**
   ```text
-  /plugin marketplace add judexlabs/inquest-mcp
+  /plugin marketplace add judexlabs/inquest
   /plugin install inquest@inquest
   ```
 - **Codex:**
   ```bash
-  codex plugin marketplace add judexlabs/inquest-mcp
+  codex plugin marketplace add judexlabs/inquest
   codex plugin add inquest@inquest
   ```
 - **DeepSeek Harness (`dsh`):**
@@ -60,4 +60,4 @@ npx -y @judexlabs/inquest-mcp --reset-pairing
 
 `localhost`, `127.0.0.1`, and `[::1]` origins are authorized automatically. Never print, log, or commit the pairing token.
 
-For full instructions, fallback options, and troubleshooting, see [`INSTALL.md`](https://github.com/judexlabs/inquest-mcp/blob/release/INSTALL.md).
+For full instructions, fallback options, and troubleshooting, see [`INSTALL.md`](https://github.com/judexlabs/inquest/blob/release/INSTALL.md).

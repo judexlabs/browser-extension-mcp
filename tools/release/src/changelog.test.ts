@@ -401,7 +401,7 @@ describe('injectReleaseNote', () => {
     });
 
     expect(withHeader).toContain(
-      '## [0.1.1](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.1.1) - 2026-12-20',
+      '## [0.1.1](https://github.com/judexlabs/inquest/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.1.1) - 2026-12-20',
     );
 
     expect(withHeader).toContain(
@@ -418,7 +418,7 @@ describe('injectReleaseNote', () => {
 
     expect(fromEmpty).toBe(
       [
-        '## [0.1.1](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.1.1) - 2026-12-20',
+        '## [0.1.1](https://github.com/judexlabs/inquest/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.1.1) - 2026-12-20',
         '',
         '### Dependencies',
         '',
@@ -456,7 +456,7 @@ describe('extractVersionNotes', () => {
       '',
       'All notable changes to this package will be documented in this file.',
       '',
-      '## [0.2.0](https://github.com/judexlabs/inquest-mcp/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.2.0) - 2026-12-21',
+      '## [0.2.0](https://github.com/judexlabs/inquest/compare/@judexlabs/inquest-mcp@0.1.0...@judexlabs/inquest-mcp@0.2.0) - 2026-12-21',
       '',
       '### Features',
       '',

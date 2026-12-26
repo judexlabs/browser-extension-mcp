@@ -9,7 +9,7 @@ body = """
 {% if version %}\
     {% set semver = version | split(pat="@") | last %}\
     {% if previous.version %}\
-        ## [{{ semver }}](https://github.com/judexlabs/inquest-mcp/compare/{{ previous.version }}...{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+        ## [{{ semver }}](https://github.com/judexlabs/inquest/compare/{{ previous.version }}...{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
     {% else %}\
         ## [{{ semver }}] - {{ timestamp | date(format="%Y-%m-%d") }}
     {% endif %}\
@@ -19,7 +19,7 @@ body = """
 {% for group, commits in commits | group_by(attribute="group") %}
     ### {{ group | striptags | trim | upper_first }}
     {% for commit in commits %}
-        - {% if commit.breaking %}**[BREAKING]** {% endif %}{% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/judexlabs/inquest-mcp/commit/{{ commit.id }}))
+        - {% if commit.breaking %}**[BREAKING]** {% endif %}{% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }} ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/judexlabs/inquest/commit/{{ commit.id }}))
     {%- endfor %}
 {% endfor %}\n
 """

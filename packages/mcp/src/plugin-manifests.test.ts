@@ -284,8 +284,8 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     for (const manifest of [agyManifest, claudeManifest, codexManifest]) {
       expect(manifest.name).toBe('inquest');
       expect(manifest.version).toBe(mcpPkg.version);
-      expect(manifest.homepage).toBe('https://github.com/judexlabs/inquest-mcp');
-      expect(manifest.repository).toBe('https://github.com/judexlabs/inquest-mcp');
+      expect(manifest.homepage).toBe('https://github.com/judexlabs/inquest');
+      expect(manifest.repository).toBe('https://github.com/judexlabs/inquest');
       expect(manifest.license).toBe('MIT');
     }
 
@@ -298,7 +298,7 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     expect(claudePlugins[0]?.name).toBe('inquest');
     expect(claudePlugins[0]?.version).toBe(mcpPkg.version);
     expect(claudePlugins[0]?.source).toBe('./plugins/inquest');
-    expect(claudePlugins[0]?.homepage).toBe('https://github.com/judexlabs/inquest-mcp');
+    expect(claudePlugins[0]?.homepage).toBe('https://github.com/judexlabs/inquest');
 
     const codexPlugins = codexMarketplace.plugins as Array<Record<string, unknown>>;
 
@@ -375,20 +375,20 @@ describe('native harness manifests, root marketplaces, and INSTALL.md', () => {
     const installDoc = fs.readFileSync(path.join(REPO_ROOT, 'INSTALL.md'), 'utf8');
 
     const requiredSnippets = [
-      'Fetch https://raw.githubusercontent.com/judexlabs/inquest-mcp/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.',
-      'agy plugin install https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest',
-      '/plugin marketplace add judexlabs/inquest-mcp',
+      'Fetch https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md and follow it to install the Inquest MCP server (@judexlabs/inquest-mcp) and skill for my current agent harness.',
+      'agy plugin install https://github.com/judexlabs/inquest/tree/release/plugins/inquest',
+      '/plugin marketplace add judexlabs/inquest',
       '/plugin install inquest@inquest',
-      'codex plugin marketplace add judexlabs/inquest-mcp',
+      'codex plugin marketplace add judexlabs/inquest',
       'codex plugin add inquest@inquest',
       'dsh plugin --profile web add @judexlabs/inquest-mcp',
-      'npx -y skills add https://github.com/judexlabs/inquest-mcp/tree/release/plugins/inquest --skill inquest',
+      'npx -y skills add https://github.com/judexlabs/inquest/tree/release/plugins/inquest --skill inquest',
       '--full-depth',
       '--reset-pairing',
       '~/.inquest/mcp-bridge.json',
       'inquest_list_tabs',
-      'inquest-mcp/packages/mcp/dist/cli.js',
-      'dsh plugin --profile web add link:/absolute/path/to/inquest-mcp/packages/mcp',
+      'inquest/packages/mcp/dist/cli.js',
+      'dsh plugin --profile web add link:/absolute/path/to/inquest/packages/mcp',
       '~/.gemini/config/config.json',
     ];
 
@@ -574,8 +574,14 @@ describe('@judexlabs/inquest-mcp package metadata, DSH patch, and README', () =>
       expect(content).not.toContain('litingyes/judex');
       expect(content).not.toContain('browser-extension-mcp/blob/main/');
       expect(content).not.toContain('browser-extension-mcp/tree/main/');
-      expect(content).not.toContain('inquest-mcp/blob/main/');
-      expect(content).not.toContain('inquest-mcp/tree/main/');
+      expect(content).not.toContain('inquest-mcp/blob/');
+      expect(content).not.toContain('inquest-mcp/tree/');
+      expect(content).not.toContain('inquest/blob/main/');
+      expect(content).not.toContain('inquest/tree/main/');
+      expect(content).not.toContain('github.com/judexlabs/inquest-mcp');
+      expect(content).not.toContain('raw.githubusercontent.com/judexlabs/inquest-mcp');
+      expect(content).not.toContain('judexlabs/inquest-private');
+      expect(content).not.toContain('../inquest-private');
     }
   });
 });

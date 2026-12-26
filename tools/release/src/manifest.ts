@@ -3,19 +3,19 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { canonicalizeJson } from './canonical.ts';
 
-const REPO_SLUG = 'judexlabs/inquest-mcp';
+const REPO_SLUG = 'judexlabs/inquest';
 
 const MCP_CHANGELOG_URL =
-  'https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md';
+  'https://github.com/judexlabs/inquest/blob/release/packages/mcp/CHANGELOG.md';
 
 const PROTOCOL_CHANGELOG_URL =
-  'https://github.com/judexlabs/inquest-mcp/blob/release/packages/protocol/CHANGELOG.md';
+  'https://github.com/judexlabs/inquest/blob/release/packages/protocol/CHANGELOG.md';
 
 const UNIVERSAL_INSTALL_URL =
-  'https://raw.githubusercontent.com/judexlabs/inquest-mcp/release/INSTALL.md';
+  'https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md';
 
 const FALLBACK_INSTALL_URL =
-  'https://github.com/judexlabs/inquest-mcp/blob/release/INSTALL.md#4-pre-release--local-checkout-fallback-contributors';
+  'https://github.com/judexlabs/inquest/blob/release/INSTALL.md#4-pre-release--local-checkout-fallback-contributors';
 
 const TYPE_EXPORT_RE =
   /^export\s+(?:declare\s+)?(?:type|interface|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm;
@@ -82,7 +82,7 @@ export interface InquestMcpManifestV1 {
   schemaVersion: 1;
   sourceId: 'inquest-mcp';
   productId: 'inquest';
-  repo: 'judexlabs/inquest-mcp';
+  repo: 'judexlabs/inquest';
   tag: string;
   releaseUrl: string;
   changelogUrl: string;

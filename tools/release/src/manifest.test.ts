@@ -61,15 +61,15 @@ describe('InquestMcpManifestV1 generator', () => {
     expect(manifest.schemaVersion).toBe(1);
     expect(manifest.sourceId).toBe('inquest-mcp');
     expect(manifest.productId).toBe('inquest');
-    expect(manifest.repo).toBe('judexlabs/inquest-mcp');
+    expect(manifest.repo).toBe('judexlabs/inquest');
     expect(manifest.tag).toBe(expectedTag);
 
     expect(manifest.releaseUrl).toBe(
-      `https://github.com/judexlabs/inquest-mcp/releases/tag/${expectedTag}`,
+      `https://github.com/judexlabs/inquest/releases/tag/${expectedTag}`,
     );
 
     expect(manifest.changelogUrl).toBe(
-      'https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md',
+      'https://github.com/judexlabs/inquest/blob/release/packages/mcp/CHANGELOG.md',
     );
 
     expect(manifest.artifacts).toEqual({
@@ -108,10 +108,9 @@ describe('InquestMcpManifestV1 generator', () => {
     expect(manifest.protocol.typeExports).toContain('McpErrorCode');
 
     expect(manifest.install).toEqual({
-      universalInstallUrl:
-        'https://raw.githubusercontent.com/judexlabs/inquest-mcp/release/INSTALL.md',
+      universalInstallUrl: 'https://raw.githubusercontent.com/judexlabs/inquest/release/INSTALL.md',
       fallbackInstallUrl:
-        'https://github.com/judexlabs/inquest-mcp/blob/release/INSTALL.md#4-pre-release--local-checkout-fallback-contributors',
+        'https://github.com/judexlabs/inquest/blob/release/INSTALL.md#4-pre-release--local-checkout-fallback-contributors',
       pluginPath: 'plugins/inquest',
     });
 
@@ -129,7 +128,7 @@ describe('InquestMcpManifestV1 generator', () => {
     });
 
     expect(protocolManifest.changelogUrl).toBe(
-      'https://github.com/judexlabs/inquest-mcp/blob/release/packages/protocol/CHANGELOG.md',
+      'https://github.com/judexlabs/inquest/blob/release/packages/protocol/CHANGELOG.md',
     );
 
     const mcpManifest = await buildInquestMcpManifest({
@@ -138,7 +137,7 @@ describe('InquestMcpManifestV1 generator', () => {
     });
 
     expect(mcpManifest.changelogUrl).toBe(
-      'https://github.com/judexlabs/inquest-mcp/blob/release/packages/mcp/CHANGELOG.md',
+      'https://github.com/judexlabs/inquest/blob/release/packages/mcp/CHANGELOG.md',
     );
   });
 

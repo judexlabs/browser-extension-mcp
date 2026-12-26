@@ -6,7 +6,7 @@
   },
   "owner": {
     "name": "Judex Labs",
-    "url": "https://github.com/judexlabs/inquest-mcp"
+    "url": "https://github.com/judexlabs/inquest"
   },
   "plugins": [
     {
@@ -15,11 +15,11 @@
       "version": "0.3.0",
       "author": {
         "name": "Judex Labs",
-        "url": "https://github.com/judexlabs/inquest-mcp"
+        "url": "https://github.com/judexlabs/inquest"
       },
       "source": "./plugins/inquest",
       "category": "development",
-      "homepage": "https://github.com/judexlabs/inquest-mcp",
+      "homepage": "https://github.com/judexlabs/inquest",
       "tags": ["inquest", "ui-audit", "accessibility", "wcag", "css", "mcp"]
     }
   ]
