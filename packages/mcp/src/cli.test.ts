@@ -323,11 +323,12 @@ afterAll(async () => {
 describe('inquest-mcp CLI bundle', () => {
   it('outputs an executable ESM bundle starting with #!/usr/bin/env node', async () => {
     const stat = await fs.stat(CLI_PATH);
-
     const content = await fs.readFile(CLI_PATH, 'utf8');
+    const bootstrapStat = await fs.stat(path.join(path.dirname(CLI_PATH), 'bootstrap-tools.json'));
 
     expect(content.startsWith('#!/usr/bin/env node')).toBe(true);
     expect((stat.mode & 0o111) !== 0).toBe(true);
+    expect(bootstrapStat.isFile()).toBe(true);
   });
 
   it('auto-creates 0600 bridge config on clean HOME, serves 16 tools, never prints token, and returns EXTENSION_NOT_CONNECTED', async () => {
@@ -394,6 +395,7 @@ describe('inquest-mcp CLI bundle', () => {
     expect(callResult.content[0]?.text).not.toContain('AUTH_FAILED');
 
     const initResult = cleanSession.initResponse.result as {
+      capabilities?: { tools?: { listChanged?: boolean } };
       instructions?: unknown;
       serverInfo?: {
         name?: string;
@@ -402,6 +404,8 @@ describe('inquest-mcp CLI bundle', () => {
         icons?: Array<{ src?: unknown; mimeType?: unknown; sizes?: unknown }>;
       };
     };
+
+    expect(initResult.capabilities?.tools?.listChanged).toBe(true);
 
     expect(initResult.serverInfo?.name).toBe('inquest');
     expect(initResult.serverInfo?.version).toBe(mcpPackageJson.version);

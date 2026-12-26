@@ -8,6 +8,8 @@ const SKILL_SOURCE_DIR = path.join(REPO_ROOT, 'plugins', 'inquest', 'skills', 'i
 const SKILL_DEST_DIR = path.join(PACKAGE_ROOT, 'dist', 'skills', 'inquest');
 const LOGO_SOURCE_PATH = path.join(REPO_ROOT, 'plugins', 'inquest', 'assets', 'logo.svg');
 const LOGO_DEST_PATH = path.join(PACKAGE_ROOT, 'dist', 'icon.svg');
+const BOOTSTRAP_TOOLS_SOURCE_PATH = path.join(PACKAGE_ROOT, 'src', 'bootstrap-tools.json');
+const BOOTSTRAP_TOOLS_DEST_PATH = path.join(PACKAGE_ROOT, 'dist', 'bootstrap-tools.json');
 
 function assertSourceExists(targetPath: string, expectedType: 'directory' | 'file') {
   if (!fs.existsSync(targetPath)) {
@@ -30,6 +32,8 @@ function syncBundleAssets() {
 
   assertSourceExists(LOGO_SOURCE_PATH, 'file');
 
+  assertSourceExists(BOOTSTRAP_TOOLS_SOURCE_PATH, 'file');
+
   fs.rmSync(SKILL_DEST_DIR, { recursive: true, force: true });
 
   fs.mkdirSync(path.dirname(SKILL_DEST_DIR), { recursive: true });
@@ -39,6 +43,8 @@ function syncBundleAssets() {
   fs.mkdirSync(path.dirname(LOGO_DEST_PATH), { recursive: true });
 
   fs.copyFileSync(LOGO_SOURCE_PATH, LOGO_DEST_PATH);
+
+  fs.copyFileSync(BOOTSTRAP_TOOLS_SOURCE_PATH, BOOTSTRAP_TOOLS_DEST_PATH);
 }
 
 export default defineConfig({

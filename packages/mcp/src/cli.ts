@@ -6,7 +6,8 @@ import {
   resetBridgePairing,
 } from './config.ts';
 import { createBridgeTransport, type BridgeTransport } from './election.ts';
-import { createInquestMcpServer } from './server.ts';
+import { createRelayMcpServer } from './relay-server.ts';
+import { loadBootstrapTools } from './tools-cache.ts';
 
 function formatSafeErrorReason(error: unknown) {
   if (typeof error === 'object' && error !== null && 'code' in error) {
@@ -24,13 +25,15 @@ function createInitFailedTransport() {
   return {
     start: async () => {},
     getRole: () => 'stopped',
-    invoke: async () => ({
+    listTools: async () => loadBootstrapTools(),
+    callTool: async () => ({
       ok: false,
       error: {
         code: 'EXECUTION_FAILED',
         message: 'Failed to initialize ~/.inquest/mcp-bridge.json.',
       },
     }),
+    onToolsListChanged: () => () => {},
     close: async () => {},
   } satisfies BridgeTransport;
 }
@@ -64,7 +67,7 @@ async function main() {
 
   await bridgeTransport.start();
 
-  const server = createInquestMcpServer(bridgeTransport);
+  const server = createRelayMcpServer(bridgeTransport);
   const stdioTransport = new StdioServerTransport();
 
   let shuttingDown = false;
